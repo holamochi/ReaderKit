@@ -8,6 +8,7 @@
 <p align="center">
   <a href="#插件目录">插件目录</a> ·
   <a href="#下载安装">下载安装</a> ·
+  <a href="upstream/">上游贡献</a> ·
   <a href="https://github.com/holamochi/awesome-zotero-plugin/releases">版本下载</a> ·
   <a href="https://github.com/holamochi/awesome-zotero-plugin/issues">反馈问题</a> ·
   <a href="README.en.md">English</a>
@@ -20,6 +21,16 @@
 | 插件 | 解决什么问题 | 适用版本 | 下载 |
 | --- | --- | --- | --- |
 | [Reader Word Spacing](plugins/reader-word-spacing/) | 在 PDF 阅读模式里补回粘连英文单词之间的可见间距 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
+
+## 上游贡献
+
+我们也为其他 Zotero 插件提交了改动。下面的链接指向原项目的 PR，开发者可以在[补丁目录](upstream/)查看源码差异、适用版本和复现方法。
+
+| 社区插件 | 我们提交的改动 |
+| --- | --- |
+| [Bilingual Reader](https://github.com/quillamio/bilingual-reader) | [保留与英文粘连的百分比、千分比和区间，减少译文误判 #36](https://github.com/quillamio/bilingual-reader/pull/36) |
+| [Zusia](https://github.com/firekern/zusia) | [让使用旧版 ACP 接口的本地助手也能列出和切换模型 #11](https://github.com/firekern/zusia/pull/11) |
+| [SideMark](https://github.com/wuok0618/zotero-sidemark) | [修复保存成功后仍报错的问题，保留其他窗口的草稿 #5](https://github.com/wuok0618/zotero-sidemark/pull/5) · [允许关闭独立的阅读器侧栏 #6](https://github.com/wuok0618/zotero-sidemark/pull/6) |
 
 ## 为什么做这个合集
 
@@ -70,4 +81,4 @@ Zotero plugins · PDF Reading Mode · word spacing · academic reading · PDF an
 
 ## 开源许可
 
-本仓库采用 [MIT License](LICENSE)。这是独立维护的社区项目。
+本项目的原创插件和打包工具采用 [MIT License](LICENSE)。[上游补丁](upstream/#来源与许可)分别沿用对应项目的许可证。

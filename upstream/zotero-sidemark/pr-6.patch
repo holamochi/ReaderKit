@@ -1,0 +1,125 @@
+From cd2e20d23fdafb91b690f037024717b10ce63712 Mon Sep 17 00:00:00 2001
+From: holamochi <222668115+holamochi@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 18:34:05 +0800
+Subject: [PATCH] Let readers hide an empty notes pane and opt out of the extra
+ column
+
+
+diff --git a/README.en.md b/README.en.md
+index 6843b50fba72055724966ffe9d0b507edb6ee5f5..fc2a37bdc5177240ca24d909a2e48322b8db4fbb 100644
+--- a/README.en.md
++++ b/README.en.md
+@@ -62,9 +62,11 @@ Plain text, single file, no lock-in: easy to version with Git, edit bidirectiona
+ 1. Open the "Markdown notes" panel in the item pane or the PDF reader sidebar
+ 2. "+" creates a note from the template, "⚓" links an existing `.md` file
+ 3. "Read" toggles the rendered view, "Edit" the source view; save with the Save button or `Ctrl+S`
+-4. After closing the note pane, reopen it with the icon button in the tab bar
++4. Click **Hide** in an empty reader pane or **×** in the note toolbar to close it. The icon in the tab bar reopens it.
+ 5. Point Obsidian at the note folder for two-way editing; pull external changes with "↻ Reload from disk"
+ 
++To use Zotero’s context pane instead of a separate column, turn off **Settings → SideMark → Open a separate notes pane in the reader** and reopen the PDF. For PDFs with a parent item, click **Markdown Notes** in the right-hand context pane. The separate pane remains enabled by default.
++
+ ## Development
+ 
+ ```bash
+diff --git a/README.md b/README.md
+index 0ac55ca5c39471d16ae5174b4e2a8ad69935522e..69cea4a800ee81b6e22211b0764c9f65d8524454 100644
+--- a/README.md
++++ b/README.md
+@@ -62,9 +62,11 @@
+ 1. 在条目面板或 PDF 阅读器侧边栏找到「Markdown 笔记」面板
+ 2. 「+」新建笔记（写入模板 frontmatter）或「⚓」关联已有 `.md` 文件
+ 3. 「阅读」渲染查看，「编辑」修改源码；改完点「保存」或 `Ctrl+S`
+-4. 笔记面板关闭后，可用标签栏右侧的图标按钮重新打开
++4. 没有笔记时点击「收起」，有笔记时点击笔记工具栏的「×」即可关闭独立笔记栏。点击标签栏右侧的图标可以重新打开
+ 5. 在 Obsidian 中打开笔记所在目录即可双向编辑；外部改动通过「↻ 从磁盘重新加载」同步
+ 
++如果希望和其他工具共用右侧窗格，在「设置 → SideMark」中取消勾选「在阅读器中单独打开笔记栏」，再重新打开 PDF。对于挂在文献条目下的 PDF，点击阅读器右侧的「Markdown 笔记」图标即可编辑。默认仍会打开独立笔记栏。
++
+ ## 开发
+ 
+ ```bash
+diff --git a/content/core.js b/content/core.js
+index 2ab55f4dd2a0f1ff43e186a0727c44953301c964..246eb0ca2cf85db2157bd09fbd8e669b652bce40 100644
+--- a/content/core.js
++++ b/content/core.js
+@@ -430,6 +430,13 @@
+ 		const attachBtn = h(doc, 'button', 'mdn-attach');
+ 		attachBtn.dataset.mdnAct = 'attach';
+ 		emptyActions.append(newBtn, attachBtn);
++		if (kind === 'reader') {
++			const hide = h(doc, 'button', 'mdn-hide-empty');
++			hide.dataset.mdnAct = 'close-pane';
++			hide.textContent = STR.closeShort;
++			hide.title = STR.closePane;
++			emptyActions.append(hide);
++		}
+ 		empty.append(emptyText, emptyHint, emptyActions);
+ 
+ 		root.append(list, select, view, empty);
+@@ -1575,7 +1582,8 @@
+ 			const tabs = (window.Zotero_Tabs && window.Zotero_Tabs._tabs) || [];
+ 			const sel = window.Zotero_Tabs && window.Zotero_Tabs.selectedID;
+ 			const tab = tabs.find((x) => x.id === sel);
+-			show = !!(tab && String(tab.type).startsWith('reader') && closedPanes.has(sel));
++			show = !!(tab && String(tab.type).startsWith('reader') && closedPanes.has(sel)
++				&& getPrefBool('readerPane', true));
+ 			btn.hidden = !show;
+ 		}
+ 		catch (e) { /* button is cosmetic; never break tab handling */ }
+diff --git a/content/preferences.js b/content/preferences.js
+index 9b817a52c7cc54f65bbc3f45dbcff085a7507548..6aeb3322e3e9a52904229064d0d00ee5a43b3f2d 100644
+--- a/content/preferences.js
++++ b/content/preferences.js
+@@ -29,6 +29,8 @@ var MDNotesPrefs = {
+ 		'mdn-pref-hint-aibase': 'e.g. https://api.deepseek.com — defaults to DeepSeek when left empty.',
+ 		'mdn-pref-hint-aimodel': 'e.g. deepseek-chat / gpt-4o-mini',
+ 		'mdn-pref-hint-aikey': 'The actions stay disabled until configured; you will be prompted to fill this in.',
++		'mdn-pref-reader-pane': 'Open a separate notes pane in the reader',
++		'mdn-pref-reader-hint': 'Reopen the PDF to apply. For PDFs attached to a parent item, you can also use Markdown Notes in the reader’s context pane.',
+ 		'mdn-pref-split': 'Show split live preview while editing',
+ 		'mdn-pref-browse': 'Browse…'
+ 	},
+diff --git a/content/preferences.xhtml b/content/preferences.xhtml
+index 23ba0808308c4e08ef31afa4f47a7a37b8cd4f43..0790f2a7c02eed4bcb13d66ea5b6e0754f417b28 100644
+--- a/content/preferences.xhtml
++++ b/content/preferences.xhtml
+@@ -20,6 +20,10 @@
+     </hbox>
+     <description>{{title}} {{year}} {{citekey}} {{itemKey}}</description>
+ 
++    <checkbox id="mdn-pref-reader-pane" label="在阅读器中单独打开笔记栏"
++              preference="extensions.zotero.mdnotes.readerPane"/>
++    <description id="mdn-pref-reader-hint">重新打开 PDF 后生效。关闭此项后，可在文献条目下的 PDF 右侧窗格中点击「Markdown 笔记」。</description>
++
+     <checkbox id="mdn-pref-split" label="编辑时显示分屏实时预览"
+               preference="extensions.zotero.mdnotes.splitPreview"/>
+   </groupbox>
+diff --git a/content/section.css b/content/section.css
+index dc02b0ccabb07d9388cf01544d6338b0256f5d06..df9bfc7b27ebc0ee638154613c262713cd0636ce 100644
+--- a/content/section.css
++++ b/content/section.css
+@@ -314,6 +314,8 @@
+ 
+ .mdn-empty-actions {
+ 	display: flex;
++	flex-wrap: wrap;
++	justify-content: center;
+ 	gap: 6px;
+ 	margin-top: 4px;
+ }
+@@ -636,6 +638,14 @@ pre.mdn-mermaid-failed {
+ 	justify-content: center;
+ }
+ 
++.mdn-reader-pane .mdn-toolbar {
++	flex-wrap: wrap;
++}
++
++.mdn-reader-pane .mdn-act-close {
++	flex-shrink: 0;
++}
++
+ /* splitter between the PDF and the note pane */
+ .mdn-resizer {
+ 	flex: 0 0 5px;

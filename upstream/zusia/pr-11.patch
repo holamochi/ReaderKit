@@ -1,0 +1,227 @@
+From e6c0b3606640a54319b80655fbeeb00d26d01dd7 Mon Sep 17 00:00:00 2001
+From: holamochi <222668115+holamochi@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 18:38:01 +0800
+Subject: [PATCH] fix(acp): support legacy session model lists and selection
+
+
+diff --git a/src/content/modules/acp.js b/src/content/modules/acp.js
+index b4f1a7da5cbcf50f5ace7dbc0945a1b1b49f42ef..88505a34d25181f2e38bc35fb6523deca30b50fc 100644
+--- a/src/content/modules/acp.js
++++ b/src/content/modules/acp.js
+@@ -115,11 +115,21 @@ Object.assign(Zusia, {
+ 			.filter(o => o && o.value !== undefined);
+ 	},
+ 
+-	acpModelChoices(configOptions) {
++	acpModelChoices(configOptions, modelState) {
+ 		let option = this.acpConfigOption(configOptions, "model");
+-		return option
+-			? this.acpSelectValues(option).map(o => ({ id: o.value, label: o.name || o.value, desc: o.description || "" }))
+-			: [];
++		if (option) {
++			return this.acpSelectValues(option).map(o => ({ id: o.value, label: o.name || o.value, desc: o.description || "" }));
++		}
++		// Older agents return a SessionModelState instead of a model config option.
++		let available = modelState?.availableModels;
++		let choices = (Array.isArray(available) ? available : [])
++			.filter(m => typeof m?.modelId === "string" && m.modelId)
++			.map(m => ({ id: m.modelId, label: m.name || m.modelId, desc: m.description || "" }));
++		let current = modelState?.currentModelId;
++		if (typeof current === "string" && current && !choices.some(m => m.id === current)) {
++			choices.push({ id: current, label: current, desc: "" });
++		}
++		return choices;
+ 	},
+ 
+ 	acpArgs(backend) {
+@@ -197,7 +207,7 @@ Object.assign(Zusia, {
+ 			try {
+ 				let opened = await this.withAcpConnection(backend, this.getDataDir(), { timeoutMs: this.ACP_MODELS_TIMEOUT_MS }, connection =>
+ 					connection.request("session/new", { cwd: this.getDataDir(), mcpServers: [] }));
+-				this.rememberAcpConfig(backend, opened.configOptions);
++				this.rememberAcpConfig(backend, opened.configOptions, opened.models);
+ 				// Listed, even when the agent offers no choice of model.
+ 				entry.models = entry.models || [];
+ 			}
+@@ -278,12 +288,11 @@ Object.assign(Zusia, {
+ 					return { text: "", error: label + " does not accept images. Remove the attachment or switch assistant." };
+ 				}
+ 
+-				let configOptions = null;
++				let opened;
+ 				if (session && resumable) {
+ 					try {
+-						let loaded = await connection.request("session/load", { sessionId: session.id, cwd, mcpServers: [] });
++						opened = await connection.request("session/load", { sessionId: session.id, cwd, mcpServers: [] });
+ 						sessionId = session.id;
+-						configOptions = loaded.configOptions || null;
+ 						resumed = true;
+ 						this.log("acp: session " + sessionId + " resumed");
+ 					}
+@@ -297,7 +306,6 @@ Object.assign(Zusia, {
+ 					}
+ 				}
+ 				if (!sessionId) {
+-					let opened;
+ 					try {
+ 						opened = await connection.request("session/new", { cwd, mcpServers: [] });
+ 					}
+@@ -305,11 +313,11 @@ Object.assign(Zusia, {
+ 						return { text: "", error: this.acpSignInHelp(label, e.message) || e.message };
+ 					}
+ 					sessionId = opened.sessionId;
+-					configOptions = opened.configOptions || null;
+ 				}
+ 
+-				this.rememberAcpConfig(backend, configOptions);
+-				let refused = await this.applyAcpOptions(connection, sessionId, configOptions, model, effort, label);
++				let { configOptions, models } = opened;
++				this.rememberAcpConfig(backend, configOptions, models);
++				let refused = await this.applyAcpOptions(connection, sessionId, configOptions, model, effort, label, models);
+ 				if (refused) {
+ 					return { text: "", error: refused, ...kept() };
+ 				}
+@@ -433,22 +441,29 @@ Object.assign(Zusia, {
+ 		throw error;
+ 	},
+ 
+-	async applyAcpOptions(connection, sessionId, configOptions, model, effort, label) {
++	async applyAcpOptions(connection, sessionId, configOptions, model, effort, label, modelState) {
+ 		let current = configOptions;
+ 		let set = async (which, value, required) => {
+ 			if (!value) {
+ 				return null;
+ 			}
+ 			let option = this.acpConfigOption(current, which);
+-			if (!option) {
++			let legacy = !option && which === "model" && modelState;
++			if ((!option && !legacy) || (legacy && value === legacy.currentModelId)) {
+ 				return null;
+ 			}
+-			if (!this.acpSelectValues(option).some(o => o.value === value)) {
+-				return required ? label + " does not offer " + (option.name || which) + " “" + value + "”." : null;
++			let offered = legacy
++				? this.acpModelChoices(null, legacy).some(m => m.id === value)
++				: this.acpSelectValues(option).some(o => o.value === value);
++			if (!offered) {
++				let name = legacy ? "Model" : option.name || which;
++				return required ? label + " does not offer " + name + " “" + value + "”." : null;
+ 			}
+ 			let result;
+ 			try {
+-				result = await connection.request("session/set_config_option", { sessionId, configId: option.id, value });
++				result = legacy
++					? await connection.request("session/set_model", { sessionId, modelId: value })
++					: await connection.request("session/set_config_option", { sessionId, configId: option.id, value });
+ 			}
+ 			catch (e) {
+ 				return required ? label + " could not use " + value + ": " + e.message : null;
+@@ -469,13 +484,13 @@ Object.assign(Zusia, {
+ 		return label + " is not signed in. Sign in with its own CLI in a terminal, then ask again.";
+ 	},
+ 
+-	rememberAcpConfig(backend, configOptions) {
++	rememberAcpConfig(backend, configOptions, modelState) {
+ 		// An agent removed while it answered leaves no list behind for a later one of its id.
+ 		if (!this.BACKENDS[backend]) {
+ 			return;
+ 		}
+ 		let entry = this.acpModelEntry(backend);
+-		let models = this.acpModelChoices(configOptions);
++		let models = this.acpModelChoices(configOptions, modelState);
+ 		// A session/load may come back without options; that keeps the list it had.
+ 		if (models.length) {
+ 			entry.models = models;
+diff --git a/test/acp.test.mjs b/test/acp.test.mjs
+index b1e4d2c084b52ac1c14574b45283bc087cc4919c..5578ea95dfa7cfef71597d2b43c8d6c38674ca1d 100644
+--- a/test/acp.test.mjs
++++ b/test/acp.test.mjs
+@@ -637,7 +637,9 @@ test("acp: the chosen model and effort are set before the prompt, and a model th
+ 		{ id: "model", name: "Model", category: "model", type: "select", currentValue: "fast", options: [{ value: "fast", name: "Fast" }, { value: "best", name: "Best" }] },
+ 		{ id: "reasoning", name: "Reasoning", category: "thought_level", type: "select", currentValue: "low", options: [{ value: "low" }, { value: "high" }] },
+ 	];
+-	const willing = fakeAgent({ configOptions });
++	const willing = fakeAgent({ configOptions, on: { "session/new": (m, agent) => agent.reply(m, {
++		sessionId: "s-1", configOptions, models: LEGACY_MODELS,
++	}) } });
+ 	let { p } = withAgent(willing);
+ 	assert.equal((await p.runAcp(KEY, { ...question, model: "best", effort: "high" })).text, "It is the FFT.");
+ 	assert.deepEqual(willing.messages.filter(m => m.method)
+@@ -651,6 +653,77 @@ test("acp: the chosen model and effort are set before the prompt, and a model th
+ 	assert.equal(refusing.sent("session/prompt").length, 0, "nothing is asked with the wrong model");
+ });
+ 
++const LEGACY_MODELS = {
++	currentModelId: "custom-model",
++	availableModels: [{ modelId: "fast", name: "Fast", description: "Lower latency" }],
++};
++
++test("acp: ignore malformed legacy entries and list the current model only once", () => {
++	assert.deepEqual(plain(plugin.acpModelChoices(null, {
++		currentModelId: "fast",
++		availableModels: [null, {}, { modelId: "" }, { modelId: "fast" }],
++	})), [{ id: "fast", label: "fast", desc: "" }]);
++});
++
++function legacyAgent({ on = {}, ...options } = {}) {
++	return fakeAgent({ ...options, on: {
++		"session/new": (m, agent) => agent.reply(m, { sessionId: "s-1", models: LEGACY_MODELS }),
++		"session/set_model": (m, agent) => agent.reply(m, {}),
++		...on,
++	} });
++}
++
++test("acp: the model menu uses the legacy list and includes the agent's unlisted current model", async () => {
++	const env = loadPlugin();
++	const fake = legacyAgent();
++	const { p } = withAgent(fake, env);
++	p.loadAcpModels = env.loadAcpModels;
++	assert.deepEqual(plain(await p.loadAcpModels(KEY)), [
++		{ id: "fast", label: "Fast", desc: "Lower latency" },
++		{ id: "custom-model", label: "custom-model", desc: "" },
++	]);
++	assert.deepEqual(plain(p.getModels(KEY)).map(m => m.id), ["", "fast", "custom-model"]);
++	assert.equal(fake.sent("session/set_model").length, 0, "listing leaves the current model alone");
++});
++
++test("acp: the chosen legacy model is set before the prompt", async () => {
++	const fake = legacyAgent();
++	const { p } = withAgent(fake);
++	assert.equal((await p.runAcp(KEY, { ...question, model: "fast" })).text, "It is the FFT.");
++	assert.deepEqual(fake.messages.map(m => m.method), ["initialize", "session/new", "session/set_model", "session/prompt"]);
++	assert.deepEqual(fake.sent("session/set_model")[0].params, { sessionId: "s-1", modelId: "fast" });
++});
++
++test("acp: a loaded session uses its legacy model list", async () => {
++	const fake = legacyAgent({ capabilities: { loadSession: true }, on: {
++		"session/load": (m, agent) => agent.reply(m, { models: LEGACY_MODELS }),
++	} });
++	const { p } = withAgent(fake);
++	assert.equal((await p.runAcp(KEY, { ...question, session: { id: "s-old" }, model: "fast" })).text, "It is the FFT.");
++	assert.deepEqual(fake.messages.map(m => m.method), ["initialize", "session/load", "session/set_model", "session/prompt"]);
++	assert.deepEqual(fake.sent("session/set_model")[0].params, { sessionId: "s-old", modelId: "fast" });
++});
++
++test("acp: Default and the current legacy model leave the agent's model alone", async () => {
++	for (const model of ["", "custom-model"]) {
++		const fake = legacyAgent();
++		const { p } = withAgent(fake);
++		assert.equal((await p.runAcp(KEY, { ...question, model })).text, "It is the FFT.");
++		assert.deepEqual(fake.messages.map(m => m.method), ["initialize", "session/new", "session/prompt"]);
++	}
++});
++
++test("acp: a missing or refused legacy model stops the question", async () => {
++	const missing = legacyAgent();
++	const refusing = legacyAgent({ on: { "session/set_model": (m, agent) => agent.fail(m, -32602, "model is busy") } });
++	const { p } = withAgent([missing, refusing]);
++	assert.deepEqual(plain(await p.runAcp(KEY, { ...question, model: "huge" })), { text: "", error: "Command Code does not offer Model “huge”." });
++	assert.equal(missing.sent("session/set_model").length, 0);
++	assert.equal(missing.sent("session/prompt").length, 0);
++	assert.deepEqual(plain(await p.runAcp(KEY, { ...question, model: "fast" })), { text: "", error: "Command Code could not use fast: model is busy" });
++	assert.equal(refusing.sent("session/prompt").length, 0);
++});
++
+ test("acp: during an answer the agent may read the folder, and nothing else", async () => {
+ 	const files = new Map([["/d/paper.txt", "page one\npage two"]]);
+ 	const replies = [];

@@ -8,6 +8,7 @@
 <p align="center">
   <a href="#plugins">Plugins</a> ·
   <a href="#installation">Installation</a> ·
+  <a href="upstream/README.en.md">Upstream contributions</a> ·
   <a href="https://github.com/holamochi/awesome-zotero-plugin/releases">Releases</a> ·
   <a href="https://github.com/holamochi/awesome-zotero-plugin/issues">Issues</a> ·
   <a href="README.md">简体中文</a>
@@ -20,6 +21,16 @@ Each plugin has its own download, version and update feed. Install only the ones
 | Plugin | What it does | Compatibility | Download |
 | --- | --- | --- | --- |
 | [Reader Word Spacing](plugins/reader-word-spacing/README.en.md) | Restores visible gaps between English words in PDF Reading Mode | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
+
+## Upstream contributions
+
+We also contribute fixes to other Zotero plugins. Follow the pull requests below for the latest decisions or see the [patch archive](upstream/README.en.md) for diffs, base versions and reproduction steps.
+
+| Community plugin | Proposed changes |
+| --- | --- |
+| [Bilingual Reader](https://github.com/quillamio/bilingual-reader) | [Preserve rates and ranges when PDF text runs into the next word #36](https://github.com/quillamio/bilingual-reader/pull/36) |
+| [Zusia](https://github.com/firekern/zusia) | [List and switch models with agents using the older ACP interface #11](https://github.com/firekern/zusia/pull/11) |
+| [SideMark](https://github.com/wuok0618/zotero-sidemark) | [Fix false save errors and protect drafts in other views #5](https://github.com/wuok0618/zotero-sidemark/pull/5) · [Make the separate reader pane optional #6](https://github.com/wuok0618/zotero-sidemark/pull/6) |
 
 ## Why this collection exists
 
@@ -69,4 +80,4 @@ Zotero plugins · PDF Reading Mode · word spacing · academic reading · PDF an
 
 ## License
 
-[MIT](LICENSE). An independently maintained community project.
+The original plugins and build tools use the [MIT License](LICENSE). [Upstream patches](upstream/README.en.md#sources-and-licenses) retain their respective project licenses.

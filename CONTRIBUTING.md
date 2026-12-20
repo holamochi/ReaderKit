@@ -14,11 +14,14 @@ plugins/
     README.md               中文使用说明
     README.en.md            英文使用说明
     CHANGELOG.md            版本记录
+upstream/                   社区插件的上游补丁、提交清单和原许可证
 scripts/build.py            共用打包脚本
 updates/                    每个插件一份公开更新清单
 ```
 
 新增插件应选择唯一且稳定的 Zotero ID。保留已发布的 ID 和目录名，用户才能继续收到对应的更新。运行时资源放在插件的 `assets/` 下。打包脚本只收录插件入口、插件清单、根目录的许可证和运行时资源。
+
+社区插件的贡献放在 [upstream/](upstream/)，不参与 XPI 构建。保存补丁时附上原许可证、上游 PR 链接和对应的基线提交，在 [commits.json](upstream/commits.json) 中记录提交编号、文件树及补丁的 SHA-256。按[复现步骤](upstream/#如何复现)确认应用结果与 PR 提交的文件树一致。
 
 ## 本地检查
 

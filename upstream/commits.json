@@ -1,0 +1,46 @@
+[
+  {
+    "repo": "quillamio/bilingual-reader",
+    "pr": 36,
+    "base": "0ccc7faa6f206f64a838958ce29a9cf6b8459243",
+    "head": "db81c704a97204073918fc58bb540068a78986ab",
+    "tree": "9665ef8a251d6a737dcb55119b51d5cf72e2b7cb",
+    "license": "AGPL-3.0-or-later",
+    "branch": "fix/preserve-attached-percentages",
+    "file": "bilingual-reader/pr-36.patch",
+    "sha256": "9513df24e4de388497569f1e5942a55aee57d36f2e815585f344f4a93a187697"
+  },
+  {
+    "repo": "firekern/zusia",
+    "pr": 11,
+    "base": "65b42fa9f480bc60ffac9d9a4973b43b7b8cf20d",
+    "head": "e6c0b3606640a54319b80655fbeeb00d26d01dd7",
+    "tree": "d70b9575f4f97d55b1b468d43dbf85c14034f79c",
+    "license": "MIT",
+    "branch": "fix/acp-legacy-model-selection",
+    "file": "zusia/pr-11.patch",
+    "sha256": "90c7e49a93f05fcddcda11c3b055734cb68a7c30ba0b552fc5c1e7824d7008c3"
+  },
+  {
+    "repo": "wuok0618/zotero-sidemark",
+    "pr": 5,
+    "base": "52df0702a2813cbe7ebcc9b32d045f9a0df0bb2e",
+    "head": "e82b60a9a5ea7411634cf1bbc075b7d241e727a1",
+    "tree": "5c921d13b05451700fc764733b88631dcc4506b0",
+    "license": "MIT",
+    "branch": "fix/save-view-notification",
+    "file": "zotero-sidemark/pr-5.patch",
+    "sha256": "d8af7f0e9a87759b4053db4ecc67fac99f38ecb924647287f0ca62dcf4562678"
+  },
+  {
+    "repo": "wuok0618/zotero-sidemark",
+    "pr": 6,
+    "base": "52df0702a2813cbe7ebcc9b32d045f9a0df0bb2e",
+    "head": "cd2e20d23fdafb91b690f037024717b10ce63712",
+    "tree": "2dcd65592fc396d59746b8d140085c377453ec92",
+    "license": "MIT",
+    "branch": "feat/optional-reader-pane",
+    "file": "zotero-sidemark/pr-6.patch",
+    "sha256": "22d3c4bb3906e34fc7c8529215bca795f3c956368b1ec97648c25a206f1ffc4b"
+  }
+]
