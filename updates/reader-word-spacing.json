@@ -1,0 +1,19 @@
+{
+  "addons": {
+    "reader-word-spacing@local": {
+      "updates": [
+        {
+          "version": "1.0.1",
+          "update_link": "https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi",
+          "update_hash": "sha256:e31bf1c6a5d656a141224a4e244171520b4a76a8386b56fb1af80d3c5a1ee2f9",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "10.0.11",
+              "strict_max_version": "10.0.*"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
