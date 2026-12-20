@@ -1,0 +1,72 @@
+<h1 align="center">Awesome Zotero Plugin</h1>
+
+<p align="center">
+  <b>Small, independently installable plugins for reading papers in Zotero.</b><br />
+  Starting with the spaces that disappear in PDF Reading Mode.
+</p>
+
+<p align="center">
+  <a href="#plugins">Plugins</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="https://github.com/holamochi/awesome-zotero-plugin/releases">Releases</a> ·
+  <a href="https://github.com/holamochi/awesome-zotero-plugin/issues">Issues</a> ·
+  <a href="README.md">简体中文</a>
+</p>
+
+## Plugins
+
+Each plugin has its own download, version and update feed. Install only the ones you need.
+
+| Plugin | What it does | Compatibility | Download |
+| --- | --- | --- | --- |
+| [Reader Word Spacing](plugins/reader-word-spacing/README.en.md) | Restores visible gaps between English words in PDF Reading Mode | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
+
+## Why this collection exists
+
+Small distractions add up over a long paper. Take the words *the river until*. In the original PDF, the spaces are easy to see. Switch to Reading Mode and the italic word can run into its neighbors. Increasing word spacing only widens the spaces that survived extraction.
+
+Reader Word Spacing checks the original PDF text layer for evidence of missing gaps. Compare the highlighted words in these two views of the same [sample PDF](plugins/reader-word-spacing/docs/example.pdf).
+
+**Plugin off**
+
+![The highlighted words river, tea and bread run into adjacent words.](plugins/reader-word-spacing/docs/before.png)
+
+**Plugin on**
+
+![The words are separated while the highlights stay on river, tea and bread.](plugins/reader-word-spacing/docs/after.png)
+
+<sub>Captured in Zotero 10.0.11 on macOS with a synthetic PDF and test highlights. The correction is visual. Copy, Find and Read Aloud still use the underlying text.</sub>
+
+## Installation
+
+1. Download an `.xpi` from the [plugin table](#plugins). Keep the original extension.
+2. In Zotero desktop, open **Tools → Plugins**, click the gear icon, then choose **Install Plugin From File…**.
+3. Select the downloaded file. For Reader Word Spacing, open an English PDF and turn on **Reading Mode**.
+
+Disable a plugin in the same window to restore the original view. For manual updates, find the plugin by name on the [Releases page](https://github.com/holamochi/awesome-zotero-plugin/releases) and install its new `.xpi`.
+
+## Privacy
+
+Reader Word Spacing processes the PDF text layer locally. It sends no papers, annotations or selections to a server and requires no account or API key. Zotero contacts GitHub when it checks for plugin updates.
+
+## Development
+
+Each directory in [plugins/](plugins/) contains one plugin's source, documentation, tests and changelog. All plugins use the same [build script](scripts/build.py) and publish independent tags and [update feeds](updates/).
+
+Read the [contribution guide](CONTRIBUTING.md) to build or add a plugin. [Report an issue](https://github.com/holamochi/awesome-zotero-plugin/issues/new) with your Zotero version, a short reproduction and what you expected to see.
+
+## Topic / Keywords
+
+Zotero plugins · PDF Reading Mode · word spacing · academic reading · PDF annotations
+
+## TL;DR
+
+> Download the plugin you need. Start with Reader Word Spacing if English words run together in PDF Reading Mode.
+
+## Link
+
+[Repository](https://github.com/holamochi/awesome-zotero-plugin) · [All releases](https://github.com/holamochi/awesome-zotero-plugin/releases) · [Zotero](https://www.zotero.org/) · [Zotero plugin directory](https://www.zotero.org/support/plugins)
+
+## License
+
+[MIT](LICENSE). An independently maintained community project.

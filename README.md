@@ -1,0 +1,73 @@
+<h1 align="center">Awesome Zotero Plugin</h1>
+
+<p align="center">
+  <b>把读论文时反复遇到的小麻烦，做成可以单独安装的 Zotero 插件。</b><br />
+  从 PDF 阅读模式里消失的英文空格开始。
+</p>
+
+<p align="center">
+  <a href="#插件目录">插件目录</a> ·
+  <a href="#下载安装">下载安装</a> ·
+  <a href="https://github.com/holamochi/awesome-zotero-plugin/releases">版本下载</a> ·
+  <a href="https://github.com/holamochi/awesome-zotero-plugin/issues">反馈问题</a> ·
+  <a href="README.en.md">English</a>
+</p>
+
+## 插件目录
+
+每个插件都能独立安装、更新和停用。按需下载表格里的 `.xpi` 文件即可。
+
+| 插件 | 解决什么问题 | 适用版本 | 下载 |
+| --- | --- | --- | --- |
+| [Reader Word Spacing](plugins/reader-word-spacing/) | 在 PDF 阅读模式里补回粘连英文单词之间的可见间距 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
+
+## 为什么做这个合集
+
+读英文论文时，有些问题很小，却会在每一页反复出现。比如，原 PDF 里明明写的是 *the river until*，切到阅读模式，斜体单词前后的空格却消失了。把词间距调大，也只能拉开原本就有空格的地方。
+
+Reader Word Spacing 会对照原 PDF 的文字层，找到缺失的间距。下面两张图来自同一份[示例 PDF](plugins/reader-word-spacing/docs/example.pdf)，留意黄色高亮两侧的空隙。
+
+**关闭插件**
+
+![关闭插件时，river 和相邻单词粘在一起，下一行的 for tea and bread 也连成了一串](plugins/reader-word-spacing/docs/before.png)
+
+**开启插件**
+
+![开启插件后，river、tea 和 bread 两侧有了间距，高亮仍然落在原来的三个单词上](plugins/reader-word-spacing/docs/after.png)
+
+<sub>截图来自 macOS 上的 Zotero 10.0.11，使用自制英文样例和测试高亮。插件只调整显示，复制、查找和朗读仍使用 Zotero 提取的原文。</sub>
+
+## 下载安装
+
+1. 从[插件目录](#插件目录)下载需要的 `.xpi` 文件，保留原扩展名。
+2. 打开 Zotero 桌面版，进入「工具 → 插件」，点击右上角的齿轮，选择「从文件安装插件…」（Install Plugin From File…）。
+3. 选择刚下载的文件。安装 Reader Word Spacing 后，打开一篇英文 PDF，点击工具栏的「阅读模式」即可。
+
+想恢复原来的显示，在插件管理器里关掉对应插件即可。手动更新时，按插件名选择相应的[发布版本](https://github.com/holamochi/awesome-zotero-plugin/releases)，安装新版 `.xpi`。
+
+## 数据与隐私
+
+Reader Word Spacing 在本机处理 PDF 文字层，不上传论文、批注或选区，也不需要账号和 API 密钥。Zotero 检查插件更新时会访问 GitHub。每个插件的使用范围和限制都写在各自的说明里。
+
+## 参与开发
+
+[plugins/](plugins/) 下的每个目录都是一个独立插件，包含源码、使用说明、测试和更新记录。仓库共用[打包脚本](scripts/build.py)，每个插件使用独立的版本号、发布标签和[更新清单](updates/)。
+
+欢迎[提交问题](https://github.com/holamochi/awesome-zotero-plugin/issues/new)，描述你在 Zotero 里做了什么、预期看到什么、实际发生了什么。开发和新增插件请看[贡献指南](CONTRIBUTING.md)。
+
+## Topic / Keywords
+
+Zotero 插件 · 论文阅读 · PDF 阅读模式 · 英文单词粘连 · 文献标注<br />
+Zotero plugins · PDF Reading Mode · word spacing · academic reading · PDF annotations
+
+## TL;DR
+
+> 这里收集我们自己开发的 Zotero 插件。遇到英文单词粘连，先试试 Reader Word Spacing。
+
+## Link
+
+[仓库主页](https://github.com/holamochi/awesome-zotero-plugin) · [所有版本](https://github.com/holamochi/awesome-zotero-plugin/releases) · [Zotero 官网](https://www.zotero.org/) · [Zotero 插件目录](https://www.zotero.org/support/plugins)
+
+## 开源许可
+
+本仓库采用 [MIT License](LICENSE)。这是独立维护的社区项目。
