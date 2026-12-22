@@ -104,9 +104,13 @@ function onSettingsChange() {
   }
   guard("translation", () => {
     translator.prune();
-    const { enabled, translation } = readOptions();
-    translator.showButtons(enabled && translation);
+    showButtons();
   });
+}
+
+function showButtons() {
+  const { enabled, translation } = readOptions();
+  translator.showButtons(enabled && translation);
 }
 
 // Reader Word Spacing does the same as one of the features. Never both.
@@ -154,6 +158,8 @@ async function track(reader) {
     host.addEventListener("pagehide", state.cleanup, { once: true });
     for (const pane of host.document.querySelectorAll("#primary-view,#secondary-view"))
       watch.observe(pane, { childList: true });
+    guard("translation", () => translator.addMissingButton(reader));
+    showButtons();
     scan(reader);
   } catch (e) {
     readers.delete(reader);
@@ -163,10 +169,9 @@ async function track(reader) {
 
 function onToolbar(event) {
   track(event.reader);
-  const { enabled, translation } = readOptions();
   guard("translation", () => {
     translator.addButton(event);
-    translator.showButtons(enabled && translation);
+    showButtons();
   });
 }
 
