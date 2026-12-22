@@ -21,6 +21,8 @@
 | 插件 | 解决什么问题 | 适用版本 | 下载 |
 | --- | --- | --- | --- |
 | [Reader Word Spacing](plugins/reader-word-spacing/) | 在 PDF 阅读模式里补回粘连英文单词之间的可见间距 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
+| [Reader Hide Line Numbers](plugins/reader-hide-line-numbers/) | 在 PDF 阅读模式里隐藏审阅版论文页边的行号，接回被切断的单词和段落 | Zotero 桌面版 10.0.11 起，限 10.0.x | 尚未发布，可[从源码构建](plugins/reader-hide-line-numbers/README.md#开发与复现) |
+| [Reader Image Zoom](plugins/reader-image-zoom/) | 在 PDF 阅读模式里点击图片、表格或公式放大查看，按 Esc 关闭 | Zotero 桌面版 10.0.11 起，限 10.0.x | 尚未发布，可[从源码构建](plugins/reader-image-zoom/README.md#开发与复现) |
 
 ## 上游贡献
 

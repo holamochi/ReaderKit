@@ -21,6 +21,8 @@ Each plugin has its own download, version and update feed. Install only the ones
 | Plugin | What it does | Compatibility | Download |
 | --- | --- | --- | --- |
 | [Reader Word Spacing](plugins/reader-word-spacing/README.en.md) | Restores visible gaps between English words in PDF Reading Mode | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
+| [Reader Hide Line Numbers](plugins/reader-hide-line-numbers/README.en.md) | Hides the margin line numbers of review copies in PDF Reading Mode and joins the words and paragraphs they split | Zotero desktop 10.0.x, starting at 10.0.11 | Not released yet, [build from source](plugins/reader-hide-line-numbers/README.en.md#development) |
+| [Reader Image Zoom](plugins/reader-image-zoom/README.en.md) | Click a figure, table or formula in PDF Reading Mode to enlarge it, press Esc to close | Zotero desktop 10.0.x, starting at 10.0.11 | Not released yet, [build from source](plugins/reader-image-zoom/README.en.md#development) |
 
 ## Upstream contributions
 
