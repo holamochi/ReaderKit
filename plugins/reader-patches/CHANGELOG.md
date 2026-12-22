@@ -1,6 +1,8 @@
 # Reader Patches
 
-## 1.0.0 · Unreleased
+## [0.1.0](https://github.com/holamochi/awesome-zotero-plugin/releases/tag/reader-patches-v0.1.0) · 2026-12-22
+
+First public release for Zotero desktop 10.0.x, starting at 10.0.11.
 
 Review copies with line numbers in the margin:
 

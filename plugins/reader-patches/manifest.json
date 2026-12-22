@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Reader Patches",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Small repairs for Zotero PDF Reading Mode: line numbers, broken paragraphs, captions and image zoom.",
   "author": "holamochi",
   "homepage_url": "https://github.com/holamochi/awesome-zotero-plugin/tree/main/plugins/reader-patches",

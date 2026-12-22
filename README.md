@@ -21,7 +21,7 @@
 | 插件 | 解决什么问题 | 适用版本 | 下载 |
 | --- | --- | --- | --- |
 | [Reader Word Spacing](plugins/reader-word-spacing/) | 在 PDF 阅读模式里补回粘连英文单词之间的可见间距 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
-| <img src="plugins/reader-patches/assets/icon.svg" width="20" align="top" alt=""> [Reader Patches · 阅读补丁](plugins/reader-patches/) | 修补 PDF 阅读模式：隐藏审阅稿行号、接回断开的段落、让图注回到图旁边、点击图片放大，每项都可单独开关 | Zotero 桌面版 10.0.11 起，限 10.0.x | 尚未发布，可[从源码构建](plugins/reader-patches/README.md#开发与复现) |
+| <img src="plugins/reader-patches/assets/icon.svg" width="20" align="top" alt=""> [Reader Patches · 阅读补丁](plugins/reader-patches/) | 修补 PDF 阅读模式：隐藏审阅稿行号、接回断开的段落、让图注回到图旁边、点击图片放大，每项都可单独开关 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 0.1.0](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-patches-v0.1.0/reader-patches.xpi) |
 
 ## 上游贡献
 
@@ -53,13 +53,13 @@ Reader Word Spacing 会对照原 PDF 的文字层，找到缺失的间距。下�
 
 1. 从[插件目录](#插件目录)下载需要的 `.xpi` 文件，保留原扩展名。
 2. 打开 Zotero 桌面版，进入「工具 → 插件」，点击右上角的齿轮，选择「从文件安装插件…」（Install Plugin From File…）。
-3. 选择刚下载的文件。安装 Reader Word Spacing 后，打开一篇英文 PDF，点击工具栏的「阅读模式」即可。
+3. 选择刚下载的文件。安装后打开一篇英文 PDF，点击工具栏的「阅读模式」即可。Reader Patches 的各项功能可在「设置 → 阅读补丁」里开关。
 
 想恢复原来的显示，在插件管理器里关掉对应插件即可。手动更新时，按插件名选择相应的[发布版本](https://github.com/holamochi/awesome-zotero-plugin/releases)，安装新版 `.xpi`。
 
 ## 数据与隐私
 
-Reader Word Spacing 在本机处理 PDF 文字层，不上传论文、批注或选区，也不需要账号和 API 密钥。Zotero 检查插件更新时会访问 GitHub。每个插件的使用范围和限制都写在各自的说明里。
+这里的插件都在本机处理 PDF，不上传论文、批注或选区，也不需要账号和 API 密钥。Zotero 检查插件更新时会访问 GitHub。每个插件的使用范围和限制都写在各自的说明里。
 
 ## 参与开发
 

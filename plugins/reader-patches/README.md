@@ -2,11 +2,13 @@
 
 **给 Zotero 阅读模式打补丁：去掉行号，接回断句，让图注回到图旁边，点一下图片就能放大。**
 
-[更新记录](CHANGELOG.md) · [English](README.en.md) · [返回插件目录](../../README.md)
+[下载安装包](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-patches-v0.1.0/reader-patches.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [返回插件目录](../../README.md)
 
 ![设置页](docs/settings.zh-CN.png)
 
-每个功能都可以在 **Zotero 设置 → 阅读补丁** 里单独开关，已打开的论文会立即更新。插件不修改 PDF、文献数据和批注，也不联网，关闭后恢复原样。
+在 Zotero 桌面版的「工具 → 插件 → 齿轮 → 从文件安装插件…」里选择下载的 `.xpi`，打开 PDF 并切换到阅读模式即可。
+
+每个功能都可以在「设置 → 阅读补丁」里单独开关，已打开的论文会立即更新，关闭后恢复原样。处理都在本机完成，不修改 PDF、文献数据和批注，也不上传内容。Zotero 检查更新时会访问 GitHub。
 
 ## 审阅稿
 

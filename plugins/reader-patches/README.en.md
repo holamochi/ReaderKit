@@ -2,11 +2,13 @@
 
 **Patches for Zotero's Reading Mode: no line numbers, no broken sentences, captions beside their figure, and images that open with a click.**
 
-[Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
+[Download](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-patches-v0.1.0/reader-patches.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
 
 ![Settings](docs/settings.png)
 
-Every patch has its own switch in **Zotero Settings → Reader Patches**. Open papers update at once. The plugin does not change the PDF, your library or annotations and does not send content anywhere. Switching it off restores the page.
+In Zotero desktop choose **Tools → Plugins → gear icon → Install Plugin From File…** and select the downloaded `.xpi`. Then open a PDF and switch to Reading Mode.
+
+Every patch has its own switch in **Settings → Reader Patches**. Open papers update at once, and switching a patch off restores the page. Everything happens on your computer. The plugin does not change the PDF, your library or annotations and does not upload content. Zotero visits GitHub to check for updates.
 
 ## Review copies
 
