@@ -1,0 +1,19 @@
+{
+  "addons": {
+    "reader-patches@local": {
+      "updates": [
+        {
+          "version": "0.1.0",
+          "update_link": "https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-patches-v0.1.0/reader-patches.xpi",
+          "update_hash": "sha256:65508127817e54ab356d434444daeb50abee1961ef7c939b305c5cde7c993ab3",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "10.0.11",
+              "strict_max_version": "10.0.*"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
