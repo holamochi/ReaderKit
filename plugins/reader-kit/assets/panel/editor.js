@@ -403,7 +403,10 @@ function createEditor(editor, { say, onChange, saveImage, loadImage, onLink }) {
     const link = e.target.closest("a[href]");
     if (link) {
       e.preventDefault();
-      onLink(link.getAttribute("href"), link.closest("blockquote")?.textContent || "");
+      // The words of an excerpt lead back to their paragraph.
+      const quote = link.closest("blockquote")?.cloneNode(true);
+      for (const a of quote?.querySelectorAll("a") || []) a.remove();
+      onLink(link.getAttribute("href"), quote?.textContent.trim() || "");
     }
   });
 
