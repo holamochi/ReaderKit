@@ -1,15 +1,15 @@
-.reader-patches p {
+.reader-kit p {
   margin: 2px 0 12px 24px;
   max-width: 44em;
   color: var(--fill-secondary);
   line-height: 1.45;
 }
-.reader-patches p.lead {
+.reader-kit p.lead {
   margin: 0 0 10px;
 }
-.reader-patches p.disabled {
+.reader-kit p.disabled {
   opacity: 0.5;
 }
-.reader-patches .indented {
+.reader-kit .indented {
   margin-inline-start: 24px;
 }

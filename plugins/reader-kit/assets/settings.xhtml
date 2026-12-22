@@ -1,0 +1,33 @@
+<linkset>
+	<html:link rel="localization" href="reader-kit.ftl"/>
+</linkset>
+<vbox class="main-section reader-kit" onload="ReaderKitSettings.init(this)">
+	<groupbox>
+		<checkbox preference="extensions.zotero.readerKit.enabled" data-l10n-id="reader-kit-enabled"/>
+		<html:p data-l10n-id="reader-kit-enabled-note"/>
+	</groupbox>
+	<groupbox data-needs="enabled">
+		<label><html:h2 data-l10n-id="reader-kit-review-title"/></label>
+		<html:p class="lead" data-l10n-id="reader-kit-review-note"/>
+		<checkbox preference="extensions.zotero.readerKit.lineNumbers" data-l10n-id="reader-kit-line-numbers"/>
+		<html:p data-l10n-id="reader-kit-line-numbers-note"/>
+		<vbox class="indented" data-needs="lineNumbers">
+			<checkbox preference="extensions.zotero.readerKit.paragraphs" data-l10n-id="reader-kit-paragraphs"/>
+			<html:p data-l10n-id="reader-kit-paragraphs-note"/>
+			<checkbox preference="extensions.zotero.readerKit.tableText" data-l10n-id="reader-kit-table-text"/>
+			<html:p data-l10n-id="reader-kit-table-text-note"/>
+			<checkbox preference="extensions.zotero.readerKit.furniture" data-l10n-id="reader-kit-furniture"/>
+			<html:p data-l10n-id="reader-kit-furniture-note"/>
+		</vbox>
+	</groupbox>
+	<groupbox data-needs="enabled">
+		<label><html:h2 data-l10n-id="reader-kit-figures-title"/></label>
+		<checkbox preference="extensions.zotero.readerKit.captions" data-l10n-id="reader-kit-captions"/>
+		<html:p data-l10n-id="reader-kit-captions-note"/>
+		<checkbox preference="extensions.zotero.readerKit.imageZoom" data-l10n-id="reader-kit-image-zoom"/>
+		<html:p data-l10n-id="reader-kit-image-zoom-note"/>
+	</groupbox>
+	<hbox align="center">
+		<button data-l10n-id="reader-kit-reset" oncommand="ReaderKitSettings.reset()"/>
+	</hbox>
+</vbox>

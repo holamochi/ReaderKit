@@ -21,7 +21,7 @@ Each plugin has its own download, version and update feed. Install only the ones
 | Plugin | What it does | Compatibility | Download |
 | --- | --- | --- | --- |
 | [Reader Word Spacing](plugins/reader-word-spacing/README.en.md) | Restores visible gaps between English words in PDF Reading Mode | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
-| <img src="plugins/reader-patches/assets/icon.svg" width="20" align="top" alt=""> [Reader Patches](plugins/reader-patches/README.en.md) | Repairs PDF Reading Mode: hides line numbers of review copies, joins broken paragraphs, keeps captions beside figures and enlarges images. Every patch has its own switch | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 0.1.0](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-patches-v0.1.0/reader-patches.xpi) |
+| <img src="plugins/reader-kit/assets/icon.svg" width="20" align="top" alt=""> [Reader Kit](plugins/reader-kit/README.en.md) | A better PDF Reading Mode: hides line numbers of review copies, joins broken paragraphs, keeps captions beside figures and enlarges images. Every feature has its own switch | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 0.1.0](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.1.0/reader-kit.xpi) |
 
 ## Upstream contributions
 
@@ -53,7 +53,7 @@ Reader Word Spacing checks the original PDF text layer for evidence of missing g
 
 1. Download an `.xpi` from the [plugin table](#plugins). Keep the original extension.
 2. In Zotero desktop, open **Tools → Plugins**, click the gear icon, then choose **Install Plugin From File…**.
-3. Select the downloaded file. Then open an English PDF and turn on **Reading Mode**. Each Reader Patches feature can be switched in **Settings → Reader Patches**.
+3. Select the downloaded file. Then open an English PDF and turn on **Reading Mode**. Each Reader Kit feature can be switched in **Settings → Reader Kit**.
 
 Disable a plugin in the same window to restore the original view. For manual updates, find the plugin by name on the [Releases page](https://github.com/holamochi/awesome-zotero-plugin/releases) and install its new `.xpi`.
 

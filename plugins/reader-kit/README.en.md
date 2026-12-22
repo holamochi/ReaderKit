@@ -1,18 +1,18 @@
-# <img src="assets/icon.svg" width="28" align="top" alt=""> Reader Patches
+# <img src="assets/icon.svg" width="28" align="top" alt=""> Reader Kit
 
-**Patches for Zotero's Reading Mode: no line numbers, no broken sentences, captions beside their figure, and images that open with a click.**
+**A better Reading Mode for Zotero: no line numbers, no broken sentences, captions beside their figure, and images that open with a click.**
 
-[Download](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-patches-v0.1.0/reader-patches.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
+[Download](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.1.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
 
 ![Settings](docs/settings.png)
 
 In Zotero desktop choose **Tools → Plugins → gear icon → Install Plugin From File…** and select the downloaded `.xpi`. Then open a PDF and switch to Reading Mode.
 
-Every patch has its own switch in **Settings → Reader Patches**. Open papers update at once, and switching a patch off restores the page. Everything happens on your computer. The plugin does not change the PDF, your library or annotations and does not upload content. Zotero visits GitHub to check for updates.
+Every feature has its own switch in **Settings → Reader Kit**. Open papers update at once, and switching one off restores the page. Everything happens on your computer. The plugin does not change the PDF, your library or annotations and does not upload content. Zotero visits GitHub to check for updates.
 
 ## Review copies
 
-Review copies (ACL, ICLR, bioRxiv and others) often number every line in the margin. In Reading Mode those numbers end up inside sentences, split words and can turn a paragraph into one paragraph per line. These patches only act where such line numbers are found.
+Review copies (ACL, ICLR, bioRxiv and others) often number every line in the margin. In Reading Mode those numbers end up inside sentences, split words and can turn a paragraph into one paragraph per line. These features only act where such line numbers are found.
 
 | Off | On |
 | --- | --- |
@@ -45,16 +45,16 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 - The saved text of a highlight across a joined place can contain an empty line. If a figure, table or footnote stood in between, the highlight in the PDF covers that as well. Highlight both parts separately to avoid it.
 - Text shown in place of an image only has the formatting that Zotero recognised, so italics can be missing. A table with very narrow gaps and a number beside every row may still be shown as text.
 - A click does not enlarge an image while text is selected or an annotation tool is active. A picture that has a low resolution in the PDF does not get sharper.
-- If you switch a patch on after using Find or selecting text, some numbers that share a text node with the body stay visible until you reopen Reading Mode.
+- If you switch a feature on after using Find or selecting text, some numbers that share a text node with the body stay visible until you reopen Reading Mode.
 
 ## Development
 
 Run from the repository root with Node.js 20+ and Python 3.9+.
 
 ```sh
-node --test plugins/reader-patches/tests/*.test.cjs
-python3 scripts/build.py reader-patches
-python3 plugins/reader-patches/tests/make-example.py dist/inline.pdf inline
+node --test plugins/reader-kit/tests/*.test.cjs
+python3 scripts/build.py reader-kit
+python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 ```
 
 `bootstrap.js` follows the open readers and the switches, `assets/cleanup.js` repairs text and captions, `assets/zoom.js` enlarges images and `assets/settings.*` is the settings page.

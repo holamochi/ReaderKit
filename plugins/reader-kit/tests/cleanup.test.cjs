@@ -333,7 +333,7 @@ test("a sentence that starts with a table number is not a caption", () => {
 });
 
 const all = { lineNumbers: true, paragraphs: true, tableText: true, furniture: true, captions: true };
-test("every patch can be switched off", () => {
+test("every feature can be switched off", () => {
   const off = (doc, name) => plan(doc, { ...all, [name]: false });
   const lines = printed(["The gulls were louder", "than the engines."]);
   assert.equal(plan(lines).joins.length, 1);

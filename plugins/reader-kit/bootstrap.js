@@ -1,8 +1,8 @@
 "use strict";
-// Watches the open readers and applies the patches that are switched on in the
-// settings. The patches themselves are in assets/cleanup.js and assets/zoom.js.
-const id = "reader-patches@local";
-const branch = "extensions.zotero.readerPatches.";
+// Watches the open readers and applies the features that are switched on in
+// the settings. The features themselves are in assets/cleanup.js and assets/zoom.js.
+const id = "reader-kit@local";
+const branch = "extensions.zotero.readerKit.";
 const features = [
   "enabled",
   "lineNumbers",
@@ -21,13 +21,13 @@ let active = false;
 const readOptions = () =>
   Object.fromEntries(features.map((name) => [name, !!Zotero.Prefs.get(branch + name, true)]));
 
-function applyPatches(view, state) {
+function applyFeatures(view, state) {
   const options = readOptions();
   if (!options.enabled) return;
-  const add = (patch) => {
-    // One patch that fails must not take the others with it.
+  const add = (feature) => {
+    // One feature that fails must not take the others with it.
     try {
-      const restore = patch();
+      const restore = feature();
       if (restore) state.restore.push(restore);
     } catch (e) {
       Zotero.logError(e);
@@ -60,7 +60,7 @@ async function handleView(reader, view, base) {
     const onLeave = () => views.delete(view);
     page.addEventListener("pagehide", onLeave);
     state.leave = () => page.removeEventListener("pagehide", onLeave);
-    applyPatches(view, state);
+    applyFeatures(view, state);
   } catch (e) {
     if (live()) Zotero.logError(e);
   }
@@ -83,7 +83,7 @@ function onSettingsChange() {
   for (const [view, state] of views) {
     if (!state.ready || view._destroyed) continue;
     restorePage(state);
-    applyPatches(view, state);
+    applyFeatures(view, state);
   }
 }
 
@@ -142,8 +142,8 @@ async function startup({ rootURI }) {
   zoom = load("assets/zoom.js");
   Zotero.PreferencePanes.register({
     pluginID: id,
-    id: "reader-patches-pane",
-    label: Zotero.locale.startsWith("zh") ? "阅读补丁" : "Reader Patches",
+    id: "reader-kit-pane",
+    label: Zotero.locale.startsWith("zh") ? "阅读工具箱" : "Reader Kit",
     image: rootURI + "assets/icon.svg",
     src: rootURI + "assets/settings.xhtml",
     scripts: [rootURI + "assets/settings.js"],

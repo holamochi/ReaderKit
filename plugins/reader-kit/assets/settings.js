@@ -1,7 +1,7 @@
 "use strict";
 // Zotero runs this in a scope of its own, the pane needs it on the window.
-window.ReaderPatchesSettings = {
-  branch: "extensions.zotero.readerPatches.",
+window.ReaderKitSettings = {
+  branch: "extensions.zotero.readerKit.",
 
   init(pane) {
     this.pane = pane;
