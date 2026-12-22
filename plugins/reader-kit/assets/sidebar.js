@@ -49,7 +49,8 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   };
   const isOpen = () => config.get("sidebarOpen") === true;
   const loadOpen = ({ item, reader }) => papers.load(item, viewOf(reader), reader._internalReader?._primaryView);
-  const viewOf = (reader) => reader?._internalReader?._primarySDTView || reader?._internalReader?._secondarySDTView;
+  // The paper in Reading Mode, once it is on screen.
+  const viewOf = (reader) => [reader?._internalReader?._primarySDTView, reader?._internalReader?._secondarySDTView].find((view) => view?._structure && view._iframeDocument?.querySelector("#sdt-content"));
 
   // ---- the column ----
   function addDock(win) {
