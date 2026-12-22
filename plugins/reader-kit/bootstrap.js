@@ -186,9 +186,10 @@ async function startup({ rootURI }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "store", "config", "translate"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "store", "config", "translate"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   const { cleanup, spacing, segments, services, store } = assets;
+  services.local = assets.local;
   ({ AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs"));
   hasSpacingPlugin = false;
   problems.clear();
@@ -213,7 +214,10 @@ async function startup({ rootURI }) {
     config,
     problems,
     providers: services.PROVIDERS,
-    readBase: services.readBase,
+    destination: services.destination,
+    tools: assets.local.TOOLS,
+    inspectTool: assets.local.inspectTool,
+    stream: services.streamText,
     languages: Object.keys(services.LANGUAGES),
     hasKey: store.hasKey,
     saveKey: store.saveKey,

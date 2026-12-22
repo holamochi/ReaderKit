@@ -111,6 +111,33 @@ window.ReaderKitSettings = {
     key.placeholder = !service ? "" : (await hasKey(id)) ? this.say("已保存，填写可替换", "Saved. Type to replace it") : service.needsKey ? "" : this.say("不需要可留空", "Leave empty if not needed");
     this.showModels(service);
     this.showPrivacy();
+    const show = (name, on) => {
+      for (const el of [this.find(name), this.pane.querySelector(`label[for="reader-kit-${name}"]`)]) el.hidden = !on;
+    };
+    for (const name of ["address", "key"]) show(name, !service?.tool);
+    show("tool", !!service?.tool);
+    if (service?.tool) await this.showTool(service);
+  },
+
+  // What was found of Claude Code or Codex, and what is missing.
+  async showTool(service) {
+    const { inspectTool, tools } = Zotero.ReaderKit;
+    const { signIn } = tools[service.tool];
+    const status = this.find("tool");
+    const tell = (text, state) => {
+      if (this.find("service").value !== service.id) return;
+      status.textContent = text;
+      status.dataset.state = state;
+    };
+    tell(this.say("正在查找…", "Looking…"), "");
+    try {
+      const { path, version, signedIn } = await inspectTool(service.tool);
+      const what = `${service.name} ${version}`.trim();
+      if (signedIn === false) tell(this.say(`${what} 已安装，但没有登录或登录已过期。请在终端运行 ${signIn}。位置：${path}`, `${what} is installed but not signed in. Run ${signIn} in a terminal. Path: ${path}`), "bad");
+      else tell(this.say(`${what}，已登录。位置：${path}`, `${what}, signed in. Path: ${path}`), "good");
+    } catch (e) {
+      tell(this.say(`没有找到 ${service.name}。安装后重新打开这个页面。`, `${service.name} was not found. Install it, then open this page again.`), "bad");
+    }
   },
 
   showModels(service) {
@@ -118,6 +145,13 @@ window.ReaderKitSettings = {
     const list = this.find("model");
     const { model = "", models = [] } = service || {};
     const known = models.includes(model);
+    if (service?.tool) {
+      const names = [...new Set(["", ...Zotero.ReaderKit.tools[service.tool].models, model])];
+      list.replaceChildren(...names.map((m) => option(m, m || this.say("用程序自己的设置", "As set in the program"))), option("…", this.say("手动填写…", "Type a name…")));
+      list.value = model;
+      this.find("model-name").hidden = true;
+      return;
+    }
     list.replaceChildren(
       ...(model ? [] : [option("", models.length ? this.say("请选择…", "Choose…") : this.say("检测后从列表里选", "Check first, then choose"))]),
       ...models.map((m) => option(m, m)),
@@ -133,7 +167,7 @@ window.ReaderKitSettings = {
     const service = Zotero.ReaderKit.config.describe(this.find("service").value);
     let host, isLocal;
     try {
-      ({ host, isLocal } = Zotero.ReaderKit.readBase(service.base));
+      ({ host, isLocal } = Zotero.ReaderKit.destination(service));
     } catch (e) {}
     this.find("privacy").textContent = !host
       ? ""
@@ -169,7 +203,7 @@ window.ReaderKitSettings = {
       const { model, answer, other, ms } = await config.check(id);
       if (this.find("service").value !== id) return;
       this.showModels(config.describe(id));
-      if (!model)
+      if (!model && !config.describe(id).tool)
         this.showResult(
           other.length
             ? this.say(`连上了，但这里只有不能对话的模型：${other.slice(0, 3).join("、")}`, `Connected, but the only models here cannot hold a conversation: ${other.slice(0, 3).join(", ")}`)
@@ -177,7 +211,7 @@ window.ReaderKitSettings = {
           "bad",
         );
       else if (!answer) this.showResult(this.say(`${model} 没有按要求返回译文，换一个模型试试。`, `${model} did not answer as asked. Try another model.`), "bad");
-      else this.showResult(this.say(`可以用。${model}，${(ms / 1000).toFixed(1)} 秒：${answer}`, `Works. ${model}, ${(ms / 1000).toFixed(1)} s: ${answer}`), "good");
+      else this.showResult(this.say(`可以用。${model || config.describe(id).name}，${(ms / 1000).toFixed(1)} 秒：${answer}`, `Works. ${model || config.describe(id).name}, ${(ms / 1000).toFixed(1)} s: ${answer}`), "good");
     } catch (e) {
       Zotero.logError(e);
       if (this.find("service").value !== id) return;

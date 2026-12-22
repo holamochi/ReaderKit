@@ -8,6 +8,7 @@ reader-kit-translation-note = Translations appear below each paragraph. Nothing 
 reader-kit-service = Service
 reader-kit-address = Address
 reader-kit-key = API key
+reader-kit-tool = On this computer
 reader-kit-model = Model
 reader-kit-model-name =
     .placeholder = Name of the model

@@ -8,6 +8,7 @@ reader-kit-translation-note = 译文显示在每段原文下面。点按钮前�
 reader-kit-service = 服务
 reader-kit-address = 地址
 reader-kit-key = API 密钥
+reader-kit-tool = 本机程序
 reader-kit-model = 模型
 reader-kit-model-name =
     .placeholder = 模型名称

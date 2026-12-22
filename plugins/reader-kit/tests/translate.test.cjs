@@ -157,3 +157,15 @@ test("models that cannot translate are set apart", () => {
   for (const id of ["qwen3-embedding:0.6b", "whisper-1", "bge-m3"]) assert.ok(N.NO_CHAT.test(id), id);
   for (const id of ["qwen-plus", "deepseek-chat", "gpt-5.5", "claude-opus-5-6"]) assert.ok(!N.NO_CHAT.test(id), id);
 });
+
+test("output of Claude Code and Codex", () => {
+  const L = new Function("ChromeUtils", require("node:fs").readFileSync(__dirname + "/../assets/local.js", "utf8") + ";return {readToolLine,toolProblem,claudeArguments}")({ importESModule: () => ({}) });
+  const read = (id, e) => L.readToolLine(id, JSON.stringify(e));
+  assert.deepEqual(read("claude", { type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "河" } } }), { text: "河" });
+  assert.deepEqual(read("claude", { type: "result", is_error: true, result: "Not logged in · Please run /login" }), { error: "Not logged in · Please run /login" });
+  assert.deepEqual(read("codex", { type: "item.completed", item: { type: "agent_message", text: "河" } }), { text: "河" });
+  assert.deepEqual(L.readToolLine("codex", "Reading prompt from stdin..."), {});
+  assert.equal(L.toolProblem("Failed to authenticate: this login reached its time limit"), "signin");
+  assert.equal(L.toolProblem("You have hit your usage limit"), "rate");
+  assert.ok(L.claudeArguments("", "x").includes("--tools="));
+});

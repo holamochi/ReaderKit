@@ -34,6 +34,8 @@ function explain({ kind, detail }, name) {
     length: say("译文太长，被服务截断。", "The answer was cut off because it is too long."),
     network: say(`连不上 ${name}。`, `${name} cannot be reached.`),
     server: say(`${name} 出错了。`, `${name} had an error.`),
+    signin: say(`${name} 还没有登录，或登录已过期。`, `${name} is not signed in, or the sign-in has expired.`),
+    missing: say(`这台电脑上找不到 ${name}。`, `${name} was not found on this computer.`),
     timeout: say(`${name} 太久没有回应。`, `${name} did not answer in time.`),
     empty: say("服务没有返回译文。", "The service returned no translation."),
   }[kind];
@@ -41,6 +43,8 @@ function explain({ kind, detail }, name) {
 }
 
 const BATCH = { segments: 10, characters: 2600 };
+// A local tool takes seconds to start, so give it more at once.
+const TOOL_BATCH = { segments: 20, characters: 7000 };
 const wait = (ms) => Zotero.Promise.delay(ms);
 
 function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, store, readService, readLanguage, readSize, openSettings, copy, problem }) {
@@ -373,7 +377,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       }
       let host, isLocal;
       try {
-        ({ host, isLocal } = services.readBase(service.base));
+        ({ host, isLocal } = services.destination(service));
       } catch (e) {
         return tell(this.reader, explain(e, service.name), true);
       }
@@ -446,9 +450,10 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
           const ready = list.filter((s) => s.status === "new");
           if (!ready.length) continue;
           const batch = [];
+          const limit = this.service.tool ? TOOL_BATCH : BATCH;
           let size = 0;
           for (const s of ready) {
-            if (batch.length && (s.alone || batch[0].alone || batch.length >= BATCH.segments || size + s.text.length > BATCH.characters)) break;
+            if (batch.length && (s.alone || batch[0].alone || batch.length >= limit.segments || size + s.text.length > limit.characters)) break;
             batch.push(s);
             size += s.text.length;
           }
@@ -514,7 +519,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       };
       const kind = error?.kind || (error ? "other" : "empty");
       if (kind === "cancelled") return again();
-      if (/^(key|credit|model|address|insecure)$/.test(kind)) {
+      if (/^(key|credit|model|address|insecure|signin|missing)$/.test(kind)) {
         // The same for every paragraph, so say it once and stop.
         again();
         this.active = false;

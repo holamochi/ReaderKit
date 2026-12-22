@@ -1,6 +1,7 @@
 "use strict";
 // Translation services. Two formats cover all of them. Nothing is sent before
 // the user has chosen a service. (`var`: other scripts read it.)
+var local = null; // the script for Claude Code and Codex
 var PROVIDERS = [
   { id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com", prefer: /chat|flash/ },
   { id: "qwen", name: "通义千问 Qwen", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", prefer: /^qwen-(plus|flash)/ },
@@ -10,6 +11,8 @@ var PROVIDERS = [
   { id: "openai", name: "OpenAI", base: "https://api.openai.com/v1" },
   { id: "claude", name: "Claude", base: "https://api.anthropic.com", format: "claude", prefer: /^claude-opus-5-6$/ },
   { id: "openrouter", name: "OpenRouter", base: "https://openrouter.ai/api/v1" },
+  { id: "claude-code", name: "Claude Code", tool: "claude" },
+  { id: "codex", name: "Codex", tool: "codex" },
   { id: "ollama", name: "Ollama", base: "http://127.0.0.1:11434/v1", local: true },
   { id: "custom", name: "", base: "" },
 ];
@@ -40,6 +43,12 @@ var ServiceError = class extends Error {
     Object.assign(this, { kind, detail, retryAfter });
   }
 };
+
+// Where the text goes: { host, isLocal }.
+function destination(service) {
+  if (service.tool) return { host: `${service.name} (${local.TOOLS[service.tool].company})`, isLocal: false };
+  return readBase(service.base);
+}
 
 // Server-sent events, cut anywhere.
 function sseParser(onData) {
@@ -153,19 +162,40 @@ async function request(url, options, job, read, idle = 90000) {
   }
 }
 
+function withImages(text, images, claude) {
+  if (!images.length) return text;
+  const parts = images.map((url) => {
+    if (!claude) return { type: "image_url", image_url: { url } };
+    const [, type, data] = url.match(/^data:([^;]+);base64,(.*)$/s);
+    return { type: "image", source: { type: "base64", media_type: type, data } };
+  });
+  return [...parts, { type: "text", text }];
+}
+
 // Sends one prompt and reports the text of the answer as it arrives.
-function streamText(service, { system, user }, onText, job = {}) {
+// `images` are data URLs.
+async function streamText(service, { system, user, images = [], history = [] }, onText, job = {}) {
+  if (service.tool) {
+    const before = history.map((m) => (m.role === "user" ? "Question: " : "Your answer: ") + m.text).join("\n\n");
+    try {
+      return await local.askTool(service, { system, user: before ? before + "\n\nQuestion: " + user : user, images }, onText, job);
+    } catch (e) {
+      throw e.kind ? new ServiceError(e.kind, e.detail) : e;
+    }
+  }
   const { base } = readBase(service.base);
   const claude = service.format === "claude";
+  const past = history.map((m) => ({ role: m.role, content: m.text }));
   // No sampling parameters: newer models reject them.
   const body = claude
-    ? { model: service.model, max_tokens: 32000, stream: true, system, messages: [{ role: "user", content: user }] }
+    ? { model: service.model, max_tokens: 32000, stream: true, system, messages: [...past, { role: "user", content: withImages(user, images, claude) }] }
     : {
         model: service.model,
         stream: true,
         messages: [
           { role: "system", content: system },
-          { role: "user", content: user },
+          ...past,
+          { role: "user", content: withImages(user, images, claude) },
         ],
       };
   const options = { method: "POST", headers: headersOf(service, service.key), body: JSON.stringify(body) };
@@ -190,6 +220,8 @@ const NO_CHAT = /embed|rerank|whisper|tts|asr|speech|audio|image|video|ocr|bge-|
 
 // All models of a service: [usable, other].
 async function listModels(service, job = {}) {
+  // "" stands for the model chosen in the tool itself.
+  if (service.tool) return [["", ...local.TOOLS[service.tool].models], []];
   const { base } = readBase(service.base);
   const url = base + (service.format === "claude" ? "/v1/models?limit=1000" : "/models");
   const list = await request(url, { headers: headersOf(service, service.key) }, job, (r) => r.json(), 20000);

@@ -20,7 +20,7 @@ function createConfig({ branch, services, store }) {
     const saved = readAll()[id] || {};
     const base = saved.base || provider.base;
     const name = provider.name || base.replace(/^https?:\/\//, "").split("/")[0];
-    return { id, name, base, format: saved.format || provider.format || "openai", model: saved.model || "", models: saved.models || [], needsKey: !provider.local && id !== "custom", prefer: provider.prefer };
+    return { id, name, base, format: saved.format || provider.format || "openai", model: saved.model || "", models: saved.models || [], needsKey: !provider.local && !provider.tool && id !== "custom", tool: provider.tool, prefer: provider.prefer };
   }
 
   function update(id, changes) {
@@ -30,8 +30,9 @@ function createConfig({ branch, services, store }) {
   }
 
   // The service with its key, or null as long as something is missing.
-  async function readService() {
-    const service = describe(get("service"));
+  async function readService(id = get("service")) {
+    const service = describe(id);
+    if (service?.tool) return service;
     if (!service?.base || !service.model) return null;
     const key = await store.readKey(service.id);
     return key || !service.needsKey ? { ...service, key } : null;
@@ -61,7 +62,7 @@ function createConfig({ branch, services, store }) {
       if (/^(address|insecure|key|credit|network|timeout)$/.test(e.kind)) throw e;
       listError = e;
     }
-    if (!service.model) {
+    if (!service.model && !service.tool) {
       service.model = models.find((m) => service.prefer?.test(m)) || models[0] || "";
       if (!service.model) return { models, other, listError, model: "" };
       update(id, { model: service.model });
