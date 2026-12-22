@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "name": "Reader Patches",
+  "version": "1.0.0",
+  "description": "Small repairs for Zotero PDF Reading Mode: line numbers, broken paragraphs, captions and image zoom.",
+  "author": "holamochi",
+  "homepage_url": "https://github.com/holamochi/awesome-zotero-plugin/tree/main/plugins/reader-patches",
+  "icons": {
+    "48": "assets/icon.svg",
+    "96": "assets/icon.svg"
+  },
+  "applications": {
+    "zotero": {
+      "id": "reader-patches@local",
+      "update_url": "https://raw.githubusercontent.com/holamochi/awesome-zotero-plugin/main/updates/reader-patches.json",
+      "strict_min_version": "10.0.11",
+      "strict_max_version": "10.0.*"
+    }
+  }
+}

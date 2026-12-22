@@ -1,8 +1,8 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
-const { plan, keepsHyphen } = new Function(
-  require("node:fs").readFileSync(__dirname + "/../bootstrap.js", "utf8") +
-    ";return {plan,keepsHyphen}",
+const { plan, keepsHyphen, pairCaptions } = new Function(
+  require("node:fs").readFileSync(__dirname + "/../assets/cleanup.js", "utf8") +
+    ";return {plan,keepsHyphen,pairCaptions}",
 )();
 
 // Text with one run per item: [text, x0, y, optional width per character].
@@ -330,4 +330,46 @@ test("a sentence that starts with a table number is not a caption", () => {
     ["Table 2: The number of gulls at every harbour.", { type: "caption" }],
   ]);
   assert.deepEqual([...plan(doc).prose], ["0"]);
+});
+
+const all = { lineNumbers: true, paragraphs: true, tableText: true, furniture: true, captions: true };
+test("every patch can be switched off", () => {
+  const off = (doc, name) => plan(doc, { ...all, [name]: false });
+  const lines = printed(["The gulls were louder", "than the engines."]);
+  assert.equal(plan(lines).joins.length, 1);
+  assert.equal(off(lines, "paragraphs").joins.length, 0);
+  assert.ok(off(lines, "paragraphs").hidden.size > 0);
+  assert.equal(off(lines, "lineNumbers").hidden.size, 0);
+  const table = numbered(12, 1, 1, 3);
+  table.content[0].type = "table";
+  assert.equal(off(table, "tableText").texts.size, 0);
+  assert.equal(off(table, "tableText").crops.size, 1);
+  const header = printed(["The gulls were louder than", "the engines today."], {
+    extra: (page) => [block("paragraph", leaf(page, ["Submitted to the Journal of Harbours", 71, 960]))],
+  });
+  assert.ok(plan(header).hidden.has("0:0"));
+  assert.ok(!off(header, "furniture").hidden.has("0:0"));
+});
+test("a caption returns to the figure beside it in print", () => {
+  const at = (type, text, ...box) => ({ type, content: [{ text }], anchor: { pageRects: [box] } });
+  const image = at("image", "", 0, 320, 580, 510, 770);
+  const caption = at("caption", "Figure 1: Gulls.", 0, 306, 533, 524, 566);
+  const text = at("paragraph", "The gulls were loud.", 0, 70, 340, 290, 460);
+  const pairs = (...content) => pairCaptions({ content }, new Set()).map(([c, f, below]) => `${c}>${f}${below ? "v" : "^"}`).join();
+  assert.equal(pairs(image, text, caption), "2>0v");
+  // Together already, on another page, in another column or too far away.
+  assert.equal(pairs(text, image, caption), "");
+  assert.equal(pairs(image, text, at("caption", "Figure 1", 1, 306, 533, 524, 566)), "");
+  assert.equal(pairs(image, text, at("caption", "Figure 1", 0, 70, 533, 290, 566)), "");
+  assert.equal(pairs(image, text, at("caption", "Figure 1", 0, 306, 400, 524, 430)), "");
+  // Table titles often stand above. A figure prefers an image to a table.
+  const table = at("table", "Boat Seats", 0, 306, 300, 524, 500);
+  assert.equal(pairs(table, text, at("caption", "Table 1: Seats", 0, 306, 505, 524, 520)), "2>0^");
+  assert.equal(pairs(table, image, text, caption), "3>1v");
+  // Leftover line numbers between them do not count.
+  assert.equal(pairs(image, at("paragraph", "001 002", 0, 12, 340, 30, 460), caption), "");
+  // It works without line numbers, and can be switched off.
+  const doc = { content: [image, text, caption] };
+  assert.equal(plan(doc).captions.length, 1);
+  assert.equal(plan(doc, { ...all, captions: false }).captions.length, 0);
 });

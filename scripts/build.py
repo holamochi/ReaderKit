@@ -32,9 +32,10 @@ def build(folder):
     package = dest / f"{slug}.xpi"
     files = {name: folder / name for name in ("manifest.json", "bootstrap.js")}
     files["LICENSE"] = ROOT / "LICENSE"
-    for path in sorted((folder / "assets").rglob("*")):
-        if path.is_file() and not path.name.startswith("."):
-            files[path.relative_to(folder).as_posix()] = path
+    for part in ("assets", "locale"):
+        for path in sorted((folder / part).rglob("*")):
+            if path.is_file() and not path.name.startswith("."):
+                files[path.relative_to(folder).as_posix()] = path
     with zipfile.ZipFile(package, "w") as archive:
         for name, path in files.items():
             if path.is_symlink() or not path.resolve().is_relative_to(ROOT):

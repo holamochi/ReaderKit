@@ -38,7 +38,7 @@ function limitPan({ zoom, x, y }, size, boxWidth, boxHeight) {
 }
 
 // Shares cut off by a clip-path such as "inset(0px 15.2% 0px 0px)", which
-// Reader Hide Line Numbers uses to remove line numbers from an image.
+// removes line numbers from an image on the page.
 function readInset(clipPath, width, height) {
   const values = clipPath?.match(/^inset\(([^)]*)\)$/)?.[1].trim().split(/\s+/);
   const [top = "0", right = top, bottom = top, left = right] = values || [];
@@ -66,18 +66,14 @@ function pageRegion(rects, order) {
   return page === undefined ? null : { page, rect: regions.get(page) };
 }
 
-const id = "reader-image-zoom@local";
 const overlayClass = "reader-image-zoom";
 const imageSelector = ".sdt-source-crop[data-source-crop-state=loaded] .sdt-source-crop-page";
-const css = `.${overlayClass}{position:fixed;inset:0;z-index:2147483000;overflow:hidden;outline:none;
+const zoomCss = `.${overlayClass}{position:fixed;inset:0;z-index:2147483000;overflow:hidden;outline:none;
 display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.82);cursor:zoom-out;
 user-select:none;touch-action:none}
 .${overlayClass} canvas{flex:none;cursor:zoom-in;transform-origin:center;background:#fff}
 .${overlayClass}.zoomed canvas{cursor:grab}
 .${overlayClass}.dragging canvas{cursor:grabbing}`;
-const readers = new Map();
-const views = new Map();
-let active = false;
 const unwrap = (x) => x?.wrappedJSObject || x;
 
 // Draw one region of a PDF page in as much detail as the pixel limit allows.
@@ -125,7 +121,7 @@ function openImage(state, element) {
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", element.closest("[aria-label]")?.getAttribute("aria-label") || "Image");
   const style = doc.createElement("style");
-  style.textContent = css;
+  style.textContent = zoomCss;
   const canvas = doc.createElement("canvas");
   canvas.style.filter = view._iframeWindow.getComputedStyle(img).filter;
   // Copy a source to the visible canvas, without the parts that are cut off.
@@ -223,7 +219,7 @@ function openImage(state, element) {
   for (const i of path) block = block?.content?.[i];
   const order = Array.from(figure.querySelectorAll(".sdt-source-crop-page")).indexOf(element);
   const region = pageRegion(Array.from(block?.anchor?.pageRects || [], (r) => Array.from(r)), order);
-  const isLive = () => active && state.open === open;
+  const isLive = () => state.open === open;
   if (!region || !base?._iframeWindow) return;
   renderRegion(base, region.page, region.rect, isLive)
     .then((detail) => {
@@ -251,104 +247,26 @@ function closeImage(state) {
   }
 }
 
-async function handleView(reader, view, base) {
-  if (!active || !view || views.has(view)) return;
+// Open images with a click. Returns a function that takes this back.
+function applyZoom(reader, view, base) {
   const state = { reader, view, base };
-  views.set(view, state);
-  const live = () => active && views.get(view) === state && !view._destroyed;
-  try {
-    await view.initializedPromise;
-    if (!live()) return;
-    const doc = view._iframeDocument;
-    if (!doc.querySelector("#sdt-content.sdt-pdf")) return;
-    const style = doc.createElement("style");
-    style.textContent = `${imageSelector}{cursor:zoom-in}`;
-    doc.head.append(style);
-    const onClick = (event) => {
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const element = event.target.closest?.(imageSelector);
-      // Leave a selection and the annotation tools alone.
-      const tool = view._tool?.type;
-      if (!element || (tool && tool !== "pointer") || !doc.getSelection()?.isCollapsed) return;
-      openImage(state, element);
-    };
-    doc.addEventListener("click", onClick);
-    const onLeave = () => release(view);
-    doc.defaultView.addEventListener("pagehide", onLeave);
-    state.release = () => {
-      closeImage(state);
-      doc.removeEventListener("click", onClick);
-      doc.defaultView?.removeEventListener("pagehide", onLeave);
-      style.remove();
-    };
-  } catch (e) {
-    if (live()) Zotero.logError(e);
-  }
+  const doc = view._iframeDocument;
+  const style = doc.createElement("style");
+  style.textContent = `${imageSelector}{cursor:zoom-in}`;
+  doc.head.append(style);
+  const onClick = (event) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const element = event.target.closest?.(imageSelector);
+    // Leave a selection and the annotation tools alone.
+    const tool = view._tool?.type;
+    if (!element || (tool && tool !== "pointer") || !doc.getSelection()?.isCollapsed) return;
+    openImage(state, element);
+  };
+  doc.addEventListener("click", onClick);
+  return () => {
+    closeImage(state);
+    if (view._destroyed) return;
+    doc.removeEventListener("click", onClick);
+    style.remove();
+  };
 }
-
-function release(view) {
-  const state = views.get(view);
-  views.delete(view);
-  try {
-    state?.release?.();
-  } catch (e) {
-    Zotero.logError(e);
-  }
-}
-
-function scan(reader) {
-  if (!active || reader._isUninitialized) return;
-  try {
-    const r = reader._internalReader;
-    if (!r) return;
-    for (const [view, st] of views) if (st.reader === reader && view._destroyed) release(view);
-    handleView(reader, r._primarySDTView, r._primaryView);
-    handleView(reader, r._secondarySDTView, r._secondaryView);
-  } catch (e) {
-    Zotero.logError(e);
-  }
-}
-
-async function track(reader) {
-  if (!active || reader.type !== "pdf" || readers.has(reader)) return;
-  const state = {};
-  readers.set(reader, state);
-  try {
-    await reader._initPromise;
-    if (!active || reader._isUninitialized || readers.get(reader) !== state) return;
-    const host = reader._iframeWindow;
-    const watch = new host.MutationObserver(() => scan(reader));
-    state.cleanup = () => {
-      watch.disconnect();
-      host.removeEventListener("pagehide", state.cleanup);
-      readers.delete(reader);
-      for (const [v, s] of views) if (s.reader === reader) release(v);
-    };
-    host.addEventListener("pagehide", state.cleanup, { once: true });
-    for (const pane of host.document.querySelectorAll("#primary-view,#secondary-view"))
-      watch.observe(pane, { childList: true });
-    scan(reader);
-  } catch (e) {
-    readers.delete(reader);
-    if (active) Zotero.logError(e);
-  }
-}
-
-function onToolbar({ reader }) {
-  track(reader);
-}
-async function startup() {
-  active = true;
-  Zotero.Reader.registerEventListener("renderToolbar", onToolbar, id);
-  await Zotero.uiReadyPromise;
-  if (active) for (const r of Zotero.Reader._readers) track(r);
-}
-function shutdown() {
-  active = false;
-  Zotero.Reader.unregisterEventListener("renderToolbar", onToolbar);
-  for (const r of readers.values()) r.cleanup?.();
-  readers.clear();
-  for (const v of [...views.keys()]) release(v);
-}
-function install() {}
-function uninstall() {}

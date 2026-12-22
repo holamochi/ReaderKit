@@ -1,4 +1,7 @@
 "use strict";
+// Repairs the text of Reading Mode. plan() reads the structure that Zotero made
+// of the PDF and decides what to change; everything below it works on the page.
+//
 // Review templates print a number beside every line. Zotero reads those numbers
 // as body text but keeps PDF coordinates for every character, so position and
 // order identify them. The digits alone never do.
@@ -600,19 +603,84 @@ function imageCrops(rects, numbers, bodies) {
     });
 }
 
+const ALL = { lineNumbers: true, paragraphs: true, tableText: true, furniture: true, captions: true };
+
 // What to change in each block. Offsets count characters inside a piece.
-function plan(structure) {
+function plan(structure, options = ALL) {
+  const result = options.lineNumbers ? planReviewCopy(structure, options) : emptyPlan();
+  if (options.captions) result.captions = pairCaptions(structure, result.texts);
+  else result.prose.clear();
+  return result;
+}
+
+const emptyPlan = () => ({
+  count: 0,
+  hidden: new Map(),
+  crops: new Map(),
+  texts: new Set(),
+  entries: new Map(),
+  prose: new Set(),
+  joins: [],
+  captions: [],
+});
+
+// Zotero reads a page column by column. A figure at the top of one column can
+// then end up far from its caption, although they are neighbours in print.
+// Returns the captions to move: [caption, figure, whether it goes below].
+function pairCaptions(structure, texts) {
+  const blocks = Array.from(structure.content || [], (node, i) => {
+    const boxes = new Map();
+    for (const [page, x0, y0, x1, y1] of node.anchor?.pageRects || []) {
+      const b = boxes.get(page) || [x0, y0, x1, y1];
+      boxes.set(page, [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)]);
+    }
+    const text = Array.from(node.content || [], (n) => n.text ?? "x").join("");
+    const isFloat = /^(image|table)$/.test(node.type) && !texts.has(String(i));
+    // Figures, other captions and leftover numbers do not separate a pair.
+    const separates = node.flowClass !== "excluded" && !isFloat && node.type !== "caption" && /[^\s\d]/.test(text);
+    const label = node.type === "caption" && text.match(/^\s*(?:\d+\s+)?(fig|scheme|图|tab|表)/i)?.[1].toLowerCase();
+    return { i, type: node.type, isFloat: isFloat && node.flowClass !== "excluded", separates, label, boxes };
+  });
+  const isApart = (a, b) => blocks.slice(Math.min(a, b) + 1, Math.max(a, b)).some((x) => x.separates);
+  const options = [];
+  for (const caption of blocks) {
+    if (!caption.label) continue;
+    const kind = /tab|表/.test(caption.label) ? "table" : "image";
+    for (const [page, c] of caption.boxes)
+      for (const figure of blocks) {
+        const f = figure.isFloat && figure.boxes.get(page);
+        if (!f) continue;
+        const overlap = Math.min(f[2], c[2]) - Math.max(f[0], c[0]);
+        if (overlap < Math.min(f[2] - f[0], c[2] - c[0]) * 0.5) continue;
+        const below = f[1] - c[3]; // free space between figure and caption
+        const gap = Math.max(below, c[1] - f[3]);
+        if (gap < -8 || gap > 45) continue;
+        const apart = isApart(caption.i, figure.i);
+        options.push({ caption: caption.i, figure: figure.i, apart, other: figure.type !== kind, gap, below: below === gap });
+      }
+  }
+  // Pairs that are together already come first and are left alone.
+  options.sort((a, b) => a.apart - b.apart || a.other - b.other || a.gap - b.gap);
+  const done = new Set();
+  const moves = [];
+  for (const o of options) {
+    if (done.has("c" + o.caption) || done.has("f" + o.figure)) continue;
+    done.add("c" + o.caption).add("f" + o.figure);
+    if (o.apart) moves.push([String(o.caption), String(o.figure), o.below]);
+  }
+  return moves;
+}
+
+function planReviewCopy(structure, options) {
   const pieces = collectPieces(structure);
   const heights = Array.from(structure.catalog?.pages || [], (p) => p.viewRect?.[3] - p.viewRect?.[1]);
-  const furniture = findFurniture(pieces, heights);
-  const numbers = findLineNumbers(pieces, furniture);
-  const hidden = new Map();
-  const crops = new Map();
-  const texts = new Set();
-  const entries = new Map();
-  const prose = new Set();
-  const joins = [];
-  if (!numbers.length) return { hidden, crops, texts, entries, prose, joins, count: 0 };
+  const repeated = findFurniture(pieces, heights);
+  const numbers = findLineNumbers(pieces, repeated);
+  const result = emptyPlan();
+  if (!numbers.length) return result;
+  const { hidden, crops, texts, entries, prose, joins } = result;
+  result.count = numbers.length;
+  const furniture = options.furniture ? repeated : new Set();
   const words = vocabulary(pieces);
   const blocks = new Map();
   for (const piece of pieces) {
@@ -674,7 +742,7 @@ function plan(structure) {
     );
     const { lines } = block;
     const starts = readEntries(lines);
-    if (type === "table" && isPlainText(lines, isNumbered, starts)) texts.add(path);
+    if (options.tableText && type === "table" && isPlainText(lines, isNumbered, starts)) texts.add(path);
     const isImage = /^(table|image|math)$/.test(type) && !texts.has(path);
     const items = block.numbers.map((n) => ({ ...n, from: n.piece.start + n.from, to: n.piece.start + n.to }));
     if (!isImage)
@@ -686,7 +754,7 @@ function plan(structure) {
       if (block.numbers.length) crops.set(path, imageCrops(rects, block.numbers, bodies));
       continue;
     }
-    if (!block.numbers.length) continue;
+    if (!block.numbers.length || !options.paragraphs) continue;
     for (const line of starts) {
       if (line === lines[0]) continue;
       const { piece, from } = line.first;
@@ -744,7 +812,7 @@ function plan(structure) {
       pageLines.get(line.page).push(line);
     }
   flow.forEach((b, i) => {
-    if (!b?.path) return;
+    if (!b?.path || !options.paragraphs) return;
     // Notes below a table are set in a smaller size than the text.
     // Without a caption an image can be a formula.
     const isPassed = (x) => x?.isFloat || (x?.path && sizeOf(x) < sizeOf(b) * 0.95);
@@ -769,14 +837,13 @@ function plan(structure) {
     a.isJoined = true;
     b.before = a.before + a.lines.length;
   });
-  return { hidden, crops, texts, entries, prose, joins, count: numbers.length };
+  return result;
 }
 
 // "Table 2 shows", "Figure 3a compares", but not "Table 2: Results".
 const PROSE =
   /^\s*(?:Table|Figure|Fig\.|Tab\.|Algorithm|Listing)\s*[A-Z]?\.?\d+(?:\.\d+)*[a-z]?\s*(?:\([a-z]\))?\s+\p{Ll}{2,}/u;
 
-const id = "reader-hide-line-numbers@local";
 const hiddenClass = "reader-line-number";
 const partClass = "reader-line-number-part";
 const cropClass = "reader-line-number-crop";
@@ -787,7 +854,7 @@ const spaceClass = "reader-line-number-space";
 const endClass = "reader-line-number-end";
 const emptyClass = "reader-line-number-empty";
 const proseClass = "reader-line-number-prose";
-const css = `.${hiddenClass}{display:none !important}
+const cleanupCss = `.${hiddenClass}{display:none !important}
 .${textClass}>.sdt-source-crop-pages{display:none}
 .${textClass}>[hidden]{display:block}
 .${entryClass}{display:block;height:.6em}
@@ -800,9 +867,6 @@ li+.${endClass}{margin-block:.6em}
 .${emptyClass}>*{display:none !important}
 .${cropClass}{clip-path:inset(0 var(--line-numbers-right) 0 var(--line-numbers-left));
 transform:translateX(calc((var(--line-numbers-right) - var(--line-numbers-left)) / 2))}`;
-const readers = new Map();
-const views = new Map();
-let active = false;
 
 function updateLayout(view, root, action) {
   const doc = root.ownerDocument;
@@ -913,7 +977,7 @@ function join(root, joins) {
 
 // Everything stays in the page. Zotero counts characters inside each piece of
 // text, and hiding keeps those counts, so saved annotations still line up.
-function hide(view, root, { hidden, crops, texts, entries, prose, joins }) {
+function hide(view, root, { hidden, crops, texts, entries, prose, joins, captions }) {
   const doc = root.ownerDocument;
   // Find and the last selection keep references to text nodes. Splitting one
   // is only safe before either exists.
@@ -964,45 +1028,36 @@ function hide(view, root, { hidden, crops, texts, entries, prose, joins }) {
       block.classList.add(emptyClass);
   }
   for (const path of prose) root.querySelector(`[data-ref-path="${path}"]`)?.classList.add(proseClass);
-  return join(root, joins);
-}
-
-async function handleView(reader, view) {
-  if (!active || !view || views.has(view)) return;
-  const state = { reader };
-  views.set(view, state);
-  const live = () => active && views.get(view) === state && !view._destroyed;
-  try {
-    await view.initializedPromise;
-    if (!live()) return;
-    const doc = view._iframeDocument;
-    const root = doc.querySelector("#sdt-content");
-    if (!root || !root.classList.contains("sdt-pdf")) return;
-    const targets = plan(view._structure);
-    if (!targets.count) return;
-    state.root = root;
-    state.hide = () => views.delete(view);
-    doc.defaultView.addEventListener("pagehide", state.hide, { once: true });
-    const style = (state.style = doc.createElement("style"));
-    style.textContent = css;
-    updateLayout(view, root, () => {
-      doc.head.appendChild(style);
-      state.moved = hide(view, root, targets);
-    });
-  } catch (e) {
-    if (live()) Zotero.logError(e);
+  const moved = join(root, joins);
+  const top = (path) => root.querySelector(`:scope>[data-ref-path="${path}"]`);
+  for (const [path, target, below] of captions) {
+    const [caption, figure] = [top(path), top(target)];
+    if (!caption || !figure || moved.has(caption)) continue;
+    const holder = doc.createElement("span");
+    caption.replaceWith(holder);
+    figure[below ? "after" : "before"](caption);
+    moved.set(caption, holder);
   }
+  return moved;
 }
 
-function release(view, state) {
-  views.delete(view);
-  try {
-    const { root, style } = state;
-    if (!root?.isConnected || view._destroyed) return;
-    root.ownerDocument.defaultView.removeEventListener("pagehide", state.hide);
+// Change the page and return a function that restores it.
+function applyCleanup(view, options) {
+  const root = view._iframeDocument.querySelector("#sdt-content");
+  const targets = plan(view._structure, options);
+  if (!targets.count && !targets.captions.length) return null;
+  const style = root.ownerDocument.createElement("style");
+  style.textContent = cleanupCss;
+  let moved;
+  updateLayout(view, root, () => {
+    root.ownerDocument.head.appendChild(style);
+    moved = hide(view, root, targets);
+  });
+  return () => {
+    if (!root.isConnected || view._destroyed) return;
     updateLayout(view, root, () => {
       style.remove();
-      for (const [el, holder] of [...(state.moved || [])].reverse()) holder.replaceWith(el);
+      for (const [el, holder] of [...moved].reverse()) holder.replaceWith(el);
       for (const el of root.querySelectorAll("." + hiddenClass)) el.classList.remove(hiddenClass);
       for (const name of [joinClass, emptyClass, proseClass])
         for (const el of root.querySelectorAll("." + name)) el.classList.remove(name);
@@ -1013,65 +1068,5 @@ function release(view, state) {
         page.style.removeProperty("--line-numbers-right");
       }
     });
-  } catch (e) {
-    Zotero.logError(e);
-  }
+  };
 }
-
-function scan(reader) {
-  if (!active || reader._isUninitialized) return;
-  try {
-    const r = reader._internalReader;
-    if (!r) return;
-    for (const [view, st] of views) if (st.reader === reader && view._destroyed) views.delete(view);
-    handleView(reader, r._primarySDTView);
-    handleView(reader, r._secondarySDTView);
-  } catch (e) {
-    Zotero.logError(e);
-  }
-}
-
-async function track(reader) {
-  if (!active || reader.type !== "pdf" || readers.has(reader)) return;
-  const state = {};
-  readers.set(reader, state);
-  try {
-    await reader._initPromise;
-    if (!active || reader._isUninitialized || readers.get(reader) !== state) return;
-    const doc = reader._iframeWindow.document;
-    const host = reader._iframeWindow;
-    const watch = new host.MutationObserver(() => scan(reader));
-    state.cleanup = () => {
-      watch.disconnect();
-      host.removeEventListener("pagehide", state.cleanup);
-      readers.delete(reader);
-      for (const [v, s] of views) if (s.reader === reader) release(v, s);
-    };
-    host.addEventListener("pagehide", state.cleanup, { once: true });
-    for (const pane of doc.querySelectorAll("#primary-view,#secondary-view"))
-      watch.observe(pane, { childList: true });
-    scan(reader);
-  } catch (e) {
-    readers.delete(reader);
-    if (active) Zotero.logError(e);
-  }
-}
-
-function onToolbar({ reader }) {
-  track(reader);
-}
-async function startup() {
-  active = true;
-  Zotero.Reader.registerEventListener("renderToolbar", onToolbar, id);
-  await Zotero.uiReadyPromise;
-  if (active) for (const r of Zotero.Reader._readers) track(r);
-}
-function shutdown() {
-  active = false;
-  Zotero.Reader.unregisterEventListener("renderToolbar", onToolbar);
-  for (const r of readers.values()) r.cleanup?.();
-  readers.clear();
-  for (const [v, s] of views) release(v, s);
-}
-function install() {}
-function uninstall() {}

@@ -23,6 +23,8 @@ class PluginBuildTests(unittest.TestCase):
             folder = self.root / "plugins" / slug
             (folder / "assets").mkdir(parents=True)
             (folder / "assets/mark.svg").write_text(slug)
+            (folder / "locale/en-US").mkdir(parents=True)
+            (folder / "locale/en-US/text.ftl").write_text("title = " + slug)
             (folder / "bootstrap.js").write_text(f"// {slug}")
             (folder / "README.md").write_text("excluded")
             self.write_manifest(slug, slug + "@example.org")
@@ -53,7 +55,7 @@ class PluginBuildTests(unittest.TestCase):
             package = dest / f"{slug}.xpi"
             with zipfile.ZipFile(package) as archive:
                 self.assertCountEqual(archive.namelist(), [
-                    "bootstrap.js", "manifest.json", "LICENSE", "assets/mark.svg"
+                    "bootstrap.js", "manifest.json", "LICENSE", "assets/mark.svg", "locale/en-US/text.ftl"
                 ])
                 self.assertEqual(archive.read("assets/mark.svg").decode(), slug)
             updates = json.loads((dest / "updates.json").read_text())["addons"]

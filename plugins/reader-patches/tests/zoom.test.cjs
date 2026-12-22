@@ -1,7 +1,7 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const { fitSize, zoomAt, limitPan, readInset, pageRegion } = new Function(
-  require("node:fs").readFileSync(__dirname + "/../bootstrap.js", "utf8") +
+  require("node:fs").readFileSync(__dirname + "/../assets/zoom.js", "utf8") +
     ";return {fitSize,zoomAt,limitPan,readInset,pageRegion}",
 )();
 
