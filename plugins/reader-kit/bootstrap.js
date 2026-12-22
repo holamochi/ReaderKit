@@ -418,6 +418,12 @@ function shutdown(data, reason) {
   guard("translation", () => translator.shutdown());
   guard("chat", () => sidebar.shutdown());
   guard("pet", () => pet.shutdown());
+  // The next version brings its own styles into papers that stay open.
+  for (const reader of Zotero.Reader._readers)
+    guard("styles", () => {
+      const win = reader._iframeWindow;
+      if (win && !Cu.isDeadWrapper(win)) for (const style of win.document.querySelectorAll('style[class^="reader-kit"]')) style.remove();
+    });
   for (const win of Zotero.getMainWindows()) win.document.querySelector(`link[href="${texts}"]`)?.remove();
   guard("settings", () => settingsWindow()?.close());
   delete Zotero.ReaderKit;
