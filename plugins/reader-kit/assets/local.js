@@ -227,17 +227,25 @@ async function inspectTool(id) {
   return { path, version: version.stdout.match(/\d+(?:\.\d+)+/)?.[0] || "", signedIn };
 }
 
-function claudeArguments(model, system, effort) {
+// Everything about the paper goes in through standard input. Arguments can be
+// seen by other users of the computer, and their length is limited.
+function claudeArguments(model, effort) {
   return [
-    "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+    "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
     // No tools, servers or saved sessions: the text of a paper must not start anything.
     "--tools=", "--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands",
     // The user's settings stay, because the proxy or another provider can be in there.
     "--setting-sources=user", "--settings", JSON.stringify({ disableAllHooks: true }),
     ...(model ? ["--model", model] : []),
     ...(effort ? ["--effort", effort] : []),
-    "--system-prompt", system,
+    "--system-prompt", "Follow the instructions at the beginning of the message. Answer directly. You have no tools.",
   ];
+}
+
+// One message with the images in it, as Claude Code reads it.
+function claudeInput(text, images) {
+  const pictures = images.map((url) => ({ type: "image", source: { type: "base64", media_type: url.slice(5, url.indexOf(";")), data: url.split(",")[1] } }));
+  return JSON.stringify({ type: "user", message: { role: "user", content: [...pictures, { type: "text", text }] } }) + "\n";
 }
 
 // Codex can run commands and read files even in its read-only sandbox, and the
@@ -309,7 +317,8 @@ async function askTool({ tool: id, model, effort }, { system, user, images = [] 
   const path = await findTool(id, env);
   const files = [];
   try {
-    for (const url of images) {
+    // Codex wants files.
+    for (const url of id === "codex" ? images : []) {
       const file = await IOUtils.createUniqueFile(PathUtils.tempDir, "reader-kit.png", 0o600);
       await IOUtils.write(file, Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0)));
       files.push(file);
@@ -324,8 +333,9 @@ async function askTool({ tool: id, model, effort }, { system, user, images = [] 
       answered = true;
       onText(found.text);
     };
-    const args = id === "claude" ? claudeArguments(model, system, effort) : codexArguments(model, files, await codexSettings(env), effort);
-    const input = id === "claude" ? user : system + "\n\nAnswer directly. Do not run commands and do not read files.\n\n---\n\n" + user;
+    const args = id === "claude" ? claudeArguments(model, effort) : codexArguments(model, files, await codexSettings(env), effort);
+    const words = system + "\n\nAnswer directly. Do not run commands and do not read files.\n\n---\n\n" + user;
+    const input = id === "claude" ? claudeInput(words, images) : words;
     const { stderr, exitCode } = await runCommand(path, args, env, { input, onLine, job, limit: 180000 });
     if (error || (exitCode !== 0 && !answered)) {
       const message = (error || stderr.trim().split("\n").at(-1) || "exit code " + exitCode).slice(0, 240);

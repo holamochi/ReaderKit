@@ -82,7 +82,7 @@ function pluginsSection() {
     find.disabled = true;
     showState(say("正在检查…", "Checking…"));
     try {
-      const [{ found, failed }] = await Promise.all([api.checkUpdates(), Kit.updates.check()]);
+      const [{ found, failed }] = await Promise.all([api.checkUpdates(), Kit.updates.check(true)]);
       const problem = failed.length ? say(`这些插件没有返回更新信息：${failed.join("、")}。`, `No update information from ${failed.join(", ")}.`) : "";
       showState((found ? say(`有 ${found} 个插件可以更新。`, `${found} plugins can be updated.`) : say("没有发现新版本。", "No newer versions found.")) + " " + problem, failed.length ? "bad" : "good");
       await draw();

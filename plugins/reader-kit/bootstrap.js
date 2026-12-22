@@ -308,14 +308,19 @@ async function startup({ rootURI, version }) {
     get: config.get,
     set: config.set,
     isBusy: () => sidebar.isBusy() || translator.isBusy(),
-    beforeInstall: () => sidebar.saveNotes(),
-    notice(what, number) {
-      pet.news(what, number);
-      sidebar.showNews(what === "update" ? number : "");
+    async beforeInstall() {
+      await sidebar.saveNotes();
+      return !!settingsWindow();
     },
+    notice: (what, number) => pet.tellNews(what, number),
+    reopen: () => openSettings("general"),
     problem: (e) => guard("updates", () => { throw e; }),
   });
-  updater.watch(() => sidebar.showNews(updater.isWanted() ? updater.state.update.version : ""));
+  updater.watch(() => {
+    const number = updater.isWanted() ? updater.state.update.version : "";
+    sidebar.showNews(number);
+    pet.showNews(number);
+  });
   // For the settings window.
   Zotero.ReaderKit = {
     version,
@@ -402,7 +407,7 @@ function onMainWindowUnload({ window }) {
 // new version has registered by then.
 function shutdown(data, reason) {
   active = false;
-  AddonManager.removeAddonListener(addonListener);
+  AddonManager?.removeAddonListener(addonListener);
   guard("updates", () => updater?.stop());
   for (const observer of observers) Zotero.Prefs.unregisterObserver(observer);
   Zotero.Reader.unregisterEventListener("renderToolbar", onToolbar);

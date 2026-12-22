@@ -105,7 +105,7 @@ function updatesCard() {
   };
 
   const slot = make("div");
-  const look = push(say("检查更新", "Check for updates"), () => updater.check());
+  const look = push(say("检查更新", "Check for updates"), () => updater.check(true));
   const line = row(say(`版本 ${Kit.version}`, `Version ${Kit.version}`), " ", look, { needs: ["always"] });
   const about = line.querySelector("small");
   const mode = segments([["ask", say("提醒我", "Tell me")], ["auto", say("自动安装", "Install it")], ["off", say("不检查", "Do not check")]], () => pref.get("updateMode") || "ask", (value) => pref.set("updateMode", value));

@@ -58,7 +58,7 @@ function isUseful(update, { version, zotero }, compare) {
   return compare(update.version, version) > 0 && compare(zotero, update.min) >= 0 && compare(zotero, update.max) <= 0;
 }
 
-function createUpdater({ AddonManager, version, get, set, isBusy, beforeInstall, notice, problem }) {
+function createUpdater({ AddonManager, version, get, set, isBusy, beforeInstall, notice, reopen, problem }) {
   const state = { phase: "", update: null, error: "" };
   const watchers = new Set();
   let timer = null;
@@ -110,7 +110,8 @@ function createUpdater({ AddonManager, version, get, set, isBusy, beforeInstall,
     throw last;
   }
 
-  function check() {
+  // Only someone who has asked wants to hear that no server could be reached.
+  function check(byHand = false) {
     running ||= (async () => {
       change({ phase: "checking", error: "" });
       try {
@@ -118,7 +119,7 @@ function createUpdater({ AddonManager, version, get, set, isBusy, beforeInstall,
         set("updateCheckedAt", now());
         change({ phase: "", update: isUseful(update, { version, zotero: Zotero.version }, Services.vc.compare) ? update : null });
       } catch (e) {
-        change({ phase: "", error: e.kind || "other" });
+        change({ phase: "", error: byHand ? e.kind || "other" : "" });
         if (!e.kind) problem(e);
       } finally {
         running = null;
@@ -128,7 +129,9 @@ function createUpdater({ AddonManager, version, get, set, isBusy, beforeInstall,
     return running;
   }
 
-  const isWanted = () => !!state.update && get("updateSkipped") !== state.update.version;
+  // A version to speak about: neither skipped nor put off.
+  const isNews = () => !!state.update && get("updateSkipped") !== state.update.version;
+  const isWanted = () => isNews() && now() >= (get("updateLater") || 0);
 
   async function install() {
     const { update } = state;
@@ -154,7 +157,7 @@ function createUpdater({ AddonManager, version, get, set, isBusy, beforeInstall,
       await IOUtils.write(file, bytes);
       const work = await AddonManager.getInstallForFile(Zotero.File.pathToFile(file));
       if (work.addon?.id !== OWN_ID || work.addon.version !== update.version) throw new UpdateError("package");
-      await beforeInstall();
+      set("updatedReopen", !!(await beforeInstall()));
       // For the new version, which says that it is there.
       set("updatedTo", update.version);
       set("updatedNotes", JSON.stringify(update.notes || {}));
@@ -175,11 +178,11 @@ function createUpdater({ AddonManager, version, get, set, isBusy, beforeInstall,
       state.checked = true;
       await check();
       if (closed) return;
-      if (isWanted() && mode() === "auto") {
+      if (isNews() && mode() === "auto") {
         // Not while an answer or a translation is on its way.
         for (let i = 0; i < 60 && isBusy() && !closed; i++) await Zotero.Promise.delay(30000);
         if (!closed) await install();
-      } else if (isWanted() && now() >= (get("updateLater") || 0)) notice("update", state.update.version);
+      } else if (isWanted()) notice("update", state.update.version);
     }
     if (!closed) timer = setTimeout(routine, 3600000);
   }
@@ -211,7 +214,12 @@ function createUpdater({ AddonManager, version, get, set, isBusy, beforeInstall,
         if (own) own.applyBackgroundUpdates = AddonManager.AUTOUPDATE_DISABLE;
         set("updatesTaken", true);
       }
-      if (get("updatedTo") === version) notice("updated", version);
+      if (get("updatedTo") === version) {
+        notice("updated", version);
+        // The window with the button was closed together with the old version.
+        if (get("updatedReopen")) reopen();
+      }
+      set("updatedReopen", false);
       set("updatedTo", "");
       timer = setTimeout(routine, 40000);
     },

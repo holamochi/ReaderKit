@@ -381,13 +381,16 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
         });
     },
     // "update": a version is there, "updated": it has been installed.
-    news(what, version) {
-      offer = what === "update" ? version : "";
+    showNews(version) {
+      offer = version;
+      if (!offer) for (const pet of pets.values()) if (pet.bubble.classList.contains("offer")) pet.bubble.classList.remove("on", "offer");
+    },
+    tellNews(what, version) {
       for (const pet of pets.values())
         run(() => {
           pet.activeAt = Date.now();
           tick(pet);
-          if (offer) {
+          if (what === "update") {
             talk(pet, sayPet(`Reader Kit ${version} 来啦，点这里看看。`, `Reader Kit ${version} is here. Click to see what is new.`), 14000);
             pet.bubble.classList.toggle("offer", pet.bubble.classList.contains("on"));
           } else {

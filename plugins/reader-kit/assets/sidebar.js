@@ -243,6 +243,8 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   }
 
   async function placeIn(dock) {
+    // The page goes on asking while the column is hidden or its paper is closed.
+    if (dock.box.hidden || dock.reader._isUninitialized || !dock.reader._internalReader) return { section: "", page: 0, pages: 0 };
     const view = viewOf(dock.reader);
     const at = view ? topBlock(view) : -1;
     const section = (await sections(dock)).findLast((s) => Number(s.path) <= at)?.text || "";
