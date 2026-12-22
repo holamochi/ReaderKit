@@ -26,6 +26,8 @@
 			</html:div>
 			<html:label for="reader-kit-language" data-l10n-id="reader-kit-language"/>
 			<html:select id="reader-kit-language"/>
+			<html:label for="reader-kit-size" data-l10n-id="reader-kit-size"/>
+			<html:select id="reader-kit-size"/>
 			<html:span/>
 			<html:div class="check">
 				<html:button id="reader-kit-check" data-l10n-id="reader-kit-check"/>
@@ -60,6 +62,10 @@
 		<label><html:h2 data-l10n-id="reader-kit-text-title"/></label>
 		<checkbox preference="extensions.zotero.readerKit.wordSpacing" data-l10n-id="reader-kit-word-spacing"/>
 		<html:p data-l10n-id="reader-kit-word-spacing-note"/>
+		<checkbox preference="extensions.zotero.readerKit.citations" data-l10n-id="reader-kit-citations"/>
+		<html:p data-l10n-id="reader-kit-citations-note"/>
+		<checkbox preference="extensions.zotero.readerKit.resume" data-l10n-id="reader-kit-resume"/>
+		<html:p data-l10n-id="reader-kit-resume-note"/>
 		<hbox id="reader-kit-old-spacing" class="hint" align="center" hidden="true">
 			<html:span data-l10n-id="reader-kit-old-spacing"/>
 			<button data-l10n-id="reader-kit-old-spacing-remove" oncommand="ReaderKitSettings.removeOldSpacing()"/>

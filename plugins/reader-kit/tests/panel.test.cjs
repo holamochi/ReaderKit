@@ -55,3 +55,11 @@ test("errors are matched to plugins", () => {
   assert.deepEqual([...found.keys()], ["gull@test.org"]);
   assert.equal(M.shortError(line), "x is not a function");
 });
+
+test("the reference that is meant is chosen from several", () => {
+  const C = new Function(fs.readFileSync(__dirname + "/../assets/citations.js", "utf8") + ";return {clues,chooseEntry}")();
+  const entries = ["Renlong Jie and Qun Liu. 2024. Length control.", "Yuta Kikuchi and Graham Neubig. 2016. Controlling output.", "Mike Lewis. 2019. Bart."];
+  assert.deepEqual(C.chooseEntry(entries, C.clues("as shown before (Kikuchi et al., ", "2016")), [entries[1]]);
+  assert.equal(C.chooseEntry(entries, []).length, 3);
+  assert.deepEqual(C.chooseEntry(["[12] A gull."], ["x"]), ["[12] A gull."]);
+});

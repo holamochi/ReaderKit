@@ -15,6 +15,8 @@ const features = [
   "translation",
   "chat",
   "notes",
+  "citations",
+  "resume",
 ];
 const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
 const managerPane = "reader-kit-plugins";
@@ -23,7 +25,7 @@ const readers = new Map();
 const views = new Map();
 const problems = new Map(); // feature -> its last error, for the settings page
 let assets = {}; // the scripts, loaded anew at every start
-let translator, sidebar, config, AddonManager;
+let translator, sidebar, resume, config, AddonManager;
 let hasSpacingPlugin = false;
 let observers = [];
 let active = false;
@@ -57,6 +59,8 @@ function applyFeatures(view, state) {
   if (options.wordSpacing && !hasSpacingPlugin)
     add("wordSpacing", () => spacing.applySpacing(view, base, cleanup.updateLayout));
   if (options.translation) add("translation", () => translator.apply(reader, view, base));
+  if (options.citations) add("citations", () => assets.citations.applyCitations(view));
+  if (options.resume) add("resume", () => resume.apply(reader, view));
 }
 
 function restorePage(state) {
@@ -64,7 +68,9 @@ function restorePage(state) {
 }
 
 function leave(view) {
+  const reader = views.get(view)?.reader;
   views.delete(view);
+  if (active && reader && isOn("resume")) resume.left(reader).catch(Zotero.logError);
   guard("translation", () => translator?.drop(view));
 }
 
@@ -165,6 +171,7 @@ async function track(reader) {
       watch.observe(pane, { childList: true });
     addMissingButtons(reader);
     scan(reader);
+    resume.open(reader).catch((e) => guard("resume", () => { throw e; }));
   } catch (e) {
     readers.delete(reader);
     if (active) Zotero.logError(e);
@@ -217,7 +224,7 @@ async function startup({ rootURI }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "store", "config", "translate", "paper", "sidebar", "plugins"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "store", "config", "translate", "paper", "sidebar", "plugins", "citations", "resume"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   const { cleanup, spacing, segments, services, store } = assets;
   services.local = assets.local;
@@ -254,6 +261,7 @@ async function startup({ rootURI }) {
     isOn,
     problem: (e) => guard("chat", () => { throw e; }),
   });
+  resume = assets.resume.createResume({ store, isOn, problem: (e) => guard("resume", () => { throw e; }) });
   // For the settings page.
   Zotero.ReaderKit = {
     config,

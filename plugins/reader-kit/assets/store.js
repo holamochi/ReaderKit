@@ -16,6 +16,7 @@ function open() {
     await connection.queryAsync("CREATE TABLE IF NOT EXISTS terms (paper TEXT, term TEXT, use TEXT, PRIMARY KEY (paper, term))");
     await connection.queryAsync("CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY, paper TEXT, title TEXT, changed INTEGER)");
     await connection.queryAsync("CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, chat INTEGER, role TEXT, text TEXT, extra TEXT)");
+    await connection.queryAsync("CREATE TABLE IF NOT EXISTS places (paper TEXT PRIMARY KEY, path TEXT, top INTEGER)");
     await connection.queryAsync("CREATE INDEX IF NOT EXISTS messages_chat ON messages (chat)");
     db = connection;
     return connection;
@@ -86,6 +87,18 @@ async function saveTerms(paper, terms) {
     await connection.queryAsync("DELETE FROM terms WHERE paper=?", [paper]);
     for (const [term, use] of terms) await connection.queryAsync("REPLACE INTO terms VALUES (?,?,?)", [paper, term, use]);
   });
+}
+
+// Where a paper was left in Reading Mode: { path, offset }, null if it was not open there.
+async function readPlace(paper) {
+  const row = await (await open()).rowQueryAsync("SELECT path, top FROM places WHERE paper=?", [paper]);
+  return row ? { path: row.path, offset: row.top } : null;
+}
+
+async function savePlace(paper, place) {
+  const connection = await open();
+  if (place) await connection.queryAsync("REPLACE INTO places VALUES (?,?,?)", [paper, place.path, place.offset]);
+  else await connection.queryAsync("DELETE FROM places WHERE paper=?", [paper]);
 }
 
 // ---- chats ----

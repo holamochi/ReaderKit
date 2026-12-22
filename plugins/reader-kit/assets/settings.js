@@ -75,6 +75,11 @@ window.ReaderKitSettings = {
     language.value = config.readLanguage();
     language.addEventListener("change", () => config.set("language", language.value));
 
+    const size = this.find("size");
+    for (const [value, label] of [[84, this.say("小", "Small")], [96, this.say("标准", "Normal")], [108, this.say("大", "Large")], [122, this.say("特大", "Very large")]]) size.append(option(value, label));
+    size.value = config.get("translationSize") || 96;
+    size.addEventListener("change", () => config.set("translationSize", Number(size.value)));
+
     service.addEventListener("change", () => {
       config.set("service", service.value);
       this.showService().catch(Zotero.logError);
