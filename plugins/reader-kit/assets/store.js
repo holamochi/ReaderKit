@@ -13,6 +13,7 @@ function open() {
     await connection.queryAsync(
       "CREATE TABLE IF NOT EXISTS papers (id TEXT PRIMARY KEY, shown INTEGER, allowed INTEGER)",
     );
+    await connection.queryAsync("CREATE TABLE IF NOT EXISTS terms (paper TEXT, term TEXT, use TEXT, PRIMARY KEY (paper, term))");
     db = connection;
     return connection;
   })();
@@ -68,6 +69,20 @@ async function readPaper(id) {
 
 async function savePaper(id, { shown, allowed }) {
   await (await open()).queryAsync("REPLACE INTO papers VALUES (?,?,?)", [id, shown ? 1 : 0, allowed ? 1 : 0]);
+}
+
+// Terms and how to translate them, for one paper or, with "", for all papers.
+async function readTerms(paper) {
+  const rows = await (await open()).queryAsync("SELECT term, use FROM terms WHERE paper=? ORDER BY term COLLATE NOCASE", [paper]);
+  return Array.from(rows || [], (r) => [r.term, r.use]);
+}
+
+async function saveTerms(paper, terms) {
+  const connection = await open();
+  await connection.executeTransaction(async () => {
+    await connection.queryAsync("DELETE FROM terms WHERE paper=?", [paper]);
+    for (const [term, use] of terms) await connection.queryAsync("REPLACE INTO terms VALUES (?,?,?)", [paper, term, use]);
+  });
 }
 
 const ORIGIN = "chrome://reader-kit";

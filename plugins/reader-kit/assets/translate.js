@@ -4,15 +4,21 @@
 // translations keeps what is already there.
 const blockClass = "reader-kit-translation";
 const offClass = "reader-kit-translation-off";
+const toolsClass = "reader-kit-tools";
 // Outside #sdt-content the block stays invisible. Zotero copies a selection
 // across paragraphs out of there, so translations never end up in a highlight.
-const translateCss = `.${blockClass}{display:none}
-#sdt-content .${blockClass}{display:block;margin-block:-.45em 1.15em;padding-inline-start:.75em;border-inline-start:3px solid color-mix(in srgb,currentColor 22%,transparent);font-size:.96em;font-weight:400;font-style:normal;line-height:1.75;text-align:start;opacity:.92}
+const translateCss = (size) => `.${blockClass}{display:none}
+#sdt-content .${blockClass}{display:block;margin-block:-.45em 1.15em;padding-inline-start:.75em;border-inline-start:3px solid color-mix(in srgb,currentColor 22%,transparent);font-size:${size}em;font-weight:400;font-style:normal;line-height:1.75;text-align:start;opacity:.92}
 #sdt-content .reader-line-number-join+.${blockClass},#sdt-content li .${blockClass}{margin-block-start:.35em}
 #sdt-content.${offClass} .${blockClass}{display:none}
 #sdt-content .${blockClass}.waiting{opacity:.5}
 #sdt-content .${blockClass}.failed{font-size:.85em;opacity:.75}
-.${blockClass} button{font:inherit;margin-inline-start:.6em;padding:0 .6em;border:1px solid currentColor;border-radius:5px;background:none;color:inherit;cursor:pointer}`;
+#sdt-content .${blockClass}.folded{max-height:1.75em;overflow:hidden;opacity:.5;cursor:pointer}
+.${blockClass} button{font:inherit;margin-inline-start:.6em;padding:0 .6em;border:1px solid currentColor;border-radius:5px;background:none;color:inherit;cursor:pointer}
+.${blockClass} .check{margin-inline-start:.35em;padding:0 .3em;border-radius:4px;background:color-mix(in srgb,#e8a33d 35%,transparent);font-size:.8em;cursor:help}
+.${toolsClass}{position:absolute;z-index:5;display:flex;gap:1px;padding:2px;border-radius:7px;background:var(--background-color,Canvas);color:inherit;box-shadow:0 0 0 .5px rgba(0,0,0,.3),0 2px 8px rgba(0,0,0,.22);user-select:none}
+.${toolsClass} button{width:26px;height:24px;padding:0;border:0;border-radius:5px;background:none;color:inherit;font:15px/24px system-ui;opacity:.75;cursor:pointer}
+.${toolsClass} button:hover{background:color-mix(in srgb,currentColor 14%,transparent);opacity:1}`;
 
 const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
@@ -37,7 +43,7 @@ function explain({ kind, detail }, name) {
 const BATCH = { segments: 10, characters: 2600 };
 const wait = (ms) => Zotero.Promise.delay(ms);
 
-function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, store, readService, readLanguage, openSettings, problem }) {
+function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, store, readService, readLanguage, readSize, openSettings, copy, problem }) {
   const sessions = new Map();
   const toolbars = new Map(); // reader -> the parts of its button
   const wanted = new WeakSet(); // readers that should start once Reading Mode is open
@@ -59,6 +65,11 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       const item = Zotero.Items.get(reader.itemID);
       this.paperID = item.libraryID + "/" + item.key;
       this.item = item.parentItem;
+      this.onHover = (e) => this.showTools(e.target.closest?.("." + blockClass));
+      this.onUnfold = (e) => {
+        const block = e.target.closest?.(".folded");
+        if (block) this.fold(this.segmentOf(block), false);
+      };
       let queued = false;
       this.onScroll = async () => {
         if (queued) return;
@@ -74,9 +85,11 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       const doc = this.root.ownerDocument;
       this.attached = true;
       this.style = doc.createElement("style");
-      this.style.textContent = translateCss;
+      this.style.textContent = translateCss(readSize());
       doc.head.append(this.style);
       this.window.addEventListener("scroll", this.onScroll);
+      this.root.addEventListener("mouseover", this.onHover);
+      this.root.addEventListener("click", this.onUnfold);
       this.draw(this.segments);
     }
 
@@ -89,6 +102,10 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       this.attached = false;
       if (!wasOpen) return;
       this.window.removeEventListener("scroll", this.onScroll);
+      this.root.removeEventListener("mouseover", this.onHover);
+      this.root.removeEventListener("click", this.onUnfold);
+      this.tools?.remove();
+      this.tools = null;
       updateLayout(this.view, this.root, () => {
         for (const block of this.root.querySelectorAll("." + blockClass)) block.remove();
         this.root.classList.remove(offClass);
@@ -153,6 +170,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         const place = this.place(segment);
         if (!place) return;
         segment.block = this.root.ownerDocument.createElement("div");
+        segment.block.dataset.number = segment.number;
         if (place.localName === "li") place.append(segment.block);
         else place.after(segment.block);
       }
@@ -164,7 +182,121 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         retry.textContent = say("重试", "Retry");
         retry.addEventListener("click", () => this.retry([segment]));
         block.replaceChildren(segment.error, retry);
-      } else block.textContent = status === "done" ? segment.translation : segment.partial || "…";
+      } else if (status === "done") this.fill(segment);
+      else block.textContent = segment.partial?.replace(/<\/?(su[bp]?)?>?$|<\/?su[bp]>/g, "") || "…";
+      block.classList.toggle("folded", !!segment.folded && status === "done");
+    }
+
+    // The translation with its superscripts, and citations that work as in the original.
+    fill(segment) {
+      const doc = this.root.ownerDocument;
+      const { block } = segment;
+      block.replaceChildren();
+      let into = block;
+      for (const part of segment.translation.split(/(<\/?su[bp]>)/)) {
+        const tag = part.match(/^<(\/?)(su[bp])>$/);
+        if (!tag) into.append(part);
+        else if (tag[1]) into = block;
+        else block.append((into = doc.createElement(tag[2])));
+      }
+      for (const link of this.linksOf(segment)) this.link(block, link);
+      const lost = text.lostNumbers(segment.source || segment.text, segment.translation);
+      if (!lost.length) return;
+      const mark = Object.assign(doc.createElement("span"), { className: "check", textContent: "123?" });
+      mark.title = say(`译文里没找到原文的 ${lost.join("、")}，请核对。`, `The translation does not seem to contain ${lost.join(", ")}. Please check.`);
+      block.append(mark);
+    }
+
+    linksOf(segment) {
+      const links = segment.paths.flatMap((path) => {
+        const el = this.root.querySelector(`[data-ref-path="${path}"]`);
+        return Array.from(el?.querySelectorAll("a.sdt-ref") || []).filter((a) => !a.closest("." + blockClass));
+      });
+      return links.filter((a) => /[\p{L}\d]/u.test(a.textContent));
+    }
+
+    // Makes the first free mention of a citation in the translation a link.
+    link(block, original) {
+      const doc = block.ownerDocument;
+      const words = original.textContent.trim();
+      const isNumber = /^\d{1,3}$/.test(words);
+      if (!isNumber && words.length < 4) return;
+      const quoted = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const find = isNumber ? new RegExp(`(?<=\\[[\\d,;，、\\s\u2013-]*)(?<!\\d)${quoted}(?!\\d)(?=[\\d,;，、\\s\u2013-]*\\])`) : new RegExp(`(?<![\\p{Script=Latin}\\d])${quoted}(?![\\p{Script=Latin}\\d])`, "u");
+      const walker = doc.createTreeWalker(block, 4);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement.closest("a,.check")) continue;
+        const at = isNumber && node.parentElement.localName === "sup" ? node.data.match(new RegExp(`(?<!\\d)${quoted}(?!\\d)`)) : node.data.match(find);
+        if (!at) continue;
+        const target = node.splitText(at.index);
+        target.splitText(words.length);
+        const a = original.cloneNode(false);
+        target.replaceWith(a);
+        a.append(target);
+        return;
+      }
+    }
+
+    // ---- one paragraph ----
+    segmentOf(block) {
+      return this.segments[Number(block.dataset.number) - 1];
+    }
+
+    showTools(block) {
+      const segment = block && this.segmentOf(block);
+      if (!segment || segment.status !== "done") return void (this.tools && !block && (this.tools.style.display = "none"));
+      const doc = this.root.ownerDocument;
+      if (!this.tools) {
+        this.tools = Object.assign(doc.createElement("div"), { className: toolsClass });
+        const add = (sign, title, action) => {
+          const button = Object.assign(doc.createElement("button"), { textContent: sign, title });
+          button.addEventListener("click", () => run(() => action(this.toolsFor)));
+          this.tools.append(button);
+        };
+        add("⧉", say("复制译文", "Copy translation"), (s) => copy(text.plainText(s.translation)));
+        add("↻", say("重新翻译这一段", "Translate this paragraph again"), (s) => this.redo([s]));
+        add("⌃", say("收起或展开", "Fold or unfold"), (s) => this.fold(s, !s.folded));
+        doc.body.append(this.tools);
+      }
+      this.toolsFor = segment;
+      const { top, right } = segment.block.getBoundingClientRect();
+      this.tools.style.display = "";
+      this.tools.style.left = right + this.window.scrollX - this.tools.offsetWidth + "px";
+      this.tools.style.top = Math.max(top - 14, 6) + this.window.scrollY + "px";
+    }
+
+    fold(segment, on) {
+      if (!segment?.block) return;
+      segment.folded = on;
+      updateLayout(this.view, this.root, () => segment.block.classList.toggle("folded", on));
+      this.showTools(on ? null : segment.block);
+    }
+
+    // Forgets translations and asks for new ones.
+    async redo(segments) {
+      const list = segments.filter((s) => s.hash && s.status !== "running");
+      if (!list.length) return;
+      await store.forgetTranslations(list.map((s) => s.hash), this.language);
+      for (const s of list) Object.assign(s, { status: "new", tries: 0, alone: false, folded: false, translation: "" });
+      this.showTools(null);
+      this.draw(list);
+      return this.start({ only: this.active ? null : list });
+    }
+
+    async setTerms(terms, scope) {
+      const before = new Map(this.terms || (await this.readTerms()));
+      await store.saveTerms(scope, terms);
+      this.terms = await this.readTerms();
+      const after = new Map(this.terms);
+      const changed = [...new Set([...before.keys(), ...after.keys()])].filter((t) => before.get(t) !== after.get(t)).map((t) => t.toLowerCase());
+      const hit = this.segments.filter((s) => s.status === "done" && changed.some((t) => s.text.toLowerCase().includes(t)));
+      if (hit.length) await this.redo(hit);
+      return hit.length;
+    }
+
+    // The terms of this paper come before those for all papers.
+    async readTerms() {
+      return [...new Map([...(await store.readTerms("")), ...(await store.readTerms(this.paperID))])];
     }
 
     // ---- text ----
@@ -178,8 +310,9 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
             return ref?.out.size ? missingSpaces(block.raw, ref) : [];
           });
         s.text = text.segmentText(s, gapsOf);
+        s.source = text.segmentText(s, gapsOf, true);
         if (!text.needsTranslation(s, s.text, this.language)) s.status = "skip";
-        else s.hash = await store.hashOf(s.text);
+        else s.hash = await store.hashOf(s.source);
       }
       const open = fresh.filter((s) => s.status === "new");
       if (!open.length) return;
@@ -208,6 +341,12 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       return { ...this.about, section };
     }
 
+    promptFor(batch) {
+      const words = batch.map((s) => s.text.toLowerCase()).join("\n");
+      const terms = (this.terms || []).filter(([term]) => words.includes(term.toLowerCase()));
+      return services.writePrompt(this.language, { ...this.context(batch[0].section), terms }, batch.map((s) => ({ id: s.number, text: s.source })));
+    }
+
     // Paragraphs without a translation, those on screen and just below first.
     open() {
       const height = this.window.innerHeight;
@@ -216,17 +355,17 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         return bottom < -height * 0.3 ? Infinity : top < height * 2.5 ? 0 : 1;
       };
       const list = this.segments.filter((s) => {
-        if (s.status !== "new") return false;
+        if (s.status !== "new" || (this.only && !this.only.has(s))) return false;
         if (this.place(s)) return true;
         s.status = "skip";
         return false;
       });
       const near = list.filter((s) => distance(s) === 0);
-      return near.length || !this.all ? near : list;
+      return near.length || !(this.all || this.only) ? near : list;
     }
 
     // ---- requests ----
-    async start({ all = false } = {}) {
+    async start({ all = false, only = null } = {}) {
       const service = await readService();
       if (!service) {
         openSettings();
@@ -259,6 +398,8 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         return tell(this.reader, say("这个 PDF 里的文字是乱码，无法翻译。", "The text inside this PDF is garbled and cannot be translated."));
       this.shown = this.active = true;
       this.all ||= all;
+      this.only = only && new Set(only);
+      this.terms = await this.readTerms();
       this.failures = this.resumeAt = 0;
       store.savePaper(this.paperID, { ...paper, shown: true }).catch(problem);
       this.draw([]);
@@ -295,7 +436,11 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       try {
         while (this.active && this.isOpen && this.jobs.size < this.parallel && Date.now() >= this.resumeAt) {
           const list = this.open().slice(0, 40);
-          if (!list.length) break;
+          if (!list.length) {
+            // Only a few paragraphs were wanted, and they are done.
+            if (this.only && !this.jobs.size) this.active = !!(this.only = null);
+            break;
+          }
           await this.prepare(list);
           if (!this.isOpen) break;
           const ready = list.filter((s) => s.status === "new");
@@ -338,8 +483,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       });
       let error = null;
       try {
-        const prompt = services.writePrompt(this.language, this.context(batch[0].section), batch.map((s) => ({ id: s.number, text: s.text })));
-        await services.streamText(this.service, prompt, push, job);
+        await services.streamText(this.service, this.promptFor(batch), push, job);
         this.failures = 0;
         this.worked = true;
       } catch (e) {
@@ -491,10 +635,13 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
 .reader-kit-bar .more{width:14px}
 .reader-kit-bar .active{color:var(--accent-blue,#4072e5)}
 .reader-kit-bar .count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--fill-secondary)}
-.reader-kit-pop{position:fixed;z-index:1000;min-width:180px;max-width:320px;padding:5px;border-radius:7px;background:var(--material-menu,var(--color-menu,Canvas));color:var(--fill-primary);box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 5px 18px rgba(0,0,0,.28);font-size:13px;line-height:1.45}
+.reader-kit-pop{position:fixed;z-index:1000;min-width:180px;max-width:320px;padding:5px;border-radius:7px;background:var(--color-toolbar,Canvas);color:var(--fill-primary);box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 5px 18px rgba(0,0,0,.28);font-size:13px;line-height:1.45}
 .reader-kit-pop p{margin:6px 8px 8px}
 .reader-kit-pop button{display:block;width:100%;padding:5px 9px;border:0;border-radius:5px;background:none;color:inherit;font:inherit;text-align:start}
 .reader-kit-pop button:hover,.reader-kit-pop button:focus-visible{background:var(--accent-blue,#4072e5);color:#fff}
+.reader-kit-pop.terms{width:300px}
+.reader-kit-pop.terms select,.reader-kit-pop.terms textarea{box-sizing:border-box;width:calc(100% - 16px);margin:0 8px 8px;font:inherit}
+.reader-kit-pop.terms textarea{resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .reader-kit-pop .row{display:flex;gap:6px;justify-content:flex-end;padding:0 5px 4px}
 .reader-kit-pop .row button{width:auto;border:1px solid color-mix(in srgb,currentColor 30%,transparent)}
 .reader-kit-pop .row button.main{background:var(--accent-blue,#4072e5);color:#fff}`;
@@ -577,6 +724,8 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       const onKey = (e) => e.key === "Escape" && close(null);
       const onBlur = () => close(null);
       closePop = close;
+      // Keys pressed in a panel are not shortcuts of the reader.
+      panel.addEventListener("keydown", (e) => e.key === "Escape" || e.stopPropagation());
       const isMenu = fill(panel, close);
       doc.body.append(panel);
       const { left, bottom } = bar.getBoundingClientRect();
@@ -615,6 +764,47 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     if ((await message(reader, words, buttons)) === "settings") openSettings();
   }
 
+  // One term per line: "term = translation".
+  const writeTerms = (terms) => terms.map(([term, use]) => `${term} = ${use}`).join("\n");
+  const parseTerms = (lines) =>
+    lines
+      .split("\n")
+      .map((l) => l.split(/\s*(?:=|＝|\t|→)\s*/))
+      .filter((p) => p.length > 1 && p[0].trim() && p[1].trim())
+      .map(([term, use]) => [term.trim(), use.trim()]);
+
+  async function editTerms(reader) {
+    const session = sessionOf(reader);
+    if (!session) return;
+    const lists = { [session.paperID]: writeTerms(await store.readTerms(session.paperID)), "": writeTerms(await store.readTerms("")) };
+    let scope = session.paperID;
+    let field;
+    const go = await pop(reader, (panel, close) => {
+      const doc = panel.ownerDocument;
+      const make = (name, props = {}) => Object.assign(doc.createElement(name), props);
+      const title = make("p", { textContent: say("术语表：每行一个，写成“原文 = 译法”。", "Glossary: one term per line, as “term = translation”.") });
+      const choice = make("select");
+      for (const [value, label] of [[session.paperID, say("只用于这篇论文", "This paper only")], ["", say("用于所有论文", "All papers")]]) choice.append(make("option", { value, textContent: label }));
+      field = make("textarea", { value: lists[scope], rows: 9, spellcheck: false, placeholder: "attention head = 注意力头" });
+      choice.addEventListener("change", () => {
+        lists[scope] = field.value;
+        scope = choice.value;
+        field.value = lists[scope];
+      });
+      const row = make("div", { className: "row" });
+      addChoice(row, say("取消", "Cancel"), "", () => close(null));
+      addChoice(row, say("保存", "Save"), "main", () => close(true));
+      panel.classList.add("terms");
+      panel.append(title, choice, field, row);
+      Zotero.Promise.delay(50).then(() => field.focus());
+    });
+    if (!go) return;
+    lists[scope] = field.value;
+    let count = 0;
+    for (const [key, lines] of Object.entries(lists)) count += await session.setTerms(parseTerms(lines), key);
+    if (count) refresh(reader);
+  }
+
   function showMenu(reader) {
     const session = sessionOf(reader);
     return pop(reader, (panel, close) => {
@@ -631,6 +821,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         if (failed) add(say(`重试失败的 ${failed} 段`, `Retry ${failed} failed paragraphs`), () => session.retry());
         if (session.count.done) add(say("重新翻译这篇", "Translate this paper again"), () => session.again());
         if (session.shown) add(say("隐藏翻译", "Hide translation"), () => session.hide());
+        add(say("术语表…", "Glossary…"), () => editTerms(reader));
       }
       add(say("翻译设置…", "Translation settings…"), openSettings);
       return true;

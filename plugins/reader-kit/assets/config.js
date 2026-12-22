@@ -44,6 +44,9 @@ function createConfig({ branch, services, store }) {
     return Object.keys(services.LANGUAGES).find((l) => l !== "en" && (l === own || l === own.split("-")[0])) || "zh-CN";
   }
 
+  // Size of the translation compared with the text, in percent.
+  const readSize = () => Math.min(140, Math.max(70, get("translationSize") || 96)) / 100;
+
   // Loads the models and translates one sentence. Returns what was found.
   async function check(id) {
     const service = { ...describe(id), key: await store.readKey(id) };
@@ -70,5 +73,5 @@ function createConfig({ branch, services, store }) {
     return { models, other, model: service.model, answer, ms: Date.now() - start };
   }
 
-  return { get, set, describe, update, readService, readLanguage, check };
+  return { get, set, describe, update, readService, readLanguage, readSize, check };
 }

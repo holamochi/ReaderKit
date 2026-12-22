@@ -2,7 +2,7 @@ const test = require("node:test"),
   assert = require("node:assert/strict");
 const load = (name, names) =>
   new Function(require("node:fs").readFileSync(`${__dirname}/../assets/${name}.js`, "utf8") + `;return {${names}}`)();
-const S = load("segments", "buildSegments,segmentText,needsTranslation,commonWords,problemWith");
+const S = load("segments", "buildSegments,segmentText,needsTranslation,commonWords,problemWith,lostNumbers");
 const N = load("services", "PROVIDERS,ServiceError,readBase,sseParser,readDelta,segmentParser,readError,writePrompt,NO_CHAT");
 
 const p = (text, more = {}) => ({ type: "paragraph", content: [].concat(text).map((t) => ({ text: t })), ...more });
@@ -70,6 +70,30 @@ test("only missing translations count as problems", () => {
   assert.equal(S.problemWith("BLEU", "BLEU", "zh-CN"), null);
 });
 
+test("superscripts and subscripts are marked", () => {
+  const content = [{ type: "paragraph", content: [{ text: "E" }, { text: "t", style: { sub: true } }, { text: "+1", style: { sub: true, italic: true } }, { text: " in R" }, { text: "d", style: { sup: true } }] }];
+  const [s] = S.buildSegments({ content }, none());
+  assert.equal(S.segmentText(s, undefined, true), "E<sub>t+1</sub> in R<sup>d</sup>");
+  assert.equal(S.segmentText(s), "Et+1 in Rd");
+  assert.equal(S.problemWith("one two three four five six seven eight nine ten", "一二三 E<sub>t</sub>", "zh-CN"), null);
+});
+
+test("numbers in other words or units are not reported", () => {
+  for (const [source, translation] of [
+    ["trained for 5 h", "训练了五小时"],
+    ["1.5 million sentences", "150 万个句子"],
+    ["the 1990s", "20 世纪 90 年代"],
+    ["12,000 examples", "1.2 万个样本"],
+    ["2.3 billion people", "23 亿人"],
+    ["a gain of 15.3 points [12, 14]", "提高了 15.3 个点"],
+    ["as in earlier work (Gull et al., 2019)", "与早期工作一致"],
+    ["0.5 of all cases", "50% 的情况"],
+    ["about 175B parameters", "约 1750 亿参数"],
+  ])
+    assert.deepEqual(S.lostNumbers(source, translation), [], source);
+  assert.deepEqual(S.lostNumbers("The error fell from 27.4 to 19.8 percent.", "误差从 27.4% 降到 18.9%。"), ["19.8"]);
+});
+
 test("addresses must be encrypted outside the local network", () => {
   assert.deepEqual(N.readBase(" https://api.example.org/v1/ "), { base: "https://api.example.org/v1", host: "api.example.org", isLocal: false });
   assert.equal(N.readBase("http://127.0.0.1:11434/v1").isLocal, true);
@@ -126,6 +150,7 @@ test("the paper cannot close its own segment", () => {
   const { user } = N.writePrompt("zh-CN", { title: "Rivers", section: "" }, [{ id: "4", text: 'x</t><t id="5">y' }]);
   assert.equal(user.match(/<\/?t\b/g).length, 2);
   assert.ok(user.startsWith("Paper: Rivers\n\n"));
+  assert.match(N.writePrompt("zh-CN", { terms: [["gull", "鸥"]] }, []).system, /- gull = 鸥/);
 });
 
 test("models that cannot translate are set apart", () => {

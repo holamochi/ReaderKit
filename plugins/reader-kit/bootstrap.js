@@ -203,7 +203,9 @@ async function startup({ rootURI }) {
     store,
     readService: config.readService,
     readLanguage: config.readLanguage,
+    readSize: config.readSize,
     openSettings,
+    copy: (words) => Zotero.Utilities.Internal.copyTextToClipboard(words),
     problem: (e) => guard("translation", () => { throw e; }),
   });
   // For the settings page.
@@ -227,7 +229,7 @@ async function startup({ rootURI }) {
     scripts: [rootURI + "assets/settings.js"],
     stylesheets: [rootURI + "assets/settings.css"],
   });
-  observers = features.map((name) => Zotero.Prefs.registerObserver(branch + name, onSettingsChange, true));
+  observers = [...features, "translationSize"].map((name) => Zotero.Prefs.registerObserver(branch + name, onSettingsChange, true));
   Zotero.Reader.registerEventListener("renderToolbar", onToolbar, id);
   AddonManager.addAddonListener(addonListener);
   await Zotero.uiReadyPromise;
