@@ -53,7 +53,7 @@ Reader Word Spacing 会对照原 PDF 的文字层，找到缺失的间距。下�
 
 1. 从[插件目录](#插件目录)下载需要的 `.xpi` 文件，保留原扩展名。
 2. 打开 Zotero 桌面版，进入「工具 → 插件」，点击右上角的齿轮，选择「从文件安装插件…」（Install Plugin From File…）。
-3. 选择刚下载的文件。安装后打开一篇英文 PDF，点击工具栏的「阅读模式」即可。Reader Kit 的各项功能可在「设置 → 阅读工具箱」里开关。
+3. 选择刚下载的文件。安装后打开一篇英文 PDF，点击工具栏的「阅读模式」即可。Reader Kit 的设置在阅读工具栏上小猫旁边的箭头里。
 
 想恢复原来的显示，在插件管理器里关掉对应插件即可。手动更新时，按插件名选择相应的[发布版本](https://github.com/holamochi/awesome-zotero-plugin/releases)，安装新版 `.xpi`。
 

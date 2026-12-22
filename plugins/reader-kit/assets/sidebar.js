@@ -14,8 +14,7 @@ const dockCss = `#reader-kit-dock{position:relative;box-sizing:border-box;displa
 #reader-kit-dock .edge{position:absolute;inset-block:0;inset-inline-start:-3px;width:7px;cursor:ew-resize;z-index:2}
 #reader-kit-dock.resizing iframe{pointer-events:none}`;
 
-const barCss = `.reader-kit-side.active{color:var(--accent-blue,#4072e5)}
-.reader-kit-ask{display:flex;gap:6px;padding:2px 0}
+const barCss = `.reader-kit-ask{display:flex;gap:6px;padding:2px 0}
 .reader-kit-ask button{flex:1;padding:4px 8px;border:1px solid var(--fill-quinary,#0002);border-radius:5px;background:none;color:inherit;font:inherit;white-space:nowrap}
 .reader-kit-ask button:hover{background:var(--fill-quinary,#0001)}`;
 
@@ -33,7 +32,7 @@ const DETAIL = { short: "Answer in a few sentences.", long: "Explain in detail, 
 // How much of a paper fits, in characters. Models on this computer have less room.
 const LIMIT = { online: 260000, local: 24000 };
 
-function createSidebar({ rootURI, papers, choosePages, pageList, services, config, store, tools, openSettings, explain, notice, isOn, problem }) {
+function createSidebar({ rootURI, papers, choosePages, pageList, services, config, store, tools, popup, openSettings, explain, notice, isOn, problem }) {
   const docks = new Map(); // main window -> dock
   const answers = new Map(); // chat id -> { job, text }
   const buttons = new Map(); // reader -> toolbar button
@@ -309,7 +308,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     const handlers = {
       close: () => toggle(dock.reader),
       tab: () => config.set("sidebarTab", data.tab),
-      settings: openSettings,
+      settings: () => openSettings(data.section),
       copy: () => Zotero.Utilities.Internal.copyTextToClipboard(data.text),
       link: () => followLink(dock, data),
       place: () => placeIn(dock),
@@ -401,7 +400,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     const chosen = [config.get("chatModel"), saved, usual?.models[0]?.value, values[0]].find((v) => values.includes(v)) || "";
     const code = config.readLanguage();
     const language = new Intl.DisplayNames([Zotero.locale], { type: "language" }).of({ "zh-CN": "zh-Hans", "zh-TW": "zh-Hant" }[code] || code);
-    return { groups, chosen, effort: config.get("chatEffort") || "", scope: config.get("chatScope") === "near" ? "near" : "all", drawing: config.get("chatDrawing") === "on", language };
+    return { groups, chosen, effort: config.get("chatEffort") || "", scope: config.get("chatScope") === "near" ? "near" : "all", drawing: config.get("chatDrawing") === "on", language, coat: config.get("petCoat") || "" };
   }
 
   async function chooseService(value) {
@@ -624,7 +623,8 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   }
 
   // ---- reader ----
-  const SVG = "http://www.w3.org/2000/svg";
+  // The face of the cat in the lines of Zotero's icons.
+  const CAT = "M4 9.4V3.3l3.3 2.4a9 9 0 0 1 5.4 0L16 3.3v6.1c0 4.300-2.600 7.300-6 7.300s-6-3-6-7.300zM7.500 9.300v.9M12.500 9.300v.9M8.600 13c.500.500 1.100.500 1.400 0 .3.500.900.500 1.400 0M1.700 11.200l1.900.3M1.900 14l2.100-.6M18.300 11.200l-1.900.3M18.100 14l-2.100-.6";
   function addStyle(doc) {
     if (doc.querySelector("style.reader-kit-side-style")) return;
     const style = doc.createElement("style");
@@ -637,20 +637,48 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     // Only tabs of the main window have room for the column.
     if (!reader.tabID) return;
     addStyle(doc);
-    const button = doc.createElement("button");
-    button.className = "toolbar-button reader-kit-side";
-    button.title = say("对话和笔记", "Chat and notes");
-    const svg = doc.createElementNS(SVG, "svg");
-    for (const [k, v] of Object.entries({ width: 20, height: 20, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", "stroke-width": 1.35, "stroke-linejoin": "round", "stroke-linecap": "round" })) svg.setAttribute(k, v);
-    const path = doc.createElementNS(SVG, "path");
-    path.setAttribute("d", "M3 5.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9.5L6 16.5v-3H5a2 2 0 0 1-2-2zM6.5 7h7M6.5 10h4.5");
-    svg.append(path);
-    button.append(svg);
-    button.addEventListener("click", () => run(() => toggle(reader)));
-    append(button);
+    popup.addPopupStyle(doc);
+    const make = (name, className) => Object.assign(doc.createElement(name), { className });
+    const bar = make("div", "reader-kit-bar");
+    const button = make("button", "toolbar-button reader-kit-side");
+    const more = make("button", "toolbar-button more");
+    button.append(popup.lineIcon(doc, CAT));
+    more.append(popup.lineIcon(doc, "M7 8.5l3 3 3-3"));
+    more.title = say("Reader Kit：设置和插件", "Reader Kit: settings and plugins");
+    // Without chat and notes the cat still leads to the settings.
+    const usesColumn = () => isOn("chat") || isOn("notes");
+    button.addEventListener("click", () => run(() => (usesColumn() ? toggle(reader) : openSettings())));
+    more.addEventListener("click", () => run(() => showMenu(reader, bar, more)));
+    bar.append(button, more);
+    append(bar);
     buttons.set(reader, button);
-    button.style.display = isOn("chat") || isOn("notes") ? "" : "none";
-    button.classList.toggle("active", isOpen());
+    drawButton(reader, button);
+  }
+
+  function drawButton(reader, button) {
+    const usesColumn = isOn("chat") || isOn("notes");
+    button.title = usesColumn ? say("对话和笔记", "Chat and notes") : say("Reader Kit 设置", "Reader Kit settings");
+    button.classList.toggle("active", usesColumn && isOpen());
+    button.parentElement.style.display = isOn("enabled") ? "" : "none";
+  }
+
+  function showMenu(reader, bar, more) {
+    return popup.openPopup(bar, more, (panel, close) => {
+      const add = (label, action) =>
+        popup.addChoice(panel, label, "", () => {
+          close(null);
+          run(action);
+        });
+      const line = () => panel.append(panel.ownerDocument.createElement("hr"));
+      if (isOn("chat")) add(say("对话", "Chat"), () => show(reader, "show", { tab: "chat" }));
+      if (isOn("notes")) add(say("笔记", "Notes"), () => show(reader, "show", { tab: "notes" }));
+      if (panel.childNodes.length) line();
+      add(say("设置…", "Settings…"), () => openSettings());
+      add(say("插件管理…", "Manage plugins…"), () => openSettings("plugins"));
+      line();
+      const pet = config.get("pet");
+      add(pet ? say("让小猫去休息", "Send the cat away") : say("叫小猫出来", "Call the cat"), () => config.set("pet", !pet));
+    });
   }
 
   // Two buttons below a selection.
@@ -686,7 +714,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     refresh() {
       for (const [reader, button] of [...buttons]) {
         if (Cu.isDeadWrapper(button) || !button.isConnected) buttons.delete(reader);
-        else button.style.display = isOn("chat") || isOn("notes") ? "" : "none";
+        else drawButton(reader, button);
       }
       for (const dock of docks.values()) {
         run(async () => {
@@ -702,7 +730,12 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       // Like the reader of Zotero, the page has an address without any rights.
       resources().setSubstitution(HOST, Services.io.newURI(rootURI + "assets/"));
       for (const win of Zotero.getMainWindows()) addDock(win);
-      const onTab = { notify: (event) => /^(select|load|close)$/.test(event) && docks.forEach((dock) => run(() => sync(dock))) };
+      const onTab = {
+        notify: (event) => {
+          if (event === "select") popup.closePopup();
+          if (/^(select|load|close)$/.test(event)) docks.forEach((dock) => run(() => sync(dock)));
+        },
+      };
       const onItem = {
         notify: async (event, type, ids) => {
           for (const dock of docks.values()) {
@@ -728,7 +761,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       for (const win of [...docks.keys()]) removeDock(win);
       for (const [win, stop] of watched) if (!Cu.isDeadWrapper(win)) stop();
       watched.clear();
-      for (const button of buttons.values()) if (!Cu.isDeadWrapper(button)) (button.closest(".section") || button).remove();
+      for (const button of buttons.values()) if (!Cu.isDeadWrapper(button)) (button.closest(".section") || button.parentElement).remove();
       buttons.clear();
       resources().setSubstitution(HOST, null);
     },

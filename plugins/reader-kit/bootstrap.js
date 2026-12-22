@@ -21,13 +21,16 @@ const features = [
 ];
 const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
 const APP_SHUTDOWN = 2;
-const managerPane = "reader-kit-plugins";
+const SETTINGS = "chrome://reader-kit/content/settings/window.html";
+// Everything else that can be set. A reset clears these as well.
+const options = ["translateWith", "language", "translationSize", "sidebarWidth", "chatModel", "chatEffort", "chatScope", "chatLanguage", "chatDetail", "chatInstructions", "chatFollow", "chatDrawing", "petSize", "petCoat", "petPlays", "petTalks", "petSleep", "petPlace"];
 const texts = "reader-kit.ftl";
 const readers = new Map();
 const views = new Map();
 const problems = new Map(); // feature -> its last error, for the settings page
 let assets = {}; // the scripts, loaded anew at every start
 let translator, sidebar, resume, pet, config, AddonManager;
+let chromePages = null;
 let hasSpacingPlugin = false;
 let observers = [];
 let active = false;
@@ -216,12 +219,25 @@ const isOn = (name) => {
   return !!(options.enabled && options[name]);
 };
 
-// A window that opens inside the answer to a promise blocks Zotero for good, so
-// it waits for a turn of its own.
-const openSettings = () => void Zotero.getMainWindow().setTimeout(() => Zotero.Utilities.Internal.openPreferences("reader-kit-pane"), 0);
+const settingsWindow = () => [...Services.wm.getEnumerator(null)].find((win) => win.location.href === SETTINGS);
 
-async function startup({ rootURI }) {
+// The window with all settings, at one of its sections. A window that opens
+// inside the answer to a promise blocks Zotero for good, so it waits for a
+// turn of its own.
+function openSettings(section = "") {
+  const main = Zotero.getMainWindow();
+  main.setTimeout(() => {
+    const open = settingsWindow();
+    if (!open) return void main.openDialog(SETTINGS, "", "chrome,dialog=no,resizable,centerscreen,width=920,height=700", { section });
+    open.focus();
+    if (section) open.wrappedJSObject.showSection(section);
+  }, 0);
+}
+
+async function startup({ rootURI, version }) {
   active = true;
+  // The settings window needs an address of its own with the rights of Zotero.
+  chromePages = Cc["@mozilla.org/addons/addon-manager-startup;1"].getService(Ci.amIAddonManagerStartup).registerChrome(Services.io.newURI(rootURI + "manifest.json"), [["content", "reader-kit", "assets/"]]);
   const defaults = Services.prefs.getDefaultBranch(branch);
   for (const name of features) defaults.setBoolPref(name, true);
   const load = (name) => {
@@ -229,7 +245,7 @@ async function startup({ rootURI }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "store", "config", "translate", "paper", "sidebar", "plugins", "citations", "resume", "pet"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "sidebar", "plugins", "citations", "resume", "pet"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   assets.cat = load("assets/panel/cat.js");
   const { cleanup, spacing, segments, services, store } = assets;
@@ -247,6 +263,7 @@ async function startup({ rootURI }) {
     text: segments,
     services,
     translators: assets.translators,
+    popup: assets.popup,
     store,
     readService: config.readTranslator,
     choices: config.listWays,
@@ -267,6 +284,7 @@ async function startup({ rootURI }) {
     config,
     store,
     tools: assets.local,
+    popup: assets.popup,
     openSettings,
     explain: assets.translate.explain,
     notice: (...what) => pet?.notice(...what),
@@ -280,17 +298,28 @@ async function startup({ rootURI }) {
     get: config.get,
     set: config.set,
     ask: (win) => sidebar.openChat(win),
+    openSettings,
     problem: (e) => guard("pet", () => { throw e; }),
   });
   resume = assets.resume.createResume({ store, isOn, problem: (e) => guard("resume", () => { throw e; }) });
-  // For the settings page.
+  // For the settings window.
   Zotero.ReaderKit = {
+    version,
     config,
     problems,
+    settings: [...features, ...options, "service", "services"],
+    openSettings,
+    resetSettings() {
+      for (const name of [...features, ...options]) Zotero.Prefs.clear(branch + name, true);
+      pet.restyle();
+      sidebar.refresh();
+      sidebar.modelsChanged();
+    },
     providers: services.PROVIDERS,
     destination: services.destination,
     tools: assets.local.TOOLS,
     toolState: assets.local.toolState,
+    toolsForgotten: assets.local.forgetTools,
     stream: services.streamText,
     languages: Object.keys(services.LANGUAGES),
     hasKey: store.hasKey,
@@ -299,27 +328,22 @@ async function startup({ rootURI }) {
       assets.local.forgetTools();
       sidebar.modelsChanged();
     },
+    sidebarChanged: () => sidebar.refresh(),
     explain: (e, name) => assets.translate.explain(e, name),
+    readSharedTerms: async () => translator.writeTerms(await store.readTerms("")),
+    saveSharedTerms: (lines) => translator.setSharedTerms(translator.parseTerms(lines)),
+    countTranslations: store.countTranslations,
+    clearTranslations: store.clearTranslations,
+    pet: { restyle: () => pet.restyle(), goHome: () => pet.goHome() },
+    petDefaults: assets.pet.PET_DEFAULTS,
     plugins: assets.plugins.createPluginManager({ AddonManager, isOn, icon: rootURI + "assets/plugins.svg" }),
-    findSpacingPlugin: () => AddonManager.getAddonByID(spacingPlugin),
   };
   Zotero.PreferencePanes.register({
     pluginID: id,
     id: "reader-kit-pane",
     label: Zotero.locale.startsWith("zh") ? "阅读工具箱" : "Reader Kit",
     image: rootURI + "assets/icon.svg",
-    src: rootURI + "assets/settings.xhtml",
-    scripts: [rootURI + "assets/settings.js"],
-    stylesheets: [rootURI + "assets/settings.css"],
-  });
-  Zotero.PreferencePanes.register({
-    pluginID: id,
-    id: managerPane,
-    label: Zotero.locale.startsWith("zh") ? "插件管理" : "Plugins",
-    image: rootURI + "assets/plugins.svg",
-    src: rootURI + "assets/manager.xhtml",
-    scripts: [rootURI + "assets/manager.js"],
-    stylesheets: [rootURI + "assets/settings.css"],
+    src: rootURI + "assets/pane.xhtml",
   });
   guard("plugins", () => {
     for (const win of Zotero.getMainWindows()) win.MozXULElement.insertFTLIfNeeded(texts);
@@ -327,7 +351,10 @@ async function startup({ rootURI }) {
       menuID: "reader-kit-tools",
       pluginID: id,
       target: "main/menubar/tools",
-      menus: [{ menuType: "menuitem", l10nID: "reader-kit-menu-plugins", onCommand: () => Zotero.Utilities.Internal.openPreferences(managerPane) }],
+      menus: [
+        { menuType: "menuitem", l10nID: "reader-kit-menu-settings", onCommand: () => openSettings() },
+        { menuType: "menuitem", l10nID: "reader-kit-menu-plugins", onCommand: () => openSettings("plugins") },
+      ],
     });
   });
   observers = [...features, "translationSize"].map((name) => Zotero.Prefs.registerObserver(branch + name, onSettingsChange, true));
@@ -370,7 +397,9 @@ function shutdown(data, reason) {
   guard("chat", () => sidebar.shutdown());
   guard("pet", () => pet.shutdown());
   for (const win of Zotero.getMainWindows()) win.document.querySelector(`link[href="${texts}"]`)?.remove();
+  guard("settings", () => settingsWindow()?.close());
   delete Zotero.ReaderKit;
+  chromePages?.destruct();
   // The next start waits for this before it opens the database, see store.js.
   const closing = assets.store.close().catch(Zotero.logError);
   Zotero.ReaderKitClosing = closing;

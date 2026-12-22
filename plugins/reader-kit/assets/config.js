@@ -39,8 +39,8 @@ function createConfig({ branch, services, translators, store }) {
   }
 
   // How paragraphs are translated: a translator without a key, or "model" for
-  // the service above. Without a choice, a service that was set up is used.
-  const readWay = () => get("translateWith") || (get("service") ? "model" : "google");
+  // the service above. A service set up for chat does not change it by itself.
+  const readWay = () => get("translateWith") || "google";
 
   async function readTranslator() {
     const way = readWay();

@@ -47,7 +47,7 @@ const BATCH = { segments: 10, characters: 2600 };
 const TOOL_BATCH = { segments: 20, characters: 7000 };
 const wait = (ms) => Zotero.Promise.delay(ms);
 
-function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, translators, store, readService, choices, choose, readLanguage, readSize, openSettings, copy, notice, problem }) {
+function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, translators, popup, store, readService, choices, choose, readLanguage, readSize, openSettings, copy, notice, problem }) {
   const sessions = new Map();
   const toolbars = new Map(); // reader -> the parts of its button
   const wanted = new WeakSet(); // readers that should start once Reading Mode is open
@@ -383,7 +383,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     async start({ all = false, only = null } = {}) {
       const service = await readService();
       if (!service) {
-        openSettings();
+        openSettings("model");
         return tell(this.reader, say("先在设置里选一个翻译服务。", "Choose a translation service in the settings first."));
       }
       let host, isLocal;
@@ -652,48 +652,16 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
           : say("隐藏翻译", "Hide translation");
   }
 
-  const SVG = "http://www.w3.org/2000/svg";
-  function icon(doc, paths) {
-    const svg = doc.createElementNS(SVG, "svg");
-    for (const [k, v] of Object.entries({ width: 20, height: 20, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", "stroke-width": 1.35, "stroke-linecap": "round", "stroke-linejoin": "round" }))
-      svg.setAttribute(k, v);
-    const path = doc.createElementNS(SVG, "path");
-    path.setAttribute("d", paths);
-    svg.append(path);
-    return svg;
-  }
-
-  const barCss = `.reader-kit-bar{display:flex;align-items:center}
-.reader-kit-bar .more{width:14px}
-.reader-kit-bar .active{color:var(--accent-blue,#4072e5)}
-.reader-kit-bar .count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--fill-secondary)}
-.reader-kit-pop{position:fixed;z-index:1000;min-width:180px;max-width:320px;padding:5px;border-radius:7px;background:var(--color-toolbar,Canvas);color:var(--fill-primary);box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 5px 18px rgba(0,0,0,.28);font-size:13px;line-height:1.45}
-.reader-kit-pop p{margin:6px 8px 8px}
-.reader-kit-pop button{display:block;width:100%;padding:5px 9px;border:0;border-radius:5px;background:none;color:inherit;font:inherit;text-align:start}
-.reader-kit-pop button:hover,.reader-kit-pop button:focus-visible{background:var(--accent-blue,#4072e5);color:#fff}
-.reader-kit-pop.terms{width:300px}
-.reader-kit-pop.terms .scope{display:flex;gap:6px;margin:0 8px 8px}
-.reader-kit-pop.terms textarea{box-sizing:border-box;width:calc(100% - 16px);margin:0 8px 8px;font:inherit}
-.reader-kit-pop.terms textarea{resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12px}
-.reader-kit-pop .row{display:flex;gap:6px;justify-content:flex-end;padding:0 5px 4px}
-.reader-kit-pop .row button{width:auto;border:1px solid color-mix(in srgb,currentColor 30%,transparent)}
-.reader-kit-pop .row button.main{background:var(--accent-blue,#4072e5);color:#fff}`;
-
   function addButton({ reader, doc, append }) {
     if (reader.type !== "pdf") return;
-    if (!doc.querySelector("style.reader-kit-bar-style")) {
-      const style = doc.createElement("style");
-      style.className = "reader-kit-bar-style";
-      style.textContent = barCss;
-      doc.head.append(style);
-    }
+    popup.addPopupStyle(doc);
     const make = (name, className) => Object.assign(doc.createElement(name), { className });
     const bar = make("div", "reader-kit-bar");
     const button = make("button", "toolbar-button");
     const more = make("button", "toolbar-button more");
     const count = make("span", "count");
-    button.append(icon(doc, "M2.5 5h8M6.5 3v2M9 5c-.6 3-2.7 5.3-5.8 6.5M4.3 7.2c1 1.9 2.7 3.3 4.7 4M10.5 17l3.5-8.5L17.5 17M11.7 14.3h4.6"));
-    more.append(icon(doc, "M7 8.5l3 3 3-3"));
+    button.append(popup.lineIcon(doc, "M2.5 5h8M6.5 3v2M9 5c-.6 3-2.7 5.3-5.8 6.5M4.3 7.2c1 1.9 2.7 3.3 4.7 4M10.5 17l3.5-8.5L17.5 17M11.7 14.3h4.6"));
+    more.append(popup.lineIcon(doc, "M7 8.5l3 3 3-3"));
     more.title = say("翻译选项", "Translation options");
     button.addEventListener("click", () => run(() => press(reader)));
     more.addEventListener("click", () => run(() => showMenu(reader)));
@@ -720,48 +688,11 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
 
   // A small panel below the button. Resolves with the value of the chosen
   // button, or null when it is closed in another way.
-  let closePop = null;
-  function pop(reader, fill) {
-    closePop?.(null);
-    const { doc, bar } = barOf(reader) || {};
-    if (!bar) return Promise.resolve(null);
-    const panel = doc.createElement("div");
-    panel.className = "reader-kit-pop";
-    return new Promise((resolve) => {
-      const win = doc.defaultView;
-      const close = (value) => {
-        if (closePop !== close) return;
-        closePop = null;
-        doc.removeEventListener("pointerdown", outside, true);
-        doc.removeEventListener("keydown", onKey, true);
-        win.removeEventListener("blur", onBlur);
-        panel.remove();
-        resolve(value);
-      };
-      const outside = (e) => panel.contains(e.target) || close(null);
-      const onKey = (e) => e.key === "Escape" && close(null);
-      const onBlur = () => close(null);
-      closePop = close;
-      // Keys pressed in a panel are not shortcuts of the reader.
-      panel.addEventListener("keydown", (e) => e.key === "Escape" || e.stopPropagation());
-      const isMenu = fill(panel, close);
-      doc.body.append(panel);
-      const { left, bottom } = bar.getBoundingClientRect();
-      panel.style.top = bottom + 6 + "px";
-      panel.style.left = Math.max(6, Math.min(left, win.innerWidth - panel.offsetWidth - 6)) + "px";
-      doc.addEventListener("pointerdown", outside, true);
-      doc.addEventListener("keydown", onKey, true);
-      if (isMenu) win.addEventListener("blur", onBlur);
-    });
+  function pop(reader, fill, options) {
+    const { bar, more } = barOf(reader) || {};
+    return bar ? popup.openPopup(bar, more, fill, options) : Promise.resolve(null);
   }
-
-  const addChoice = (parent, label, className, action) => {
-    const button = parent.ownerDocument.createElement("button");
-    Object.assign(button, { textContent: label, className });
-    button.addEventListener("click", action);
-    parent.append(button);
-    return button;
-  };
+  const { addChoice } = popup;
 
   function message(reader, words, buttons) {
     return pop(reader, (panel, close) => {
@@ -780,7 +711,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     refresh(reader);
     const buttons = [[say("好", "OK"), "ok", !settings]];
     if (settings) buttons.push([say("打开设置", "Open Settings"), "settings", true]);
-    if ((await message(reader, words, buttons)) === "settings") openSettings();
+    if ((await message(reader, words, buttons)) === "settings") openSettings("translation");
   }
 
   // One term per line: "term = translation".
@@ -818,7 +749,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       panel.classList.add("terms");
       panel.append(title, choice, field, row);
       Zotero.Promise.delay(50).then(() => field.focus());
-    });
+    }, { keep: true });
     if (!go) return;
     lists[scope] = field.value;
     let count = 0;
@@ -844,6 +775,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         if (session.shown) add(say("隐藏翻译", "Hide translation"), () => session.hide());
         add(say("术语表…", "Glossary…"), () => editTerms(reader));
       }
+      panel.append(panel.ownerDocument.createElement("hr"));
       // Another way to translate, for a paper that needs more care for example.
       for (const { id, name, on } of choices())
         add((on ? "✓ " : "　") + name, async () => {
@@ -851,14 +783,21 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
           choose(id);
           if (session?.count.done) await session.again();
         });
-      add(say("翻译设置…", "Translation settings…"), openSettings);
-      return true;
+      panel.append(panel.ownerDocument.createElement("hr"));
+      add(say("翻译设置…", "Translation settings…"), () => openSettings("translation"));
     });
   }
 
   return {
     sessions,
     addButton,
+    parseTerms,
+    writeTerms,
+    // The glossary for all papers was changed in the settings.
+    async setSharedTerms(terms) {
+      await store.saveTerms("", terms);
+      for (const session of sessions.values()) await session.setTerms(terms, "");
+    },
     // Called for every open view, again after each change in the settings.
     apply(reader, view, base) {
       let session = sessions.get(view);
@@ -888,7 +827,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       }
     },
     shutdown() {
-      closePop?.(null);
+      popup.closePopup();
       for (const view of [...sessions.keys()]) this.drop(view);
       for (const reader of [...toolbars.keys()]) {
         const parts = barOf(reader);

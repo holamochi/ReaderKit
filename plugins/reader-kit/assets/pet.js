@@ -2,18 +2,18 @@
 // The cat in the corner of the main window. What it does follows the beaver of
 // ArcMD (MIT License, see licenses/arcmd.txt): it reacts to what happens, plays
 // or strolls now and then, and falls asleep when nothing goes on.
-const PIXEL = 4; // size of one pixel of the picture
-const SIZE = { width: 22 * PIXEL, height: 20 * PIXEL };
+const GRID = { width: 22, height: 20 }; // pixels of the picture
+// What can be set. `size` is that of one pixel, `sleep` in seconds, 0 for never.
+var PET_DEFAULTS = { size: 4, coat: "orange", plays: true, talks: true, sleep: 100 };
 const HTML_NS = "http://www.w3.org/1999/xhtml";
-const SLEEP_AFTER = 100000;
 const STILL_AFTER = 15000; // asleep for so long, it stops moving to save power
 const sayPet = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
-const petCss = `#reader-kit-pet{position:fixed;z-index:50;width:${SIZE.width}px;height:${SIZE.height}px;pointer-events:none;user-select:none;-moz-user-select:none}
+const petCss = `#reader-kit-pet{position:fixed;z-index:50;width:calc(var(--px)*${GRID.width});height:calc(var(--px)*${GRID.height});pointer-events:none;user-select:none;-moz-user-select:none}
 #reader-kit-pet .pixel-cat{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform-origin:50% 20%}
 #reader-kit-pet .pixel-cat path{pointer-events:auto;cursor:pointer}
 #reader-kit-pet.dragging .shield{position:fixed;inset:0;pointer-events:auto;cursor:grabbing}
-#reader-kit-pet .bubble{position:absolute;bottom:calc(100% - ${PIXEL}px);right:4px;width:max-content;max-width:210px;padding:5px 10px;border:2px solid #3a2a33;border-radius:9px;background:#fffaf2;color:#3a2a33;font:12px/1.45 system-ui,sans-serif;opacity:0;transform:translateY(4px);transition:opacity .16s,transform .16s}
+#reader-kit-pet .bubble{position:absolute;bottom:calc(100% - var(--px));right:4px;width:max-content;max-width:210px;padding:5px 10px;border:2px solid #3a2a33;border-radius:9px;background:#fffaf2;color:#3a2a33;font:12px/1.45 system-ui,sans-serif;opacity:0;transform:translateY(4px);transition:opacity .16s,transform .16s}
 #reader-kit-pet.left .bubble{right:auto;left:4px}
 #reader-kit-pet .bubble.on{opacity:1;transform:none}
 #reader-kit-pet .bit{position:absolute;pointer-events:none;font:700 13px/1 ui-monospace,Menlo,monospace;color:#a9bedf;text-shadow:0 0 2px #0006}`;
@@ -42,29 +42,30 @@ const LOOKS = {
 };
 
 // What it does right now, the most important first. Times in milliseconds.
-function moodOf({ dragged, happyUntil = 0, worriedUntil = 0, joyUntil = 0, busy, activeAt = 0, act, onPaper }, now) {
+function moodOf({ dragged, happyUntil = 0, worriedUntil = 0, joyUntil = 0, busy, activeAt = 0, sleepAfter = 0, act, onPaper }, now) {
   if (dragged) return "carried";
   if (now < happyUntil) return "happy";
   if (now < worriedUntil) return "worried";
   if (now < joyUntil) return "joy";
   if (busy) return "think";
-  if (now - activeAt >= SLEEP_AFTER) return "sleep";
+  if (sleepAfter && now - activeAt >= sleepAfter) return "sleep";
   return act || (onPaper ? "read" : "sit");
 }
 
 // The corner, or the place it was dragged to as a share of the room.
-function placeOfPet({ width, height, taken = 0, place }) {
+function placeOfPet({ width, height, taken = 0, place, size = PET_DEFAULTS.size }) {
+  const own = { width: GRID.width * size, height: GRID.height * size };
   const left = 10;
-  const right = Math.max(left, width - SIZE.width - 14 - taken);
+  const right = Math.max(left, width - own.width - 14 - taken);
   const top = 70;
-  const bottom = Math.max(top, height - SIZE.height - 16);
+  const bottom = Math.max(top, height - own.height - 16);
   if (!place) return { x: right, y: bottom };
-  const most = Math.max(left, width - SIZE.width - 10);
+  const most = Math.max(left, width - own.width - 10);
   const within = (v) => Math.min(1, Math.max(0, Number(v) || 0));
   return { x: Math.round(left + within(place.x) * (most - left)), y: Math.round(top + within(place.y) * (bottom - top)) };
 }
 
-function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
+function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem }) {
   const pets = new Map(); // main window -> pet
   const jobs = new Set(); // "ask" and "translate" while they run
   let pokes = 0;
@@ -76,6 +77,14 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
       problem(e);
     }
   };
+  // The settings, each with its usual value as long as nothing was chosen.
+  const option = (name) => {
+    const value = get("pet" + name[0].toUpperCase() + name.slice(1));
+    return value === undefined || value === "" ? PET_DEFAULTS[name] : value;
+  };
+  const size = () => Math.min(10, Math.max(2, Math.round(option("size")) || PET_DEFAULTS.size));
+  const extent = () => ({ width: GRID.width * size(), height: GRID.height * size() });
+
   const calm = (pet) => pet.win.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const readPlace = () => {
     try {
@@ -102,6 +111,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
     doc.documentElement.append(box);
     const pet = { win, box, svg, bubble, activeAt: Date.now(), restSince: Date.now(), acts: 0 };
     pets.set(win, pet);
+    dress(pet);
 
     // Events of the open paper pass through the window as well.
     pet.onActivity = () => {
@@ -123,6 +133,11 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
     tick(pet);
   }
 
+  function dress(pet) {
+    pet.box.style.setProperty("--px", size() + "px");
+    pet.box.dataset.coat = option("coat");
+  }
+
   function remove(win) {
     const pet = pets.get(win);
     pets.delete(win);
@@ -139,7 +154,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
   function place(pet) {
     if (pet.drag) return;
     const dock = pet.win.document.getElementById("reader-kit-dock");
-    const { x, y } = placeOfPet({ width: pet.win.innerWidth, height: pet.win.innerHeight, taken: dock && !dock.hidden ? dock.getBoundingClientRect().width : 0, place: readPlace() });
+    const { x, y } = placeOfPet({ width: pet.win.innerWidth, height: pet.win.innerHeight, taken: dock && !dock.hidden ? dock.getBoundingClientRect().width : 0, place: readPlace(), size: size() });
     pet.box.style.left = x + "px";
     pet.box.style.top = y + "px";
     pet.box.classList.toggle("left", x < 130);
@@ -155,7 +170,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
     const now = Date.now();
     run(() => {
       place(pet);
-      const mood = moodOf({ ...pet, dragged: pet.drag?.moved > 5, busy: jobs.size > 0, onPaper: onPaper(pet) }, now);
+      const mood = moodOf({ ...pet, dragged: pet.drag?.moved > 5, busy: jobs.size > 0, sleepAfter: option("sleep") * 1000, onPaper: onPaper(pet) }, now);
       if (mood !== pet.mood) show(pet, mood, now);
       if (mood === "sleep" && now - pet.moodSince < STILL_AFTER && (pet.beats = (pet.beats || 0) + 1) % 2) puff(pet, "z");
       if (mood === "think" && !calm(pet)) puff(pet, "dot");
@@ -183,7 +198,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
 
   // Now and then it plays or takes a few steps, but never beside an open paper.
   function amuse(pet, now) {
-    if (onPaper(pet) || calm(pet) || now - pet.restSince < 22000 || now - pet.activeAt > 60000) return;
+    if (!option("plays") || onPaper(pet) || calm(pet) || now - pet.restSince < 22000 || now - pet.activeAt > 60000) return;
     pet.act = pet.acts++ % 2 ? "walk" : "play";
     show(pet, pet.act, now);
     if (pet.act === "walk") return stroll(pet);
@@ -195,7 +210,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
     tick(pet);
   }
   function stroll(pet) {
-    const far = Math.min(76, parseFloat(pet.box.style.left) - 10);
+    const far = Math.min(19 * size(), parseFloat(pet.box.style.left) - 10);
     if (far < 24) return rest(pet);
     const flip = "scaleX(-1)";
     const walk = pet.svg.animate(
@@ -218,6 +233,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
   }
 
   function talk(pet, words, time = 2400) {
+    if (!option("talks")) return;
     pet.win.clearTimeout(pet.quiet);
     pet.bubble.textContent = words;
     pet.bubble.classList.add("on");
@@ -229,9 +245,9 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
     if (calm(pet)) return;
     const bit = pet.box.ownerDocument.createElementNS(HTML_NS, "span");
     bit.className = "bit";
-    const from = { z: [58, 18], dot: [54, 4], heart: [30 + i * 14, 6], paper: [40, 14] }[kind];
-    bit.style.left = from[0] + "px";
-    bit.style.top = from[1] + "px";
+    const from = { z: [14, 4], dot: [13, 1], heart: [7.5 + i * 3.5, 1.5], paper: [10, 3.5] }[kind];
+    bit.style.left = from[0] * size() + "px";
+    bit.style.top = from[1] * size() + "px";
     let to = [10 + Math.random() * 8, -30];
     if (kind === "z") bit.textContent = Math.random() < 0.5 ? "z" : "Z";
     else if (kind === "heart") Object.assign(bit, { textContent: "♥" }).style.color = "#ee5566";
@@ -261,6 +277,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
     // The place with the caret keeps it.
     event.preventDefault();
     const { box, svg } = pet;
+    const { width: ownWidth, height: ownHeight } = extent();
     const start = { x: event.clientX, y: event.clientY, left: parseFloat(box.style.left), top: parseFloat(box.style.top) };
     pet.drag = { moved: 0 };
     svg.setPointerCapture(event.pointerId);
@@ -274,8 +291,8 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
         box.classList.add("dragging");
         show(pet, "carried");
       }
-      box.style.left = Math.min(pet.win.innerWidth - SIZE.width - 10, Math.max(10, start.left + dx)) + "px";
-      box.style.top = Math.min(pet.win.innerHeight - SIZE.height - 16, Math.max(70, start.top + dy)) + "px";
+      box.style.left = Math.min(pet.win.innerWidth - ownWidth - 10, Math.max(10, start.left + dx)) + "px";
+      box.style.top = Math.min(pet.win.innerHeight - ownHeight - 16, Math.max(70, start.top + dy)) + "px";
       svg.style.transform = `rotate(${Math.max(-14, Math.min(14, (e.clientX - last) * 1.6))}deg)`;
       last = e.clientX;
     };
@@ -289,7 +306,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
       const [x, y] = [parseFloat(box.style.left), parseFloat(box.style.top)];
       pet.drag = null;
       if (moved > 5 && e.type === "pointerup") {
-        const [width, height] = [pet.win.innerWidth - SIZE.width - 20, pet.win.innerHeight - SIZE.height - 86];
+        const [width, height] = [pet.win.innerWidth - ownWidth - 20, pet.win.innerHeight - ownHeight - 86];
         set("petPlace", JSON.stringify({ x: (x - 10) / width, y: (y - 70) / height }));
       } else if (moved <= 5) {
         // Twice in a row: back to the corner.
@@ -326,6 +343,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
     if (onPaper(pet) && isOn("chat")) item(sayPet("问问这篇论文", "Ask about this paper"), () => ask(pet.win));
     if (readPlace()) item(sayPet("回到角落", "Back to the corner"), () => goHome(pet));
     menu.append(doc.createXULElement("menuseparator"));
+    item(sayPet("小猫设置…", "Settings of the cat…"), () => openSettings("pet"));
     item(sayPet("隐藏小猫", "Hide the cat"), () => set("pet", false));
     (doc.getElementById("mainPopupSet") || doc.documentElement).append(menu);
     menu.openPopupAtScreen(event.screenX, event.screenY, true);
@@ -338,6 +356,21 @@ function createPet({ rootURI, cat, isOn, get, set, ask, problem }) {
     refresh() {
       const on = isOn("pet");
       for (const win of Zotero.getMainWindows()) on ? add(win) : remove(win);
+    },
+    // Another size, coat or habit.
+    restyle() {
+      for (const pet of pets.values())
+        run(() => {
+          dress(pet);
+          pet.activeAt = Date.now();
+          if (!option("plays") && pet.act) rest(pet);
+          if (!option("talks")) pet.bubble.classList.remove("on");
+          tick(pet);
+        });
+    },
+    goHome() {
+      set("petPlace", "");
+      for (const pet of pets.values()) place(pet);
     },
     // What happens elsewhere: ask, translate, answered, translated, failed, stopped.
     notice(what, job) {

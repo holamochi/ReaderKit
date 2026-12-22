@@ -53,7 +53,7 @@ Reader Word Spacing checks the original PDF text layer for evidence of missing g
 
 1. Download an `.xpi` from the [plugin table](#plugins). Keep the original extension.
 2. In Zotero desktop, open **Tools → Plugins**, click the gear icon, then choose **Install Plugin From File…**.
-3. Select the downloaded file. Then open an English PDF and turn on **Reading Mode**. Each Reader Kit feature can be switched in **Settings → Reader Kit**.
+3. Select the downloaded file. Then open an English PDF and turn on **Reading Mode**. The arrow beside the cat in the reader toolbar opens the settings of Reader Kit.
 
 Disable a plugin in the same window to restore the original view. For manual updates, find the plugin by name on the [Releases page](https://github.com/holamochi/awesome-zotero-plugin/releases) and install its new `.xpi`.
 

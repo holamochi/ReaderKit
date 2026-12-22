@@ -1,0 +1,446 @@
+// What the settings window shows, section by section. plugins.js has the last one.
+const REPOSITORY = "https://github.com/holamochi/awesome-zotero-plugin";
+
+// ---- general ----
+function generalSection() {
+  const cat = drawCat(["read"]);
+  cat.addEventListener("click", () => cheer(cat));
+  const link = (label, url) => {
+    const button = make("button", { type: "button", className: "link", textContent: label });
+    button.addEventListener("click", () => Zotero.launchURL(url));
+    return button;
+  };
+  const guide = `${REPOSITORY}/blob/main/plugins/reader-kit/`;
+  const hello = make(
+    "div",
+    { className: "hello" },
+    cat,
+    make(
+      "div",
+      {},
+      make("h1", { textContent: say("阅读工具箱", "Reader Kit") }),
+      make("p", { textContent: say("翻译、提问、记笔记，让论文好读一点。", "Translate, ask, take notes, and read papers with less effort.") }),
+      make("div", { className: "links" }, link(say("使用说明", "Guide"), guide + say("README.md", "README.en.md")), link(say("更新记录", "Changelog"), guide + "CHANGELOG.md"), link(say("反馈问题", "Report a problem"), REPOSITORY + "/issues")),
+    ),
+  );
+
+  // One line for each part, with a way to its settings.
+  const state = (label, id, read) => {
+    const value = make("small", { textContent: "…" });
+    const open = push(say("设置", "Settings"), () => showSection(id));
+    const line = row(label, "", open, { needs: ["always"] });
+    line.firstChild.append(value);
+    const update = () =>
+      run(async () => {
+        const [words, mood = ""] = await read();
+        value.textContent = words;
+        value.dataset.state = mood;
+      });
+    updates.add(update);
+    update();
+    return line;
+  };
+  const overview = card(
+    state(say("段落翻译", "Translation"), "translation", () => [pref.get("translation") ? Kit.config.listWays().find((w) => w.on).name : say("已关闭", "Off")]),
+    state(say("大模型", "Language model"), "model", async () => {
+      const service = await Kit.config.readService();
+      if (!service) return [say("还没设置，对话要用到", "Not set up yet, chat needs it")];
+      if (service.tool) {
+        const { installed, signedIn } = await Kit.toolState(service.tool);
+        if (!installed) return [say(`找不到 ${service.name}`, `${service.name} was not found`), "bad"];
+        if (signedIn === false) return [say(`${service.name} 没有登录`, `${service.name} is not signed in`), "bad"];
+      }
+      return [[service.name, service.model].filter(Boolean).join(" · ")];
+    }),
+    state(say("插件", "Plugins"), "plugins", async () => {
+      const { plugins, overlaps } = await Kit.plugins.list();
+      const failing = plugins.filter((p) => p.errors.length || p.unusable).length;
+      const words = [say(`${plugins.filter((p) => p.active).length} 个正在运行`, `${plugins.filter((p) => p.active).length} running`)];
+      if (failing) words.push(say(`${failing} 个出过错`, `${failing} with errors`));
+      if (overlaps.length) words.push(say(`${overlaps.length} 处功能重复`, `${overlaps.length} doing the same`));
+      return [words.join(say("，", ", ")), overlaps.length ? "bad" : ""];
+    }),
+  );
+
+  const problems = [...Kit.problems];
+  const reset = push(say("恢复默认设置…", "Reset…"), () => {
+    if (!sure(say("恢复默认设置", "Reset settings"), say("所有开关和选项会恢复成默认值。大模型的服务和密钥、译文、对话、笔记都会保留。", "All switches and options go back to their defaults. Services, keys, translations, chats and notes are kept."))) return;
+    Kit.resetSettings();
+    refresh();
+    toast(say("已恢复默认设置。", "Everything is back to its default."));
+  });
+  return [
+    card(hello),
+    title(say("总开关", "Main switch")),
+    card(toggle("enabled", say("启用阅读工具箱", "Use Reader Kit"), say("关闭后，已打开的论文立即恢复原样。不会改动 PDF、批注和文献数据。", "Switching it off restores open papers at once. PDFs, annotations and your library are never changed."), { needs: ["always"] })),
+    title(say("现在的状态", "Right now")),
+    overview,
+    ...(problems.length ? [title(say("出过的错", "Errors")), card(...problems.map(([part, words]) => row(part, words, null, { needs: ["always"] })))] : []),
+    title(say("其他", "More")),
+    card(row(say("恢复默认设置", "Reset settings"), say("只恢复开关和选项，不删除任何内容。", "Only switches and options, nothing is deleted."), reset, { needs: ["always"] })),
+  ];
+}
+
+function cheer(cat) {
+  cat.classList.remove("happy", "jump");
+  cat.getBoundingClientRect(); // starts the jump again
+  cat.classList.add("happy", "jump");
+  setTimeout(() => cat.classList.remove("happy", "jump"), 1350);
+}
+
+// ---- translation ----
+function translationSection() {
+  const { config } = Kit;
+  const about = {
+    google: say("免费，不用密钥。段落会发送到 translate.googleapis.com，需要能连上 Google。这是网页版的公开接口，偶尔可能被限流。", "Free, no key. The paragraphs go to translate.googleapis.com. This is the public interface of the web page, which may limit how much you send."),
+    "zotero-translate": say("沿用你在 Translate for Zotero 里选好的服务和密钥，Reader Kit 不读取密钥。上下标会变成普通文字，术语表不生效。", "Uses the service and key you chose in Translate for Zotero. Reader Kit does not read the key. Superscripts become plain text and the glossary has no effect."),
+    model: say("更贴合上下文，术语也更准。用“大模型”里设置的服务。", "Knows the context and gets more terms right. Uses the service from “Language model”."),
+  };
+  const ways = () => config.listWays().map((w) => [w.id, w.name, about[w.id]]);
+  const hint = note("");
+  const showHint = () => (hint.textContent = about[config.listWays().find((w) => w.on).id]);
+  updates.add(showHint);
+  showHint();
+
+  const names = new Intl.DisplayNames([Zotero.locale], { type: "language" });
+  const languages = () => Kit.languages.map((l) => [l, names.of({ "zh-CN": "zh-Hans", "zh-TW": "zh-Hant" }[l] || l)]);
+  const translated = make("span", { textContent: say("译文会以这个大小显示在原文下面。", "Translations appear below the text in this size.") });
+  const showSize = () => (translated.style.fontSize = config.readSize() * 15 + "px");
+  updates.add(showSize);
+  showSize();
+
+  const terms = make("textarea", { rows: 6, spellcheck: false, placeholder: "attention head = 注意力头\nresidual stream = 残差流" });
+  run(async () => (terms.value = await Kit.readSharedTerms()));
+  terms.addEventListener("change", () =>
+    run(async () => {
+      await Kit.saveSharedTerms(terms.value);
+      terms.value = await Kit.readSharedTerms();
+      toast(say("术语表已保存。", "Glossary saved."));
+    }),
+  );
+
+  const count = make("output", { textContent: "…" });
+  const showCount = async () => (count.textContent = say(`${await Kit.countTranslations()} 段`, String(await Kit.countTranslations())));
+  run(showCount);
+  const clear = push(say("清除…", "Clear…"), async () => {
+    if (!sure(say("清除译文", "Clear translations"), say("删除本机保存的全部译文？之后打开论文要重新翻译。", "Delete all translations stored on this computer? Papers have to be translated again."))) return;
+    await Kit.clearTranslations();
+    await showCount();
+    toast(say("已清除。", "Cleared."));
+  });
+  const on = { needs: ["translation"] };
+  return [
+    card(toggle("translation", say("段落翻译", "Translate paragraphs"), say("在阅读工具栏显示翻译按钮，译文出现在每段原文下面。点按钮前不会发送任何内容。", "Shows the translate button in the reader. Translations appear below each paragraph. Nothing is sent before you click."))),
+    title(say("怎么翻译", "How")),
+    card(
+      row(say("翻译方式", "Translate with"), "", picker(ways, () => ways().find(([id]) => config.listWays().find((w) => w.on).id === id)[0], (id) => pref.set("translateWith", id)), { ...on, wide: true }),
+      row(say("译成", "Translate into"), "", picker(languages, () => config.readLanguage(), (l) => pref.set("language", l)), on),
+    ),
+    hint,
+    title(say("显示", "Display")),
+    card(
+      row(say("译文字号", "Text size"), "", segments([[84, say("小", "Small")], [96, say("标准", "Normal")], [108, say("大", "Large")], [122, say("特大", "Very large")]], () => pref.get("translationSize") || 96, (v) => pref.set("translationSize", Number(v))), on),
+      make("p", { className: "sample" }, "The translation follows the paragraph.", translated),
+    ),
+    title(say("术语表（所有论文）", "Glossary for all papers")),
+    card(row(say("每行一个，写成“原文 = 译法”", "One per line, as “term = translation”"), say("只用于某一篇的术语，在那篇论文的翻译按钮旁边添加。", "Terms for a single paper are added next to its translate button."), terms, { ...on, tall: true })),
+    title(say("本机保存", "On this computer")),
+    card(row(say("已保存的译文", "Stored translations"), say("再次打开论文时直接显示，不用重新翻译。", "Shown again when you reopen a paper."), make("div", { className: "control" }, count, clear), { needs: ["always"] })),
+  ];
+}
+
+// ---- language model ----
+function modelSection() {
+  const { config } = Kit;
+  const current = () => (pref.get("service") ? config.describe(pref.get("service")) : null);
+  const nameOf = ({ name }) => name || say("其他（兼容 OpenAI 接口）", "Other (OpenAI-compatible)");
+  const services = () => Kit.providers.map((p) => [p.id, nameOf(p), p.tool ? say("本机程序，不用密钥", "On this computer, no key") : p.local ? say("本机模型", "Models on this computer") : ""]);
+  const base = make("input", { type: "text", spellcheck: false, placeholder: "https://…/v1" });
+  const key = make("input", { type: "password", autocomplete: "off" });
+  const model = make("input", { type: "text", spellcheck: false, placeholder: say("模型名称", "Name of the model") });
+  const result = make("span", { textContent: "" });
+  const status = make("small", {});
+  const privacy = note("");
+  let toolModels = [];
+  let own = false; // the name of a model is typed
+
+  const show = (words, state = "") => {
+    result.textContent = words;
+    result.dataset.state = state;
+  };
+  const change = (changes) => {
+    config.update(pref.get("service"), changes);
+    show("");
+    Kit.modelsChanged();
+    refresh();
+  };
+  base.addEventListener("change", () => change({ base: base.value.trim() }));
+  model.addEventListener("change", () => change({ model: model.value.trim() }));
+  const saveKey = async () => {
+    const value = key.value.trim();
+    if (!value) return;
+    await Kit.saveKey(pref.get("service"), value);
+    key.value = "";
+    Kit.modelsChanged();
+    await update();
+  };
+  key.addEventListener("change", () => run(saveKey));
+
+  const models = () => {
+    const service = current();
+    if (!service) return [];
+    const list = service.tool ? [["", say("用程序自己的设置", "As set in the program")], ...toolModels.filter((m) => m.id).map((m) => [m.id, m.name, m.note])] : service.models.map((m) => [m, m]);
+    if (service.model && !list.some(([m]) => m === service.model)) list.push([service.model, service.model]);
+    return [...list, ["…", say("手动填写…", "Type a name…")]];
+  };
+  const pickModel = picker(
+    models,
+    () => (own ? "…" : current()?.model || ""),
+    (value) => {
+      own = value === "…";
+      if (own) setTimeout(() => model.focus(), 50);
+      else change({ model: value });
+    },
+  );
+  const lines = {
+    base: row(say("地址", "Address"), "", base, { wide: true }),
+    key: row(say("API 密钥", "API key"), say("用系统钥匙串加密后保存在本机。", "Encrypted with the keychain of your system."), key, { wide: true }),
+    tool: row(say("本机程序", "Program"), "", null, {}),
+    model: row(say("模型", "Model"), "", pickModel, { wide: true }),
+    own: row(say("模型名称", "Name of the model"), "", model, { wide: true }),
+  };
+  lines.tool.firstChild.append(status);
+
+  const check = push(
+    say("检测", "Check"),
+    async () => {
+      const { id } = current();
+      check.disabled = true;
+      show(say("正在检测…", "Checking…"));
+      try {
+        await saveKey();
+        const found = await config.check(id);
+        if (pref.get("service") !== id) return;
+        const { name, tool } = config.describe(id);
+        if (!found.model && !tool)
+          show(found.other.length ? say(`连上了，但这里只有不能对话的模型：${found.other.slice(0, 3).join("、")}`, `Connected, but the only models here cannot hold a conversation: ${found.other.slice(0, 3).join(", ")}`) : say("连上了，但没有找到模型。请手动填写模型名称。", "Connected, but no models were found. Type the name of a model."), "bad");
+        else if (!found.answer) show(say(`${found.model || name} 没有按要求回答，换一个模型试试。`, `${found.model || name} did not answer as asked. Try another model.`), "bad");
+        else show(say(`可以用。${found.model || name}，${(found.ms / 1000).toFixed(1)} 秒：${found.answer}`, `Works. ${found.model || name}, ${(found.ms / 1000).toFixed(1)} s: ${found.answer}`), "good");
+      } catch (e) {
+        Zotero.logError(e);
+        if (pref.get("service") === id) show(Kit.explain(e, config.describe(id).name), "bad");
+      } finally {
+        Kit.modelsChanged();
+        refresh();
+        check.disabled = false;
+      }
+    },
+    "main",
+  );
+  const checking = row(say("试一试", "Try it"), "", check, {});
+  checking.firstChild.append(result);
+
+  const update = async () => {
+    const service = current();
+    for (const line of [...Object.values(lines), checking]) line.hidden = !service;
+    if (!service) return void (privacy.textContent = say("选好服务后点“检测”，能用时会显示一句译文。", "Choose a service and click “Check”. If it works you see a translated sentence."));
+    const isTool = !!service.tool;
+    lines.base.hidden = lines.key.hidden = isTool;
+    lines.tool.hidden = !isTool;
+    lines.own.hidden = !own;
+    if (document.activeElement !== base) base.value = service.base || "";
+    if (document.activeElement !== model) model.value = service.model;
+    try {
+      const { host, isLocal } = Kit.destination(service);
+      privacy.textContent = isLocal ? say("论文文字只在这台电脑上处理。", "The text of your papers stays on this computer.") : say(`使用时，论文文字会发送到 ${host}。审稿论文第一次发送前会再问你一次。`, `The text of the paper goes to ${host} when you use it. For papers under review you are asked first.`);
+    } catch (e) {
+      privacy.textContent = "";
+    }
+    if (!isTool) return void (key.placeholder = (await Kit.hasKey(service.id)) ? say("已保存，填写可替换", "Saved. Type to replace it") : service.needsKey ? say("粘贴你的密钥", "Paste your key") : say("不需要可留空", "Leave empty if not needed"));
+    const state = await Kit.toolState(service.tool);
+    if (current()?.id !== service.id) return;
+    const isNew = toolModels !== state.models;
+    toolModels = state.models;
+    const { signIn } = Kit.tools[service.tool];
+    status.dataset.state = state.installed && state.signedIn !== false ? "good" : "bad";
+    status.textContent = !state.installed
+      ? say(`没有找到 ${service.name}，安装后再打开这个窗口。`, `${service.name} was not found. Install it, then open this window again.`)
+      : state.signedIn === false
+        ? say(`${state.version} 已安装，但没有登录。请在终端运行 ${signIn}`, `${state.version} is installed but not signed in. Run ${signIn} in a terminal.`)
+        : say(`${state.version}，已登录`, `${state.version}, signed in`);
+    status.title = state.path;
+    if (isNew) refresh();
+  };
+  updates.add(() => run(update));
+  run(update);
+
+  // Programs that are ready on this computer, as long as nothing is chosen.
+  const ready = card();
+  const suggest = async () => {
+    const isOpen = !pref.get("service");
+    const lines = [];
+    for (const p of isOpen ? Kit.providers.filter((p) => p.tool) : []) {
+      const { installed, signedIn, version } = await Kit.toolState(p.tool);
+      if (!installed || signedIn === false) continue;
+      const use = push(say("使用它", "Use it"), () => {
+        pref.set("service", p.id);
+        Kit.modelsChanged();
+      }, "main");
+      lines.push(row(say(`这台电脑上有 ${p.name}`, `${p.name} is on this computer`), say(`${version}，已登录，不用密钥就能用。`, `${version}, signed in, works without a key.`), use, { needs: ["always"] }));
+    }
+    ready.replaceChildren(...lines);
+    ready.hidden = !lines.length || !!pref.get("service");
+  };
+  updates.add(() => run(suggest));
+  run(suggest);
+  return [
+    ready,
+    card(
+      row(say("服务", "Service"), say("对话要用到，也可以用来翻译。只想翻译的话不用设置。", "Needed for chat, and an option for translation."), picker(services, () => pref.get("service") || "", (id) => {
+        own = false;
+        show("");
+        pref.set("service", id);
+        Kit.modelsChanged();
+      }), { wide: true }),
+      lines.base,
+      lines.key,
+      lines.tool,
+      lines.model,
+      lines.own,
+      checking,
+    ),
+    privacy,
+  ];
+}
+
+// ---- chat and notes ----
+function chatSection() {
+  const read = (name) => () => pref.get(name) || "";
+  const write = (name) => (value) => pref.set(name, value);
+  const wishes = make("textarea", { rows: 3, value: pref.get("chatInstructions") || "", placeholder: say("例如：我做生物方向，少用计算机术语；关键结论加粗。", "For example: I am a biologist, avoid computing jargon. Set key findings in bold.") });
+  wishes.addEventListener("change", () => pref.set("chatInstructions", wishes.value.trim()));
+  updates.add(() => document.activeElement !== wishes && (wishes.value = pref.get("chatInstructions") || ""));
+  const on = { needs: ["chat"] };
+  const width = () => pref.get("sidebarWidth") || 380;
+  return [
+    title(say("侧边栏", "Sidebar")),
+    card(
+      toggle("chat", say("对话", "Chat"), say("针对论文提问，回答标出页码。点工具栏的小猫打开。", "Ask about the paper, answers name the pages. Click the cat in the toolbar.")),
+      toggle("notes", say("笔记", "Notes"), say("保存为 Zotero 笔记，挂在论文下面，可以同步和搜索。", "Saved as Zotero notes below the paper, so they are synced and found by search.")),
+      row(say("宽度", "Width"), say("也可以直接拖动侧边栏的边缘。", "You can also drag the edge of the sidebar."), segments([[320, say("窄", "Narrow")], [380, say("标准", "Normal")], [460, say("宽", "Wide")]], width, (v) => {
+        pref.set("sidebarWidth", Number(v));
+        Kit.sidebarChanged();
+      })),
+    ),
+    title(say("回答方式", "Answers")),
+    card(
+      row(say("语言", "Language"), "", segments([["", say("跟随提问", "As asked")], ["zh-CN", "中文"], ["en", "English"]], read("chatLanguage"), write("chatLanguage")), on),
+      row(say("详细程度", "Length"), "", segments([["short", say("简短", "Short")], ["", say("适中", "Normal")], ["long", say("详细", "Detailed")]], read("chatDetail"), write("chatDetail")), on),
+      row(say("画示意图", "Drawings"), say("需要时在回答里画一张图。", "Draws a sketch in the answer when it helps."), segments([["on", say("开", "On")], ["", say("关", "Off")]], read("chatDrawing"), (v) => {
+        pref.set("chatDrawing", v);
+        Kit.modelsChanged();
+      }), on),
+      row(say("选中文字自动带入", "Take selected text"), say("在论文里选中一段，它会出现在输入框里。点发送前不会发出去。", "A passage you select appears in the question box. It is not sent before you click Send."), segments([["", say("开", "On")], ["off", say("关", "Off")]], read("chatFollow"), write("chatFollow")), on),
+      row(say("额外要求", "Other wishes"), say("每次提问都会带上。", "Sent with every question."), wishes, { ...on, tall: true }),
+    ),
+  ];
+}
+
+// ---- reading ----
+function readingSection() {
+  const lines = { needs: ["lineNumbers"], sub: true };
+  return [
+    title(say("正文", "Text")),
+    card(
+      toggle("wordSpacing", say("补回缺失的空格", "Restore missing spaces"), say("对照 PDF，把粘在一起的英文单词分开。只改变显示。", "Separates English words that run together. Only the display changes.")),
+      toggle("citations", say("悬停查看引用", "Show references on hover"), say("鼠标停在引用或“图 3”上，直接显示那条文献或那张图。", "Rest the pointer on a citation or “Figure 3” to see it.")),
+      toggle("resume", say("回到上次读到的地方", "Return to where you stopped"), say("上次在阅读模式里关掉的论文，再次打开时回到同一位置。", "A paper closed in Reading Mode opens there again.")),
+    ),
+    title(say("图和表", "Figures and tables")),
+    card(
+      toggle("imageZoom", say("点击图片放大", "Enlarge images"), say("按 Esc 关闭，双指张合可以继续放大。", "Esc closes it, pinch to zoom further.")),
+      toggle("captions", say("让图注紧跟对应的图表", "Keep captions with their figures"), say("图注和图被隔开几段时，把图注移回图的旁边。", "Moves a caption back when paragraphs came between.")),
+    ),
+    title(say("审阅稿（页边带行号的论文）", "Review copies with line numbers")),
+    card(
+      toggle("lineNumbers", say("隐藏行号", "Hide line numbers"), say("去掉混进正文的行号，并裁掉表格和公式图片边上的行号。", "Removes the numbers from the text and from images of tables and formulas.")),
+      toggle("paragraphs", say("接回被切断的段落", "Join cut paragraphs"), say("接回被行号、图表或脚注切断的句子，并把参考文献逐条分开。", "Joins sentences that were cut, and separates references that ran together."), lines),
+      toggle("tableText", say("把误认成表格的正文还原成文字", "Show text taken for a table as text"), say("真正的表格仍是图片。", "Real tables stay images."), lines),
+      toggle("furniture", say("隐藏重复的页眉、页码和水印", "Hide repeated headers and watermarks"), say("只处理在多页同一位置重复出现的内容。", "Only what appears in the same place on several pages."), lines),
+    ),
+  ];
+}
+
+// ---- the cat ----
+function petSection() {
+  const usual = Kit.petDefaults;
+  const option = (name) => {
+    const value = pref.get("pet" + name[0].toUpperCase() + name.slice(1));
+    return value === undefined || value === "" ? usual[name] : value;
+  };
+  const change = (name, value) => {
+    pref.set("pet" + name[0].toUpperCase() + name.slice(1), value);
+    Kit.pet.restyle();
+    refresh();
+  };
+  const stage = make("div", { className: "stage" });
+  const cat = drawCat(["sit", "read", "walk", "sleep"]);
+  cat.addEventListener("click", () => cheer(cat));
+  stage.append(cat);
+
+  const poses = segments(
+    [["read", say("看书", "Reads")], ["sit", say("坐着", "Sits")], ["play", say("玩球", "Plays")], ["walk", say("散步", "Strolls")], ["sleep", say("睡觉", "Naps")]],
+    () => (cat.classList.contains("playing") ? "play" : cat.dataset.pose),
+    (pose) => {
+      cat.classList.toggle("playing", pose === "play");
+      cat.dataset.pose = pose === "play" ? "sit" : pose;
+    },
+  );
+  const slider = make("input", { type: "range", min: 2, max: 9, step: 1 });
+  slider.setAttribute("aria-label", say("大小", "Size"));
+  const amount = make("output", {});
+  slider.addEventListener("input", () => change("size", Number(slider.value)));
+
+  const coats = make("div", { className: "coats" });
+  for (const [coat, label] of [["orange", say("橘猫", "Orange")], ["grey", say("灰猫", "Grey")], ["black", say("黑猫", "Black")], ["white", say("白猫", "White")]]) {
+    const small = drawCat(["sit"]);
+    small.classList.add("still");
+    const button = make("button", { type: "button", title: label }, small);
+    button.dataset.coat = coat;
+    button.addEventListener("click", () => {
+      change("coat", coat);
+      Kit.modelsChanged();
+    });
+    coats.append(button);
+  }
+
+  const update = () => {
+    const size = Number(option("size"));
+    if (document.activeElement !== slider) slider.value = size;
+    amount.textContent = say(`${size * 16} 像素`, `${size * 16} px`);
+    cat.style.width = size * 22 + "px";
+    cat.style.height = size * 20 + "px";
+    document.documentElement.dataset.coat = option("coat");
+    for (const button of coats.children) button.setAttribute("aria-pressed", String(button.dataset.coat === option("coat")));
+  };
+  updates.add(update);
+  update();
+  const on = { needs: ["pet"] };
+  const yesNo = (name) => segments([[true, say("开", "On")], [false, say("关", "Off")]], () => option(name), (v) => change(name, v));
+  return [
+    card(stage, row(say("看看它的样子", "Have a look"), say("点一下摸摸它。", "Click to pet it."), poses, { needs: ["always"] })),
+    title(say("外观", "Looks")),
+    card(
+      toggle("pet", say("让小猫待在窗口右下角", "Keep the cat in the corner"), say("它陪你看书，等回答和翻译时会翻书，没事就打瞌睡。", "It reads along, turns pages while you wait, and naps when nothing happens.")),
+      row(say("大小", "Size"), "", make("div", { className: "control" }, slider, amount), on),
+      row(say("花色", "Coat"), say("对话页里的小猫也会换。", "Also for the cat on the chat page."), coats, { needs: [] }),
+    ),
+    title(say("习惯", "Habits")),
+    card(
+      row(say("散步和玩毛线球", "Strolls and plays"), say("只在文献库里，读论文时它会安静看书。", "Only in the library. Beside a paper it sits still and reads."), yesNo("plays"), on),
+      row(say("说话", "Talks"), say("翻译好、回答好或被摸时冒一句话。", "Says a word when something is done or when you pet it."), yesNo("talks"), on),
+      row(say("多久没事就睡觉", "Falls asleep after"), "", segments([[100, say("一会儿", "A while")], [300, say("5 分钟", "5 min")], [900, say("15 分钟", "15 min")], [0, say("不睡", "Never")]], () => option("sleep"), (v) => change("sleep", Number(v))), on),
+      row(say("位置", "Place"), say("按住它可以拖到任何地方，双击也能回到角落。", "Drag it anywhere. A double-click sends it back as well."), push(say("回到角落", "Back to the corner"), () => Kit.pet.goHome()), on),
+    ),
+  ];
+}

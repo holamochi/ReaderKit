@@ -8,7 +8,7 @@
 
 In Zotero desktop choose **Tools → Plugins → gear icon → Install Plugin From File…** and select the downloaded `.xpi`. Then open a PDF and switch to Reading Mode.
 
-Every feature has its own switch in **Settings → Reader Kit**. Open papers update at once, and switching one off restores the page. The plugin does not change the PDF or your annotations. Only translation and chat go online, and only after you clicked. Zotero visits GitHub to check for updates.
+All settings are in one window. Click the arrow beside the cat in the reader toolbar and choose **Settings…**, or use **Tools → Reader Kit Settings…**. Every feature has its own switch. Open papers update at once, and switching one off restores the page. The plugin does not change the PDF or your annotations. Only translation and chat go online, and only after you clicked. Zotero visits GitHub to check for updates.
 
 ## Translation
 
@@ -34,7 +34,7 @@ Google Translate is used through the public interface of its web page, which com
 
 ## Language models
 
-Chat needs a language model, and translation can use it as well. Choose a service in **Settings → Reader Kit** and click **Check**. If it works you see a translated sentence. Skip this if you only want to translate.
+Chat needs a language model, and translation can use it as well. Choose a service under **Language model** in the settings window and click **Check**. Codex or Claude Code are offered at once if you are signed in to them on this computer. If it works you see a translated sentence. Skip this if you only want to translate.
 
 | Kind | Services | What you need |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ For a program the settings show its version, its path and whether it is signed i
 
 ## Sidebar
 
-Open it with the chat button in the toolbar. Drag its edge to change the width.
+Open it with the cat in the toolbar. Drag its edge to change the width.
 
 **Chat.** The paper you open is attached by itself, with its whole text. Answers name the pages, and a click takes you there.
 
@@ -95,11 +95,11 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 
 ## The cat
 
-A cat lives in the corner of the window. It reads along, turns pages while you wait for an answer or a translation, celebrates when it is there, and naps when nothing happens. Fast asleep it stops moving to save power. Click to pet it, drag it anywhere, double-click to send it back, right-click to ask or to hide it. The settings switch it off.
+A cat lives in the corner of the window. It reads along, turns pages while you wait for an answer or a translation, celebrates when it is there, and naps when nothing happens. Fast asleep it stops moving to save power. Click to pet it, drag it anywhere, double-click to send it back, right-click to ask or to hide it. Its size, its coat, how lively and talkative it is and when it falls asleep can be set.
 
 ## Managing plugins
 
-**Tools → Manage Plugins…** lists all plugins. Switch them on and off, update or remove them, open their settings and see the errors they had since Zotero started. You are told about plugins that are known to do the same as Reader Kit, for example when two of them insert translations. Only the plugins on a short list are recognised, so this does not find every conflict.
+**Plugins** in the settings window lists all plugins. Switch them on and off, update or remove them, open their settings and see the errors they had since Zotero started. You are told about plugins that are known to do the same as Reader Kit, for example when two of them insert translations. Only the plugins on a short list are recognised, so this does not find every conflict.
 
 ## Data and privacy
 
@@ -140,7 +140,8 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | Translation | `segments.js` makes clean paragraphs, `translate.js` runs and shows the translation, `translators.js` holds the ways that need no key |
 | Services | `services.js` for online services, `local.js` for programs, `config.js` for the setup, `store.js` for the database and keys |
 | Sidebar | `sidebar.js` and `paper.js` run in the plugin, `panel/` is a web page without any rights |
-| Settings and manager | `settings.*`, `manager.*`, `plugins.js` |
+| Settings and manager | `settings/` is the settings window, `plugins.js` manages plugins, `popup.js` shows the menus of the toolbar |
+| The cat | `pet.js` decides what it does, `panel/cat.js` and `panel/cat.css` draw and move it |
 
 The example generator knows `inline` (every line numbered), `every5` (every fifth line), `samefont` (same font as the text), `stack` (one column of numbers), `bib` (references taken for a table, which should become separate lines of text) and `rows` (a real table with a number beside every row, which should stay an image). All their line numbers should be hidden. `table` (a table with a number column) and `refs` (numbered references) are controls and should not change.
 

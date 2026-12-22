@@ -1,11 +1,5 @@
 // The sidebar. An ordinary web page without any rights in Zotero: it asks the
 // plugin through hostCall() and hears from it through receive().
-const $ = (id) => document.getElementById(id);
-const make = (name, props = {}, ...children) => {
-  const el = Object.assign(document.createElement(name), props);
-  el.append(...children);
-  return el;
-};
 const zh = new URLSearchParams(location.search).get("lang") === "zh";
 const say = (chinese, english) => (zh ? chinese : english);
 
@@ -19,19 +13,6 @@ const run = (action) => Promise.resolve().then(action).catch(report);
 
 let paper = null; // { id, title }
 let tab = "chat";
-
-// A button with a picture, a label and, for menus, an arrow.
-function dress(button, name, label = "", { title = label, arrow = false } = {}) {
-  button.replaceChildren(...(name ? [icon(name)] : []), ...(label ? [make("span", { textContent: label })] : []));
-  if (arrow) {
-    const caret = icon("down");
-    caret.classList.add("caret");
-    button.append(caret);
-    button.setAttribute("aria-haspopup", "menu");
-  }
-  button.title = title;
-  if (!label) button.setAttribute("aria-label", title);
-}
 
 // ---- frame ----
 document.documentElement.lang = say("zh-CN", "en");
@@ -433,7 +414,7 @@ async function ask(question, more = {}) {
   showNotice("");
   const reply = await call("chat.send", { chat: chat.id, model: models.chosen, effort: models.effort, scope: models.scope, papers: attached.filter((a) => a.id).map((a) => a.id), drawing: models.drawing, ...question, ...more });
   if (reply.problem === "service")
-    return showNotice(say("还没有可用的模型服务。", "No model service is set up yet."), [[say("打开设置", "Open Settings"), () => call("settings")]]);
+    return showNotice(say("还没有可用的模型服务。", "No model service is set up yet."), [[say("打开设置", "Open Settings"), () => call("settings", { section: "model" })]]);
   if (reply.problem === "consent")
     return showNotice(
       say(`《${reply.title}》像是审稿论文，通常有保密要求。提问会把正文发送到 ${reply.host}。`, `“${reply.title}” looks like a paper under review, which is usually confidential. Asking sends its text to ${reply.host}.`),
@@ -483,7 +464,7 @@ function onDone({ chat: id, text, meta, failed, problem }) {
   if (text) chat.messages.push({ role: "assistant", text, meta });
   if (failed) chat.messages.push({ role: "assistant", text: failed, failed: true });
   drawLog();
-  if (problem === "settings") showNotice(failed, [[say("打开设置", "Open Settings"), () => call("settings")]]);
+  if (problem === "settings") showNotice(failed, [[say("打开设置", "Open Settings"), () => call("settings", { section: "model" })]]);
 }
 
 // ---- model, thinking, drawing ----
@@ -499,6 +480,7 @@ async function loadModels() {
   if (!models.groups.length) dress($("model"), "", say("读取模型…", "Reading models…"));
   const { scope } = models;
   models = await call("models");
+  document.documentElement.dataset.coat = models.coat || "";
   // A paper that was taken away stays away until the next one is opened.
   if (scope === "selection" && context) models.scope = scope;
   showModel();
@@ -531,7 +513,7 @@ $("model").addEventListener("click", () => {
     items: g.state === "ready" ? g.models.map((m) => ({ value: m.value, label: m.name + (m.own ? say("（你平时用的）", " (your usual one)") : ""), about: m.note, on: m.value === models.chosen })) : [],
   }));
   openMenu($("model"), [...sections, { title: say("其他", "More"), items: [{ value: "settings", label: say("添加服务或密钥…", "Add a service or key…"), icon: "settings" }] }], (value) => {
-    if (value === "settings") return call("settings");
+    if (value === "settings") return call("settings", { section: "model" });
     models.chosen = value;
     call("model", { value });
     showModel();
@@ -595,7 +577,9 @@ async function showOptions() {
     return make("li", { className: g.state === "ready" ? "" : "off" }, text);
   });
   const manage = make("button", { className: "plain", type: "button", textContent: say("管理服务和密钥…", "Manage services and keys…") });
-  manage.addEventListener("click", () => call("settings"));
+  manage.addEventListener("click", () => call("settings", { section: "model" }));
+  const everything = make("button", { className: "plain", type: "button", textContent: say("全部设置…", "All settings…") });
+  everything.addEventListener("click", () => call("settings", { section: "chat" }));
   const target = context?.host
     ? context.isLocal
       ? say("当前模型在这台电脑上运行，内容不会离开电脑。", "This model runs on your computer. Nothing leaves it.")
@@ -611,6 +595,7 @@ async function showOptions() {
     make("h2", { textContent: say("服务", "Services") }),
     make("ul", {}, ...services),
     manage,
+    everything,
     make("p", { textContent: target }),
   );
 }

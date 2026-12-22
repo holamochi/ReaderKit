@@ -86,9 +86,9 @@ test("every part of a script that others use can be seen from outside", () => {
 });
 
 test("the cat does the most important thing", () => {
-  const P = new Function(fs.readFileSync(__dirname + "/../assets/pet.js", "utf8") + ";return {moodOf,placeOfPet,LOOKS,SIZE}")();
+  const P = new Function(fs.readFileSync(__dirname + "/../assets/pet.js", "utf8") + ";return {moodOf,placeOfPet,LOOKS,GRID}")();
   const now = 1e9;
-  const mood = (state) => P.moodOf({ activeAt: now, ...state }, now);
+  const mood = (state) => P.moodOf({ activeAt: now, sleepAfter: 100000, ...state }, now);
   assert.equal(mood({}), "sit");
   assert.equal(mood({ onPaper: true }), "read");
   assert.equal(mood({ act: "walk" }), "walk");
@@ -97,12 +97,14 @@ test("the cat does the most important thing", () => {
   assert.equal(mood({ worriedUntil: now + 1, joyUntil: now + 1 }), "worried");
   assert.equal(mood({ activeAt: now - 100000 }), "sleep");
   assert.equal(mood({ activeAt: now - 100000, busy: true }), "think");
+  assert.equal(mood({ activeAt: 0, sleepAfter: 0 }), "sit");
   assert.equal(mood({ dragged: true, happyUntil: now + 1 }), "carried");
   // Beside the column, inside every window, back where it was put.
   const corner = P.placeOfPet({ width: 1400, height: 900 });
-  assert.deepEqual(corner, { x: 1400 - P.SIZE.width - 14, y: 900 - P.SIZE.height - 16 });
+  assert.deepEqual(corner, { x: 1400 - 4 * P.GRID.width - 14, y: 900 - 4 * P.GRID.height - 16 });
   assert.equal(P.placeOfPet({ width: 1400, height: 900, taken: 380 }).x, corner.x - 380);
-  assert.deepEqual(P.placeOfPet({ width: 200, height: 120, place: { x: 5, y: "?" } }), { x: 200 - P.SIZE.width - 10, y: 70 });
+  assert.deepEqual(P.placeOfPet({ width: 200, height: 120, place: { x: 5, y: "?" } }), { x: 200 - 4 * P.GRID.width - 10, y: 70 });
+  assert.equal(P.placeOfPet({ width: 1400, height: 900, size: 8 }).x, corner.x - 4 * P.GRID.width);
   const cat = new Function(read("cat.js") + ";return {CAT_POSES}")();
   for (const [pose] of Object.values(P.LOOKS)) if (pose) assert.ok(cat.CAT_POSES[pose]().includes("<path"), pose);
 });

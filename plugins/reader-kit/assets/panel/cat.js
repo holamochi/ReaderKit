@@ -1,5 +1,6 @@
 // The cat of the icon as an animated picture, one letter per pixel. Used by the
 // chat page and by the pet in the corner of Zotero.
+// The coat can be another one, see cat.css.
 const CAT_COLORS = { K: "#3a2a33", O: "#f6a44b", W: "#f58fa0", D: "#dd7a2a", P: "#ffffff", L: "#2a2030", B: "#fff4e2", S: "#3b78e7", X: "#a9bedf", R: "#ee5566", G: "#4bb36f", Y: "#f2c43d" };
 
 function pixels(rows, x = 0, y = 0) {
@@ -7,7 +8,7 @@ function pixels(rows, x = 0, y = 0) {
   rows.forEach((row, j) => {
     for (const { 0: run, index } of row.matchAll(/([A-Z])\1*/g)) (runs[run[0]] ||= []).push(`M${x + index} ${y + j}h${run.length}v1h-${run.length}z`);
   });
-  return Object.entries(runs).map(([letter, d]) => `<path fill="${CAT_COLORS[letter]}" d="${d.join("")}"/>`).join("");
+  return Object.entries(runs).map(([letter, d]) => `<path style="fill:var(--cat-${letter},${CAT_COLORS[letter]})" d="${d.join("")}"/>`).join("");
 }
 
 // Seen from the front. The head stays the same whatever the cat does.

@@ -2,6 +2,34 @@
 .pixel-cat {
   overflow: visible;
 }
+[data-coat="orange"] {
+  --cat-K: #3a2a33;
+  --cat-O: #f6a44b;
+  --cat-D: #dd7a2a;
+  --cat-B: #fff4e2;
+  --cat-L: #2a2030;
+}
+[data-coat="grey"] {
+  --cat-K: #3a2a33;
+  --cat-L: #2a2030;
+  --cat-O: #aab0ba;
+  --cat-D: #7f8794;
+  --cat-B: #f3f5f8;
+}
+[data-coat="black"] {
+  --cat-K: #1d1823;
+  --cat-O: #4d4959;
+  --cat-D: #37333f;
+  --cat-B: #c3bdcc;
+  --cat-L: #f4cf5a;
+}
+[data-coat="white"] {
+  --cat-L: #2a2030;
+  --cat-K: #6b5a55;
+  --cat-O: #fdf8ef;
+  --cat-D: #ecd9bd;
+  --cat-B: #ffffff;
+}
 .pixel-cat .pose {
   display: none;
 }

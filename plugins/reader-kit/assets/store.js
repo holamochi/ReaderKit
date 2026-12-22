@@ -62,6 +62,14 @@ async function saveTranslation(hash, language, engine, text) {
   await (await open()).queryAsync("REPLACE INTO translations VALUES (?,?,?,?,?)", [hash, language, engine, text, Date.now()]);
 }
 
+async function countTranslations() {
+  return (await (await open()).valueQueryAsync("SELECT COUNT(*) FROM translations")) || 0;
+}
+
+async function clearTranslations() {
+  await (await open()).queryAsync("DELETE FROM translations");
+}
+
 async function forgetTranslations(hashes, language) {
   const connection = await open();
   for (let i = 0; i < hashes.length; i += 400) {
