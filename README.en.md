@@ -21,7 +21,7 @@ Each plugin has its own download, version and update feed. Install only the ones
 | Plugin | What it does | Compatibility | Download |
 | --- | --- | --- | --- |
 | [Reader Word Spacing](plugins/reader-word-spacing/README.en.md) | Restores visible gaps between English words in PDF Reading Mode | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
-| <img src="plugins/reader-kit/assets/icon.svg" width="20" align="top" alt=""> [Reader Kit](plugins/reader-kit/README.en.md) | A better PDF Reading Mode: hides line numbers of review copies, joins broken paragraphs, keeps captions beside figures and enlarges images. Every feature has its own switch | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 0.1.0](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.1.0/reader-kit.xpi) |
+| <img src="plugins/reader-kit/assets/icon.svg" width="20" align="top" alt=""> [Reader Kit](plugins/reader-kit/README.en.md) | A better PDF Reading Mode: translates paragraph by paragraph, hides line numbers of review copies, joins broken paragraphs, restores spaces, keeps captions beside figures and enlarges images. Every feature has its own switch | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 0.2.0](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) |
 
 ## Upstream contributions
 
@@ -59,7 +59,7 @@ Disable a plugin in the same window to restore the original view. For manual upd
 
 ## Privacy
 
-The plugins here process PDFs locally. They send no papers, annotations or selections to a server and require no account or API key. Zotero contacts GitHub when it checks for plugin updates.
+The plugins here process PDFs locally. Only translation in Reader Kit goes online: once you click the translate button, the text of the paper is sent to the service you chose. Your key is stored encrypted on your computer. Zotero contacts GitHub when it checks for plugin updates.
 
 ## Development
 

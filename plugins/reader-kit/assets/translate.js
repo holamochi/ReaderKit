@@ -50,7 +50,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       this.jobs = new Set();
       this.dirty = new Set();
       this.shown = this.active = this.all = this.closed = false;
-      this.pause = 0;
+      this.resumeAt = 0;
       const targets = plan(view._structure);
       this.isReviewCopy = targets.count > 0;
       this.segments = text.buildSegments(view._structure, targets).filter((s) => !s.reference);
@@ -216,7 +216,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         return bottom < -height * 0.3 ? Infinity : top < height * 2.5 ? 0 : 1;
       };
       const list = this.segments.filter((s) => {
-        if (s.status !== "new" || s.notBefore > Date.now()) return false;
+        if (s.status !== "new") return false;
         if (this.place(s)) return true;
         s.status = "skip";
         return false;
@@ -259,7 +259,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         return tell(this.reader, say("这个 PDF 里的文字是乱码，无法翻译。", "The text inside this PDF is garbled and cannot be translated."));
       this.shown = this.active = true;
       this.all ||= all;
-      this.failures = 0;
+      this.failures = this.resumeAt = 0;
       store.savePaper(this.paperID, { ...paper, shown: true }).catch(problem);
       this.draw([]);
       this.pump();
@@ -293,7 +293,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       if (this.pumping || !this.active || !this.isOpen) return refresh(this.reader);
       this.pumping = true;
       try {
-        while (this.active && this.isOpen && this.jobs.size < this.parallel) {
+        while (this.active && this.isOpen && this.jobs.size < this.parallel && Date.now() >= this.resumeAt) {
           const list = this.open().slice(0, 40);
           if (!list.length) break;
           await this.prepare(list);
@@ -341,6 +341,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         const prompt = services.writePrompt(this.language, this.context(batch[0].section), batch.map((s) => ({ id: s.number, text: s.text })));
         await services.streamText(this.service, prompt, push, job);
         this.failures = 0;
+        this.worked = true;
       } catch (e) {
         if (!(e instanceof services.ServiceError)) problem(e);
         error = e;
@@ -363,10 +364,9 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
 
     // Decides what happens to paragraphs that got no translation.
     recover(missing, error) {
-      const again = (delay = 0, more = {}) => {
-        for (const s of missing) Object.assign(s, { status: "new", notBefore: Date.now() + delay, ...more });
+      const again = (more = {}) => {
+        for (const s of missing) Object.assign(s, { status: "new", ...more });
         this.draw(missing);
-        if (delay) wait(delay + 50).then(() => this.pump());
       };
       const kind = error?.kind || (error ? "other" : "empty");
       if (kind === "cancelled") return again();
@@ -377,14 +377,21 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         return tell(this.reader, explain(error, this.service.name), true);
       }
       if (/^(rate|network|server|timeout)$/.test(kind)) {
-        this.failures++;
-        if (this.failures <= 3) return again(Math.min(60, error.retryAfter || 2 ** this.failures * 2) * 1000);
         again();
+        // Requests that failed side by side count once. All of them wait.
+        if (Date.now() < this.resumeAt) return;
+        this.failures++;
+        // A service that never answered is probably not reachable at all.
+        if (this.failures <= (kind === "network" && !this.worked ? 1 : 3)) {
+          const delay = Math.min(60, error.retryAfter || 2 ** this.failures * 2) * 1000;
+          this.resumeAt = Date.now() + delay;
+          return void wait(delay + 50).then(() => this.pump());
+        }
         this.active = false;
         return tell(this.reader, explain(error, this.service.name));
       }
       // One paragraph can spoil a whole request. Try each on its own once.
-      if (missing.every((s) => s.tries++ < 1)) return again(0, { alone: true });
+      if (missing.every((s) => s.tries++ < 1)) return again({ alone: true });
       this.fail(missing, error || { kind });
     }
 
@@ -394,7 +401,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     }
 
     retry(segments = this.segments.filter((s) => s.status === "failed")) {
-      for (const s of segments) Object.assign(s, { status: "new", tries: 0, alone: false, notBefore: 0 });
+      for (const s of segments) Object.assign(s, { status: "new", tries: 0, alone: false });
       this.draw(segments);
       return this.start();
     }

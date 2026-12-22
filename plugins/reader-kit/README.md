@@ -1,14 +1,29 @@
 # <img src="assets/icon.svg" width="28" align="top" alt=""> Reader Kit · 阅读工具箱
 
-**让 Zotero 阅读模式更好读：去掉行号，接回断句，让图注回到图旁边，点一下图片就能放大。**
+**让 Zotero 阅读模式更好读：逐段对照翻译，去掉行号，接回断句，补回空格，让图注回到图旁边，点一下图片就能放大。**
 
-[下载安装包](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.1.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [返回插件目录](../../README.md)
+[下载安装包](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [返回插件目录](../../README.md)
 
 ![设置页](docs/settings.zh-CN.png)
 
 在 Zotero 桌面版的「工具 → 插件 → 齿轮 → 从文件安装插件…」里选择下载的 `.xpi`，打开 PDF 并切换到阅读模式即可。
 
-每个功能都可以在「设置 → 阅读工具箱」里单独开关，已打开的论文会立即更新，关闭后恢复原样。处理都在本机完成，不修改 PDF、文献数据和批注，也不上传内容。Zotero 检查更新时会访问 GitHub。
+每个功能都可以在「设置 → 阅读工具箱」里单独开关，已打开的论文会立即更新，关闭后恢复原样。插件不修改 PDF、文献数据和批注。除了翻译，其他处理都在本机完成。Zotero 检查更新时会访问 GitHub。
+
+## 段落翻译
+
+1. 在「设置 → 阅读工具箱」里选一个服务，填写 API 密钥，点「检测」。能用时会显示一句译文，模型从列表里选。
+2. 打开 PDF，点阅读工具栏上的翻译按钮。译文会出现在每段原文下面，往下读时自动接着翻译。
+3. 再点一下隐藏译文。旁边的小箭头里可以翻译全文、停止、重试或重新翻译。
+
+- **服务**：DeepSeek、通义千问、智谱、硅基流动、Kimi、OpenAI、Claude、OpenRouter 和本机的 Ollama，也可以填写其他兼容 OpenAI 接口的地址。
+- **先整理再翻译**：送去翻译的是去掉行号、接好断句、补上空格的原文。参考文献和表格不翻译。
+- **不重复花钱**：译文保存在 Zotero 数据目录的 `reader-kit.sqlite`，再次打开论文时直接显示，不参与 Zotero 同步。
+- **隐私**：点翻译按钮前不发送任何内容。翻译时，论文的标题、摘要和正文会发送到你选择的服务。遇到带行号的审稿论文，第一次会先问你。密钥用系统钥匙串加密后保存。
+
+## 文字
+
+- **补回缺失的空格**：对照 PDF 的文字层，把粘在一起的英文单词分开。只改变显示，复制和查找时仍可能遇到粘连。这项功能来自 [Reader Word Spacing](../reader-word-spacing/)，装了 Reader Kit 就不需要它了。同时装着时由它处理，不会重复。
 
 ## 审阅稿
 
@@ -39,6 +54,8 @@
 
 ## 使用边界
 
+- 译文里的公式按普通文字处理，上下标可能变平。查找之后才翻译的段落，要重新进入阅读模式才能被查到。
+- 扫描版 PDF 没有文字，文字层是乱码的 PDF 也无法翻译，插件会直接提示。
 - 支持桌面版 Zotero 10.0.11 及之后的 10.0.x 版本，依赖阅读器内部接口。
 - 只作用于 PDF 的阅读模式。普通 PDF 视图、全文索引、左侧大纲和已经保存的批注文字不变，朗读仍可能读出行号。
 - 个别本来分开的短段落可能被接在一起。隔着公式的句子保持原来的顺序。
@@ -57,6 +74,6 @@ python3 scripts/build.py reader-kit
 python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 ```
 
-`bootstrap.js` 负责跟踪阅读器和开关，`assets/cleanup.js` 整理文字和图注，`assets/zoom.js` 负责放大图片，`assets/settings.*` 是设置页。
+`bootstrap.js` 负责跟踪阅读器和开关，`assets/cleanup.js` 整理文字和图注，`assets/spacing.js` 补空格，`assets/zoom.js` 放大图片。翻译分成四步：`segments.js` 取出干净的段落，`services.js` 请求服务，`store.js` 保存译文和密钥，`translate.js` 负责任务和显示。`assets/settings.*` 是设置页。
 
 样例生成器支持 `inline`（逐行编号）、`every5`（每 5 行编号）、`samefont`（与正文同字体）、`stack`（整列数字）、`bib`（被误认成表格的参考文献，应变成逐条的文字）和 `rows`（每行都有行号的真表格，应保持图片），行号都应被隐藏。`table`（表格序号列）和 `refs`（参考文献编号）是对照，应保持不变。

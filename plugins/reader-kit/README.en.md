@@ -1,14 +1,29 @@
 # <img src="assets/icon.svg" width="28" align="top" alt=""> Reader Kit
 
-**A better Reading Mode for Zotero: no line numbers, no broken sentences, captions beside their figure, and images that open with a click.**
+**A better Reading Mode for Zotero: translations below each paragraph, no line numbers, no broken sentences, no missing spaces, captions beside their figure, and images that open with a click.**
 
-[Download](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.1.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
+[Download](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
 
 ![Settings](docs/settings.png)
 
 In Zotero desktop choose **Tools → Plugins → gear icon → Install Plugin From File…** and select the downloaded `.xpi`. Then open a PDF and switch to Reading Mode.
 
-Every feature has its own switch in **Settings → Reader Kit**. Open papers update at once, and switching one off restores the page. Everything happens on your computer. The plugin does not change the PDF, your library or annotations and does not upload content. Zotero visits GitHub to check for updates.
+Every feature has its own switch in **Settings → Reader Kit**. Open papers update at once, and switching one off restores the page. The plugin does not change the PDF, your library or annotations. Apart from translation, everything happens on your computer. Zotero visits GitHub to check for updates.
+
+## Translation
+
+1. In **Settings → Reader Kit** choose a service, enter your API key and click **Check**. If it works you see a translated sentence, and you can pick a model from the list.
+2. Open a PDF and click the translate button in the reader toolbar. Translations appear below each paragraph and continue while you scroll.
+3. Click again to hide them. The small arrow next to the button translates the whole paper, stops, retries or starts over.
+
+- **Services.** DeepSeek, Qwen, Zhipu GLM, SiliconFlow, Kimi, OpenAI, Claude, OpenRouter, Ollama on your computer, and any other address with the OpenAI format.
+- **Clean text first.** What is sent has no line numbers, whole paragraphs and its spaces back. References and tables are not translated.
+- **Paid for once.** Translations are kept in `reader-kit.sqlite` in the Zotero data directory and shown again when you reopen the paper. They are not part of Zotero sync.
+- **Privacy.** Nothing is sent before you click the button. Then the title, abstract and text of the paper go to the service you chose. For papers with line numbers, which are usually under review, you are asked first. Keys are encrypted with the keychain of your system.
+
+## Text
+
+- **Restore missing spaces.** Separates English words that run together, using the text layer of the PDF. Only the display changes, so Copy and Find may still see joined words. This feature comes from [Reader Word Spacing](../reader-word-spacing/README.en.md), which you no longer need with Reader Kit. While both are installed, only that plugin does the work.
 
 ## Review copies
 
@@ -39,6 +54,8 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 
 ## Limits
 
+- Formulas in translated paragraphs are treated as plain text, so superscripts and subscripts can become flat. Paragraphs translated after you used Find are only found once you reopen Reading Mode.
+- Scanned PDFs have no text, and PDFs with a garbled text layer cannot be translated. The plugin tells you so.
 - Zotero desktop 10.0.x starting at 10.0.11. It relies on internal reader interfaces.
 - Reading Mode of PDF files only. The normal PDF view, the full-text index, the outline in the sidebar and the text of saved annotations stay as they are. Read Aloud may still read line numbers.
 - Now and then two short paragraphs may be joined by mistake. A sentence with a formula in it keeps its order.
