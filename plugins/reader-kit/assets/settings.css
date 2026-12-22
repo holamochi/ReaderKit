@@ -13,3 +13,40 @@
 .reader-kit .indented {
   margin-inline-start: 24px;
 }
+.reader-kit p.problem {
+  color: var(--accent-red, #db2c3a);
+}
+.reader-kit .hint {
+  margin: -4px 0 12px 24px;
+  gap: 8px;
+}
+.reader-kit .form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 24em);
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 8px 24px;
+}
+.reader-kit .form select,
+.reader-kit .form input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+}
+.reader-kit .form .model {
+  display: grid;
+  gap: 6px;
+}
+.reader-kit .form .check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  line-height: 1.45;
+}
+.reader-kit .form [data-state="good"] {
+  color: var(--accent-green, #39bf68);
+}
+.reader-kit .form [data-state="bad"] {
+  color: var(--accent-red, #db2c3a);
+}

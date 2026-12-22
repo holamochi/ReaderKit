@@ -1,6 +1,6 @@
 "use strict";
 // Watches the open readers and applies the features that are switched on in
-// the settings. The features themselves are in assets/cleanup.js and assets/zoom.js.
+// the settings. The features themselves are in assets/.
 const id = "reader-kit@local";
 const branch = "extensions.zotero.readerKit.";
 const features = [
@@ -11,40 +11,57 @@ const features = [
   "furniture",
   "captions",
   "imageZoom",
+  "wordSpacing",
+  "translation",
 ];
+const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
 const readers = new Map();
 const views = new Map();
-let cleanup, zoom; // the two scripts, loaded anew at every start
+const problems = new Map(); // feature -> its last error, for the settings page
+let assets = {}; // the scripts, loaded anew at every start
+let translator, config, AddonManager;
+let hasSpacingPlugin = false;
 let observers = [];
 let active = false;
 
 const readOptions = () =>
   Object.fromEntries(features.map((name) => [name, !!Zotero.Prefs.get(branch + name, true)]));
 
+// One feature that fails must not take the others with it.
+function guard(feature, action) {
+  try {
+    return action();
+  } catch (e) {
+    problems.set(feature, String(e.message || e));
+    Zotero.logError(e);
+  }
+}
+
+// In this order: the translation goes below the paragraphs as they are shown.
 function applyFeatures(view, state) {
   const options = readOptions();
   if (!options.enabled) return;
-  const add = (feature) => {
-    // One feature that fails must not take the others with it.
-    try {
-      const restore = feature();
-      if (restore) state.restore.push(restore);
-    } catch (e) {
-      Zotero.logError(e);
-    }
+  const { reader, base } = state;
+  const { cleanup, zoom, spacing } = assets;
+  const add = (feature, action) => {
+    const restore = guard(feature, action);
+    if (restore) state.restore.push([feature, restore]);
   };
-  if (options.lineNumbers || options.captions) add(() => cleanup.applyCleanup(view, options));
-  if (options.imageZoom) add(() => zoom.applyZoom(state.reader, view, state.base));
+  if (options.lineNumbers || options.captions)
+    add(options.lineNumbers ? "lineNumbers" : "captions", () => cleanup.applyCleanup(view, options));
+  if (options.imageZoom) add("imageZoom", () => zoom.applyZoom(reader, view, base));
+  if (options.wordSpacing && !hasSpacingPlugin)
+    add("wordSpacing", () => spacing.applySpacing(view, base, cleanup.updateLayout));
+  if (options.translation) add("translation", () => translator.apply(reader, view, base));
 }
 
 function restorePage(state) {
-  for (const restore of state.restore.splice(0).reverse()) {
-    try {
-      restore();
-    } catch (e) {
-      Zotero.logError(e);
-    }
-  }
+  for (const [feature, restore] of state.restore.splice(0).reverse()) guard(feature, restore);
+}
+
+function leave(view) {
+  views.delete(view);
+  guard("translation", () => translator?.drop(view));
 }
 
 async function handleView(reader, view, base) {
@@ -57,7 +74,7 @@ async function handleView(reader, view, base) {
     if (!live() || !view._iframeDocument.querySelector("#sdt-content.sdt-pdf")) return;
     state.ready = true;
     const page = view._iframeDocument.defaultView;
-    const onLeave = () => views.delete(view);
+    const onLeave = () => leave(view);
     page.addEventListener("pagehide", onLeave);
     state.leave = () => page.removeEventListener("pagehide", onLeave);
     applyFeatures(view, state);
@@ -68,11 +85,11 @@ async function handleView(reader, view, base) {
 
 function release(view) {
   const state = views.get(view);
-  views.delete(view);
   if (!state) return;
   restorePage(state);
+  leave(view);
   try {
-    if (!view._destroyed) state.leave?.();
+    if (!view._destroyed && !Cu.isDeadWrapper(view._iframeDocument)) state.leave?.();
   } catch (e) {
     Zotero.logError(e);
   }
@@ -85,7 +102,26 @@ function onSettingsChange() {
     restorePage(state);
     applyFeatures(view, state);
   }
+  guard("translation", () => {
+    translator.prune();
+    const { enabled, translation } = readOptions();
+    translator.showButtons(enabled && translation);
+  });
 }
+
+// Reader Word Spacing does the same as one of the features. Never both.
+async function checkSpacingPlugin() {
+  const addon = await AddonManager.getAddonByID(spacingPlugin);
+  if (!active || hasSpacingPlugin === !!addon?.isActive) return;
+  hasSpacingPlugin = !hasSpacingPlugin;
+  onSettingsChange();
+}
+const addonListener = Object.fromEntries(
+  ["onEnabled", "onDisabled", "onInstalled", "onUninstalled"].map((event) => [
+    event,
+    (addon) => addon.id === spacingPlugin && checkSpacingPlugin().catch(Zotero.logError),
+  ]),
+);
 
 function scan(reader) {
   if (!active || reader._isUninitialized) return;
@@ -125,9 +161,16 @@ async function track(reader) {
   }
 }
 
-function onToolbar({ reader }) {
-  track(reader);
+function onToolbar(event) {
+  track(event.reader);
+  const { enabled, translation } = readOptions();
+  guard("translation", () => {
+    translator.addButton(event);
+    translator.showButtons(enabled && translation);
+  });
 }
+
+const openSettings = () => Zotero.Utilities.Internal.openPreferences("reader-kit-pane");
 
 async function startup({ rootURI }) {
   active = true;
@@ -138,8 +181,38 @@ async function startup({ rootURI }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  cleanup = load("assets/cleanup.js");
-  zoom = load("assets/zoom.js");
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "store", "config", "translate"];
+  assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
+  const { cleanup, spacing, segments, services, store } = assets;
+  ({ AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs"));
+  hasSpacingPlugin = false;
+  problems.clear();
+  config = assets.config.createConfig({ branch, services, store });
+  translator = assets.translate.createTranslator({
+    plan: cleanup.plan,
+    updateLayout: cleanup.updateLayout,
+    pageText: spacing.pageText,
+    missingSpaces: spacing.missingSpaces,
+    text: segments,
+    services,
+    store,
+    readService: config.readService,
+    readLanguage: config.readLanguage,
+    openSettings,
+    problem: (e) => guard("translation", () => { throw e; }),
+  });
+  // For the settings page.
+  Zotero.ReaderKit = {
+    config,
+    problems,
+    providers: services.PROVIDERS,
+    readBase: services.readBase,
+    languages: Object.keys(services.LANGUAGES),
+    hasKey: store.hasKey,
+    saveKey: store.saveKey,
+    explain: (e, name) => assets.translate.explain(e, name),
+    findSpacingPlugin: () => AddonManager.getAddonByID(spacingPlugin),
+  };
   Zotero.PreferencePanes.register({
     pluginID: id,
     id: "reader-kit-pane",
@@ -151,17 +224,24 @@ async function startup({ rootURI }) {
   });
   observers = features.map((name) => Zotero.Prefs.registerObserver(branch + name, onSettingsChange, true));
   Zotero.Reader.registerEventListener("renderToolbar", onToolbar, id);
+  AddonManager.addAddonListener(addonListener);
   await Zotero.uiReadyPromise;
+  if (!active) return;
+  await checkSpacingPlugin().catch(Zotero.logError);
   if (active) for (const reader of Zotero.Reader._readers) track(reader);
 }
 
-function shutdown() {
+async function shutdown() {
   active = false;
+  AddonManager.removeAddonListener(addonListener);
   for (const observer of observers) Zotero.Prefs.unregisterObserver(observer);
   Zotero.Reader.unregisterEventListener("renderToolbar", onToolbar);
   for (const state of [...readers.values()]) state.cleanup?.();
   readers.clear();
   for (const view of [...views.keys()]) release(view);
+  guard("translation", () => translator.shutdown());
+  delete Zotero.ReaderKit;
+  await assets.store.close().catch(Zotero.logError);
 }
 function install() {}
 function uninstall() {}

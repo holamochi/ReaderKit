@@ -1,0 +1,660 @@
+"use strict";
+// Puts translations below the paragraphs of a paper in Reading Mode and runs
+// the requests for them. Showing and requesting are separate: hiding the
+// translations keeps what is already there.
+const blockClass = "reader-kit-translation";
+const offClass = "reader-kit-translation-off";
+// Outside #sdt-content the block stays invisible. Zotero copies a selection
+// across paragraphs out of there, so translations never end up in a highlight.
+const translateCss = `.${blockClass}{display:none}
+#sdt-content .${blockClass}{display:block;margin-block:-.45em 1.15em;padding-inline-start:.75em;border-inline-start:3px solid color-mix(in srgb,currentColor 22%,transparent);font-size:.96em;font-weight:400;font-style:normal;line-height:1.75;text-align:start;opacity:.92}
+#sdt-content .reader-line-number-join+.${blockClass},#sdt-content li .${blockClass}{margin-block-start:.35em}
+#sdt-content.${offClass} .${blockClass}{display:none}
+#sdt-content .${blockClass}.waiting{opacity:.5}
+#sdt-content .${blockClass}.failed{font-size:.85em;opacity:.75}
+.${blockClass} button{font:inherit;margin-inline-start:.6em;padding:0 .6em;border:1px solid currentColor;border-radius:5px;background:none;color:inherit;cursor:pointer}`;
+
+const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
+
+function explain({ kind, detail }, name) {
+  const why = {
+    address: say("服务地址不对。", "The address of the service is not valid."),
+    insecure: say("这个地址没有加密，只有本机和内网可以用 http。", "This address is not encrypted. Only this computer and the local network may use http."),
+    key: say(`${name} 不接受这个密钥。`, `${name} did not accept the key.`),
+    credit: say(`${name} 的余额或额度不够。`, `${name} reports no remaining credit.`),
+    model: say("找不到这个模型。", "This model was not found."),
+    rate: say(`${name} 现在请求太多，请稍后再试。`, `${name} is receiving too many requests. Try again later.`),
+    refused: say("服务拒绝翻译这一段。", "The service refused to translate this paragraph."),
+    length: say("译文太长，被服务截断。", "The answer was cut off because it is too long."),
+    network: say(`连不上 ${name}。`, `${name} cannot be reached.`),
+    server: say(`${name} 出错了。`, `${name} had an error.`),
+    timeout: say(`${name} 太久没有回应。`, `${name} did not answer in time.`),
+    empty: say("服务没有返回译文。", "The service returned no translation."),
+  }[kind];
+  return (why || say("翻译失败。", "The translation failed.")) + (detail && kind !== "network" ? " " + detail : "");
+}
+
+const BATCH = { segments: 10, characters: 2600 };
+const wait = (ms) => Zotero.Promise.delay(ms);
+
+function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, store, readService, readLanguage, openSettings, problem }) {
+  const sessions = new Map();
+  const toolbars = new Map(); // reader -> the parts of its button
+  const wanted = new WeakSet(); // readers that should start once Reading Mode is open
+
+  class Session {
+    constructor(reader, view, base) {
+      Object.assign(this, { reader, view, base });
+      this.root = view._iframeDocument.querySelector("#sdt-content");
+      this.window = this.root.ownerDocument.defaultView;
+      this.jobs = new Set();
+      this.dirty = new Set();
+      this.shown = this.active = this.all = this.closed = false;
+      this.pause = 0;
+      const targets = plan(view._structure);
+      this.isReviewCopy = targets.count > 0;
+      this.segments = text.buildSegments(view._structure, targets).filter((s) => !s.reference);
+      this.segments.forEach((s, i) => Object.assign(s, { number: String(i + 1), status: "new", tries: 0 }));
+      this.pages = pageText(base);
+      const item = Zotero.Items.get(reader.itemID);
+      this.paperID = item.libraryID + "/" + item.key;
+      this.item = item.parentItem;
+      let queued = false;
+      this.onScroll = async () => {
+        if (queued) return;
+        queued = true;
+        await wait(250);
+        queued = false;
+        this.pump();
+      };
+    }
+
+    // ---- page ----
+    attach() {
+      const doc = this.root.ownerDocument;
+      this.attached = true;
+      this.style = doc.createElement("style");
+      this.style.textContent = translateCss;
+      doc.head.append(this.style);
+      this.window.addEventListener("scroll", this.onScroll);
+      this.draw(this.segments);
+    }
+
+    get isOpen() {
+      return this.attached && !this.closed && !this.view._destroyed && !Cu.isDeadWrapper(this.root) && this.root.isConnected;
+    }
+
+    detach() {
+      const wasOpen = this.isOpen;
+      this.attached = false;
+      if (!wasOpen) return;
+      this.window.removeEventListener("scroll", this.onScroll);
+      updateLayout(this.view, this.root, () => {
+        for (const block of this.root.querySelectorAll("." + blockClass)) block.remove();
+        this.root.classList.remove(offClass);
+        this.style.remove();
+      });
+      for (const s of this.segments) s.block = null;
+    }
+
+    close() {
+      this.closed = true;
+      this.active = false;
+      for (const job of this.jobs) job.cancel?.();
+    }
+
+    // The paragraph that a segment ends with, or null if the page holds other
+    // text there. A translation never goes beside text it does not belong to.
+    place(segment) {
+      if (segment.place?.isConnected) return segment.place;
+      const find = (path) => this.root.querySelector(`[data-ref-path="${path}"]`);
+      for (const { block } of segment.parts) {
+        const el = find(block.path);
+        if (!el) return null;
+        const own = Array.from(el.querySelectorAll("[data-text-index]"))
+          .filter((s) => s.closest("[data-ref-path]") === el)
+          .map((s) => s.textContent)
+          .join("");
+        if (own !== block.raw && own !== block.raw.replace(/-$/, "")) return null;
+      }
+      const last = find(segment.paths.at(-1));
+      return (segment.place = last.localName === "span" ? last.parentElement.closest("[data-ref-path]") : last);
+    }
+
+    draw(segments) {
+      for (const s of segments) this.dirty.add(s);
+      if (this.drawing) return;
+      this.drawing = true;
+      wait(60).then(() => {
+        this.drawing = false;
+        const list = [...this.dirty];
+        this.dirty.clear();
+        if (!this.isOpen) return;
+        try {
+          updateLayout(this.view, this.root, () => {
+            this.root.classList.toggle(offClass, !this.shown);
+            for (const s of list) this.drawOne(s);
+          });
+        } catch (e) {
+          problem(e);
+        }
+      });
+    }
+
+    drawOne(segment) {
+      const { status } = segment;
+      const visible = status === "done" || status === "failed" || status === "running";
+      if (!visible) {
+        segment.block?.remove();
+        segment.block = null;
+        return;
+      }
+      if (!segment.block?.isConnected) {
+        const place = this.place(segment);
+        if (!place) return;
+        segment.block = this.root.ownerDocument.createElement("div");
+        if (place.localName === "li") place.append(segment.block);
+        else place.after(segment.block);
+      }
+      const block = segment.block;
+      block.className = blockClass + (status === "done" ? "" : status === "failed" ? " failed" : " waiting");
+      block.lang = this.language;
+      if (status === "failed") {
+        const retry = this.root.ownerDocument.createElement("button");
+        retry.textContent = say("重试", "Retry");
+        retry.addEventListener("click", () => this.retry([segment]));
+        block.replaceChildren(segment.error, retry);
+      } else block.textContent = status === "done" ? segment.translation : segment.partial || "…";
+    }
+
+    // ---- text ----
+    async prepare(segments) {
+      const fresh = segments.filter((s) => s.text === undefined);
+      for (const s of fresh) {
+        const pages = await Promise.all(s.pages.map((i) => this.pages?.get(i)));
+        const gapsOf = (block) =>
+          block.pages.flatMap((page) => {
+            const ref = pages[s.pages.indexOf(page)];
+            return ref?.out.size ? missingSpaces(block.raw, ref) : [];
+          });
+        s.text = text.segmentText(s, gapsOf);
+        if (!text.needsTranslation(s, s.text, this.language)) s.status = "skip";
+        else s.hash = await store.hashOf(s.text);
+      }
+      const open = fresh.filter((s) => s.status === "new");
+      if (!open.length) return;
+      const found = await store.findTranslations(open.map((s) => s.hash), this.language, this.engine);
+      for (const s of open) {
+        const hit = found.get(s.hash);
+        if (!hit) continue;
+        s.translation = hit.text;
+        s.status = text.problemWith(s.text, hit.text, this.language) ? "skip" : "done";
+      }
+      this.draw(open);
+    }
+
+    context(section) {
+      if (!this.about) {
+        const short = (s) => (s.length > 900 ? s.slice(0, 900) + "…" : s);
+        const heading = this.segments.find((s) => s.type === "heading");
+        const at = this.segments.findIndex((s) => /^abstract\b/i.test(text.segmentText(s)));
+        const start = at < 0 ? "" : text.segmentText(this.segments[at]);
+        const abstract = start.length > 60 ? start : at < 0 ? "" : text.segmentText(this.segments[at + 1] || this.segments[at]);
+        this.about = {
+          title: this.item?.getField("title") || (heading ? text.segmentText(heading) : ""),
+          abstract: short(this.item?.getField("abstractNote") || abstract),
+        };
+      }
+      return { ...this.about, section };
+    }
+
+    // Paragraphs without a translation, those on screen and just below first.
+    open() {
+      const height = this.window.innerHeight;
+      const distance = (s) => {
+        const { top, bottom } = s.place.getBoundingClientRect();
+        return bottom < -height * 0.3 ? Infinity : top < height * 2.5 ? 0 : 1;
+      };
+      const list = this.segments.filter((s) => {
+        if (s.status !== "new" || s.notBefore > Date.now()) return false;
+        if (this.place(s)) return true;
+        s.status = "skip";
+        return false;
+      });
+      const near = list.filter((s) => distance(s) === 0);
+      return near.length || !this.all ? near : list;
+    }
+
+    // ---- requests ----
+    async start({ all = false } = {}) {
+      const service = await readService();
+      if (!service) {
+        openSettings();
+        return tell(this.reader, say("先在设置里选一个翻译服务。", "Choose a translation service in the settings first."));
+      }
+      let host, isLocal;
+      try {
+        ({ host, isLocal } = services.readBase(service.base));
+      } catch (e) {
+        return tell(this.reader, explain(e, service.name), true);
+      }
+      this.use(service);
+      this.parallel = isLocal ? 1 : 2;
+      const paper = await store.readPaper(this.paperID);
+      if (this.isReviewCopy && !isLocal && !paper.allowed) {
+        const go = await ask(
+          this.reader,
+          say(
+            `这篇像是审稿论文，通常有保密要求。翻译会把正文发送到 ${host}。`,
+            `This looks like a paper under review, which is usually confidential. Its text will be sent to ${host}.`,
+          ),
+          say("继续翻译", "Translate"),
+        );
+        if (!go || this.closed) return;
+        paper.allowed = true;
+      }
+      const sample = this.segments.slice(0, 80).map((s) => text.segmentText(s));
+      const share = text.commonWords(sample);
+      if (share !== null && share < 0.1)
+        return tell(this.reader, say("这个 PDF 里的文字是乱码，无法翻译。", "The text inside this PDF is garbled and cannot be translated."));
+      this.shown = this.active = true;
+      this.all ||= all;
+      this.failures = 0;
+      store.savePaper(this.paperID, { ...paper, shown: true }).catch(problem);
+      this.draw([]);
+      this.pump();
+    }
+
+    use(service) {
+      const language = readLanguage();
+      this.service = service;
+      this.engine = [service.id, service.model, services.PROMPT].join(":");
+      if (this.language === language) return;
+      this.language = language;
+      for (const s of this.segments) Object.assign(s, { status: "new", text: undefined, tries: 0 });
+      this.draw(this.segments);
+    }
+
+    // Shows what was translated earlier. Sends nothing.
+    async restore() {
+      this.language ||= readLanguage();
+      this.engine ||= "";
+      if (!(await store.readPaper(this.paperID)).shown || this.closed || this.active) return;
+      this.shown = true;
+      for (let i = 0; i < this.segments.length && !this.closed; i += 40) {
+        await this.prepare(this.segments.slice(i, i + 40));
+        await wait(10);
+      }
+      if (!this.segments.some((s) => s.status === "done") && !this.active) this.shown = false;
+      refresh(this.reader);
+    }
+
+    async pump() {
+      if (this.pumping || !this.active || !this.isOpen) return refresh(this.reader);
+      this.pumping = true;
+      try {
+        while (this.active && this.isOpen && this.jobs.size < this.parallel) {
+          const list = this.open().slice(0, 40);
+          if (!list.length) break;
+          await this.prepare(list);
+          if (!this.isOpen) break;
+          const ready = list.filter((s) => s.status === "new");
+          if (!ready.length) continue;
+          const batch = [];
+          let size = 0;
+          for (const s of ready) {
+            if (batch.length && (s.alone || batch[0].alone || batch.length >= BATCH.segments || size + s.text.length > BATCH.characters)) break;
+            batch.push(s);
+            size += s.text.length;
+          }
+          this.run(batch);
+        }
+      } catch (e) {
+        problem(e);
+      } finally {
+        this.pumping = false;
+        refresh(this.reader);
+      }
+    }
+
+    async run(batch) {
+      const job = {};
+      this.jobs.add(job);
+      const byNumber = new Map(batch.map((s) => [s.number, s]));
+      for (const s of batch) Object.assign(s, { status: "running", partial: "" });
+      this.draw(batch);
+      refresh(this.reader);
+      const push = services.segmentParser({
+        progress: (id, part) => {
+          const s = byNumber.get(id);
+          if (s?.status !== "running") return;
+          s.partial = part;
+          this.draw([s]);
+        },
+        done: (id, whole) => {
+          const s = byNumber.get(id);
+          if (s?.status === "running") this.accept(s, whole);
+        },
+      });
+      let error = null;
+      try {
+        const prompt = services.writePrompt(this.language, this.context(batch[0].section), batch.map((s) => ({ id: s.number, text: s.text })));
+        await services.streamText(this.service, prompt, push, job);
+        this.failures = 0;
+      } catch (e) {
+        if (!(e instanceof services.ServiceError)) problem(e);
+        error = e;
+      }
+      this.jobs.delete(job);
+      const missing = batch.filter((s) => s.status === "running");
+      if (missing.length) this.recover(missing, error);
+      this.pump();
+    }
+
+    accept(segment, translation) {
+      const bad = text.problemWith(segment.text, translation, this.language);
+      if (bad && segment.tries++ < 1) return void Object.assign(segment, { status: "new", alone: true });
+      if (bad === "empty") return this.fail([segment], { kind: "empty" });
+      // Returned as it was twice: a name, a list of symbols. Nothing to show.
+      Object.assign(segment, { status: bad ? "skip" : "done", translation });
+      store.saveTranslation(segment.hash, this.language, this.engine, translation).catch(problem);
+      this.draw([segment]);
+    }
+
+    // Decides what happens to paragraphs that got no translation.
+    recover(missing, error) {
+      const again = (delay = 0, more = {}) => {
+        for (const s of missing) Object.assign(s, { status: "new", notBefore: Date.now() + delay, ...more });
+        this.draw(missing);
+        if (delay) wait(delay + 50).then(() => this.pump());
+      };
+      const kind = error?.kind || (error ? "other" : "empty");
+      if (kind === "cancelled") return again();
+      if (/^(key|credit|model|address|insecure)$/.test(kind)) {
+        // The same for every paragraph, so say it once and stop.
+        again();
+        this.active = false;
+        return tell(this.reader, explain(error, this.service.name), true);
+      }
+      if (/^(rate|network|server|timeout)$/.test(kind)) {
+        this.failures++;
+        if (this.failures <= 3) return again(Math.min(60, error.retryAfter || 2 ** this.failures * 2) * 1000);
+        again();
+        this.active = false;
+        return tell(this.reader, explain(error, this.service.name));
+      }
+      // One paragraph can spoil a whole request. Try each on its own once.
+      if (missing.every((s) => s.tries++ < 1)) return again(0, { alone: true });
+      this.fail(missing, error || { kind });
+    }
+
+    fail(segments, error) {
+      for (const s of segments) Object.assign(s, { status: "failed", error: explain(error, this.service.name) });
+      this.draw(segments);
+    }
+
+    retry(segments = this.segments.filter((s) => s.status === "failed")) {
+      for (const s of segments) Object.assign(s, { status: "new", tries: 0, alone: false, notBefore: 0 });
+      this.draw(segments);
+      return this.start();
+    }
+
+    stop() {
+      this.active = this.all = false;
+      for (const job of this.jobs) job.cancel?.();
+      refresh(this.reader);
+    }
+
+    hide() {
+      this.shown = this.active = false;
+      store.readPaper(this.paperID).then((p) => store.savePaper(this.paperID, { ...p, shown: false })).catch(problem);
+      this.draw([]);
+      refresh(this.reader);
+    }
+
+    async again() {
+      this.stop();
+      const service = await readService();
+      if (service) this.use(service);
+      const old = this.segments.filter((s) => s.hash);
+      await store.forgetTranslations(old.map((s) => s.hash), this.language);
+      for (const s of this.segments) if (s.status !== "running") Object.assign(s, { status: "new", tries: 0, alone: false, translation: "" });
+      for (const s of old) if (!text.needsTranslation(s, s.text, this.language)) s.status = "skip";
+      this.draw(this.segments);
+      return this.start();
+    }
+
+    click() {
+      if (!this.isOpen) return;
+      if (!this.shown) return this.start();
+      if (!this.active && this.open().length) return this.start();
+      this.hide();
+    }
+
+    get count() {
+      const seen = this.segments.filter((s) => /^(done|failed|running)$/.test(s.status));
+      return { done: seen.filter((s) => s.status === "done").length, all: seen.length, failed: seen.filter((s) => s.status === "failed").length };
+    }
+  }
+
+  // ---- toolbar ----
+  const sessionOf = (reader) => {
+    const r = reader._internalReader;
+    const view = (r?._lastViewPrimary === false && r._secondarySDTView) || r?._primarySDTView || r?._secondarySDTView;
+    return view && sessions.get(view);
+  };
+
+  // The parts of a button, null once its reader is closed.
+  function barOf(reader) {
+    const bar = toolbars.get(reader);
+    if (bar && !Cu.isDeadWrapper(bar.button) && bar.button.isConnected) return bar;
+    toolbars.delete(reader);
+    return null;
+  }
+
+  function refresh(reader) {
+    const bar = barOf(reader);
+    if (!bar) return;
+    const session = sessionOf(reader);
+    const { done, all } = session?.count || {};
+    const busy = !!session?.jobs.size;
+    bar.button.classList.toggle("active", !!session?.shown);
+    bar.count.textContent = busy ? `${done}/${all}` : "";
+    bar.button.title = !session
+      ? say("翻译（会打开阅读模式）", "Translate (opens Reading Mode)")
+      : !session.shown
+        ? say("显示翻译", "Show translation")
+        : !session.active && session.open().length
+          ? say("继续翻译", "Continue translating")
+          : say("隐藏翻译", "Hide translation");
+  }
+
+  const SVG = "http://www.w3.org/2000/svg";
+  function icon(doc, paths) {
+    const svg = doc.createElementNS(SVG, "svg");
+    for (const [k, v] of Object.entries({ width: 20, height: 20, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", "stroke-width": 1.35, "stroke-linecap": "round", "stroke-linejoin": "round" }))
+      svg.setAttribute(k, v);
+    const path = doc.createElementNS(SVG, "path");
+    path.setAttribute("d", paths);
+    svg.append(path);
+    return svg;
+  }
+
+  const barCss = `.reader-kit-bar{display:flex;align-items:center}
+.reader-kit-bar .more{width:14px}
+.reader-kit-bar .active{color:var(--accent-blue,#4072e5)}
+.reader-kit-bar .count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--fill-secondary)}
+.reader-kit-pop{position:fixed;z-index:1000;min-width:180px;max-width:320px;padding:5px;border-radius:7px;background:var(--material-menu,var(--color-menu,Canvas));color:var(--fill-primary);box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 5px 18px rgba(0,0,0,.28);font-size:13px;line-height:1.45}
+.reader-kit-pop p{margin:6px 8px 8px}
+.reader-kit-pop button{display:block;width:100%;padding:5px 9px;border:0;border-radius:5px;background:none;color:inherit;font:inherit;text-align:start}
+.reader-kit-pop button:hover,.reader-kit-pop button:focus-visible{background:var(--accent-blue,#4072e5);color:#fff}
+.reader-kit-pop .row{display:flex;gap:6px;justify-content:flex-end;padding:0 5px 4px}
+.reader-kit-pop .row button{width:auto;border:1px solid color-mix(in srgb,currentColor 30%,transparent)}
+.reader-kit-pop .row button.main{background:var(--accent-blue,#4072e5);color:#fff}`;
+
+  function addButton({ reader, doc, append }) {
+    if (reader.type !== "pdf") return;
+    if (!doc.querySelector("style.reader-kit-bar-style")) {
+      const style = doc.createElement("style");
+      style.className = "reader-kit-bar-style";
+      style.textContent = barCss;
+      doc.head.append(style);
+    }
+    const make = (name, className) => Object.assign(doc.createElement(name), { className });
+    const bar = make("div", "reader-kit-bar");
+    const button = make("button", "toolbar-button");
+    const more = make("button", "toolbar-button more");
+    const count = make("span", "count");
+    button.append(icon(doc, "M2.5 5h8M6.5 3v2M9 5c-.6 3-2.7 5.3-5.8 6.5M4.3 7.2c1 1.9 2.7 3.3 4.7 4M10.5 17l3.5-8.5L17.5 17M11.7 14.3h4.6"));
+    more.append(icon(doc, "M7 8.5l3 3 3-3"));
+    more.title = say("翻译选项", "Translation options");
+    button.addEventListener("click", () => run(() => press(reader)));
+    more.addEventListener("click", () => run(() => showMenu(reader)));
+    bar.append(button, count, more);
+    append(bar);
+    toolbars.set(reader, { bar, button, more, count, doc });
+    refresh(reader);
+  }
+
+  const run = async (action) => {
+    try {
+      await action();
+    } catch (e) {
+      problem(e);
+    }
+  };
+
+  function press(reader) {
+    const session = sessionOf(reader);
+    if (session) return session.click();
+    wanted.add(reader);
+    return reader._internalReader._handleReadingModeEnabledChange(true);
+  }
+
+  // A small panel below the button. Resolves with the value of the chosen
+  // button, or null when it is closed in another way.
+  let closePop = null;
+  function pop(reader, fill) {
+    closePop?.(null);
+    const { doc, bar } = barOf(reader) || {};
+    if (!bar) return Promise.resolve(null);
+    const panel = doc.createElement("div");
+    panel.className = "reader-kit-pop";
+    return new Promise((resolve) => {
+      const win = doc.defaultView;
+      const close = (value) => {
+        if (closePop !== close) return;
+        closePop = null;
+        doc.removeEventListener("pointerdown", outside, true);
+        doc.removeEventListener("keydown", onKey, true);
+        win.removeEventListener("blur", onBlur);
+        panel.remove();
+        resolve(value);
+      };
+      const outside = (e) => panel.contains(e.target) || close(null);
+      const onKey = (e) => e.key === "Escape" && close(null);
+      const onBlur = () => close(null);
+      closePop = close;
+      const isMenu = fill(panel, close);
+      doc.body.append(panel);
+      const { left, bottom } = bar.getBoundingClientRect();
+      panel.style.top = bottom + 6 + "px";
+      panel.style.left = Math.max(6, Math.min(left, win.innerWidth - panel.offsetWidth - 6)) + "px";
+      doc.addEventListener("pointerdown", outside, true);
+      doc.addEventListener("keydown", onKey, true);
+      if (isMenu) win.addEventListener("blur", onBlur);
+    });
+  }
+
+  const addChoice = (parent, label, className, action) => {
+    const button = parent.ownerDocument.createElement("button");
+    Object.assign(button, { textContent: label, className });
+    button.addEventListener("click", action);
+    parent.append(button);
+  };
+
+  function message(reader, words, buttons) {
+    return pop(reader, (panel, close) => {
+      const p = panel.ownerDocument.createElement("p");
+      p.textContent = words;
+      const row = panel.ownerDocument.createElement("div");
+      row.className = "row";
+      for (const [label, value, main] of buttons) addChoice(row, label, main ? "main" : "", () => close(value));
+      panel.append(p, row);
+    });
+  }
+
+  const ask = async (reader, words, yes) => (await message(reader, words, [[say("取消", "Cancel"), false], [yes, true, true]])) === true;
+
+  async function tell(reader, words, settings = false) {
+    refresh(reader);
+    const buttons = [[say("好", "OK"), "ok", !settings]];
+    if (settings) buttons.push([say("打开设置", "Open Settings"), "settings", true]);
+    if ((await message(reader, words, buttons)) === "settings") openSettings();
+  }
+
+  function showMenu(reader) {
+    const session = sessionOf(reader);
+    return pop(reader, (panel, close) => {
+      const add = (label, action) =>
+        addChoice(panel, label, "", () => {
+          close(null);
+          run(action);
+        });
+      const failed = session?.count.failed;
+      if (!session) add(say("打开阅读模式并翻译", "Open Reading Mode and translate"), () => press(reader));
+      else {
+        if (session.jobs.size) add(say("停止翻译", "Stop translating"), () => session.stop());
+        if (!session.all) add(say("翻译全文", "Translate the whole paper"), () => session.start({ all: true }));
+        if (failed) add(say(`重试失败的 ${failed} 段`, `Retry ${failed} failed paragraphs`), () => session.retry());
+        if (session.count.done) add(say("重新翻译这篇", "Translate this paper again"), () => session.again());
+        if (session.shown) add(say("隐藏翻译", "Hide translation"), () => session.hide());
+      }
+      add(say("翻译设置…", "Translation settings…"), openSettings);
+      return true;
+    });
+  }
+
+  return {
+    sessions,
+    addButton,
+    // Called for every open view, again after each change in the settings.
+    apply(reader, view, base) {
+      let session = sessions.get(view);
+      const isNew = !session;
+      if (isNew) sessions.set(view, (session = new Session(reader, view, base)));
+      session.attach();
+      if (wanted.delete(reader)) run(() => session.start());
+      else if (isNew) run(() => session.restore());
+      else session.pump();
+      refresh(reader);
+      return () => session.detach();
+    },
+    drop(view) {
+      const session = sessions.get(view);
+      sessions.delete(view);
+      session?.close();
+      if (session) refresh(session.reader);
+    },
+    // Stops the sessions of views that no longer show translations.
+    prune() {
+      for (const [view, session] of sessions) if (!session.attached) this.drop(view);
+    },
+    showButtons(on) {
+      for (const reader of [...toolbars.keys()]) {
+        const parts = barOf(reader);
+        if (parts) parts.bar.style.display = on ? "" : "none";
+      }
+    },
+    shutdown() {
+      closePop?.(null);
+      for (const view of [...sessions.keys()]) this.drop(view);
+      for (const reader of [...toolbars.keys()]) {
+        const parts = barOf(reader);
+        parts?.bar.remove();
+        parts?.doc.querySelector("style.reader-kit-bar-style")?.remove();
+      }
+      toolbars.clear();
+    },
+  };
+}

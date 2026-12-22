@@ -7,6 +7,32 @@
 		<html:p data-l10n-id="reader-kit-enabled-note"/>
 	</groupbox>
 	<groupbox data-needs="enabled">
+		<label><html:h2 data-l10n-id="reader-kit-translation-title"/></label>
+		<checkbox preference="extensions.zotero.readerKit.translation" data-l10n-id="reader-kit-translation"/>
+		<html:p data-l10n-id="reader-kit-translation-note"/>
+		<html:div class="form">
+			<html:label for="reader-kit-service" data-l10n-id="reader-kit-service"/>
+			<html:select id="reader-kit-service"/>
+			<html:label for="reader-kit-address" data-l10n-id="reader-kit-address"/>
+			<html:input id="reader-kit-address" type="text" spellcheck="false" placeholder="https://…/v1"/>
+			<html:label for="reader-kit-key" data-l10n-id="reader-kit-key"/>
+			<html:input id="reader-kit-key" type="password" autocomplete="off"/>
+			<html:label for="reader-kit-model" data-l10n-id="reader-kit-model"/>
+			<html:div class="model">
+				<html:select id="reader-kit-model"/>
+				<html:input id="reader-kit-model-name" type="text" spellcheck="false" data-l10n-id="reader-kit-model-name"/>
+			</html:div>
+			<html:label for="reader-kit-language" data-l10n-id="reader-kit-language"/>
+			<html:select id="reader-kit-language"/>
+			<html:span/>
+			<html:div class="check">
+				<html:button id="reader-kit-check" data-l10n-id="reader-kit-check"/>
+				<html:span id="reader-kit-result" role="status"/>
+			</html:div>
+		</html:div>
+		<html:p id="reader-kit-privacy"/>
+	</groupbox>
+	<groupbox data-needs="enabled">
 		<label><html:h2 data-l10n-id="reader-kit-review-title"/></label>
 		<html:p class="lead" data-l10n-id="reader-kit-review-note"/>
 		<checkbox preference="extensions.zotero.readerKit.lineNumbers" data-l10n-id="reader-kit-line-numbers"/>
@@ -19,6 +45,15 @@
 			<checkbox preference="extensions.zotero.readerKit.furniture" data-l10n-id="reader-kit-furniture"/>
 			<html:p data-l10n-id="reader-kit-furniture-note"/>
 		</vbox>
+	</groupbox>
+	<groupbox data-needs="enabled">
+		<label><html:h2 data-l10n-id="reader-kit-text-title"/></label>
+		<checkbox preference="extensions.zotero.readerKit.wordSpacing" data-l10n-id="reader-kit-word-spacing"/>
+		<html:p data-l10n-id="reader-kit-word-spacing-note"/>
+		<hbox id="reader-kit-old-spacing" class="hint" align="center" hidden="true">
+			<html:span data-l10n-id="reader-kit-old-spacing"/>
+			<button data-l10n-id="reader-kit-old-spacing-remove" oncommand="ReaderKitSettings.removeOldSpacing()"/>
+		</hbox>
 	</groupbox>
 	<groupbox data-needs="enabled">
 		<label><html:h2 data-l10n-id="reader-kit-figures-title"/></label>
