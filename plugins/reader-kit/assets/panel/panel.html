@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src resource://reader-kit; style-src resource://reader-kit 'unsafe-inline'; img-src data: blob:" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <button data-tab="chat"></button>
+        <button data-tab="notes"></button>
+      </nav>
+      <span class="paper"></span>
+      <button class="icon" id="close">✕</button>
+    </header>
+    <main id="chat" hidden>
+      <div class="bar">
+        <select id="chats"></select>
+        <button class="icon" id="new-chat">＋</button>
+        <button class="icon" id="delete-chat">🗑</button>
+      </div>
+      <div id="log"></div>
+      <div id="notice" hidden></div>
+      <form id="composer">
+        <div id="attached"></div>
+        <textarea id="question" rows="2"></textarea>
+        <div class="row">
+          <select id="model"></select>
+          <button id="send"></button>
+        </div>
+      </form>
+    </main>
+    <main id="notes" hidden>
+      <div class="bar">
+        <select id="note-list"></select>
+        <button class="icon" id="new-note">＋</button>
+        <button class="icon" id="open-note">↗</button>
+      </div>
+      <div id="editor-wrap"><div id="editor" class="note-body" contenteditable="true" spellcheck="false"></div></div>
+      <p id="note-state"></p>
+    </main>
+    <script src="katex.min.js"></script>
+    <script src="markdown.js"></script>
+    <script src="answer.js"></script>
+    <script src="commands.js"></script>
+    <script src="history.js"></script>
+    <script src="note-html.js"></script>
+    <script src="editor.js"></script>
+    <script src="panel.js"></script>
+  </body>
+</html>

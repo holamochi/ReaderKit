@@ -675,21 +675,6 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     refresh(reader);
   }
 
-  // Zotero announces a toolbar when it draws one. A paper that was open before
-  // the plugin started has to get its button here.
-  function addMissingButton(reader) {
-    const doc = reader._iframeWindow?.document;
-    const sections = doc?.querySelector(".toolbar .custom-sections");
-    if (!sections || barOf(reader)) return;
-    const append = (bar) => {
-      const section = doc.createElement("div");
-      section.className = "section";
-      section.append(bar);
-      sections.append(section);
-    };
-    addButton({ reader, doc, append });
-  }
-
   const run = async (action) => {
     try {
       await action();
@@ -836,7 +821,6 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
   return {
     sessions,
     addButton,
-    addMissingButton,
     // Called for every open view, again after each change in the settings.
     apply(reader, view, base) {
       let session = sessions.get(view);

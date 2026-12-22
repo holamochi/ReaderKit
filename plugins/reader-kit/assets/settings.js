@@ -218,6 +218,7 @@ window.ReaderKitSettings = {
       this.showModels(config.describe(id));
       this.showResult(explain(e, config.describe(id).name), "bad");
     } finally {
+      Zotero.ReaderKit.modelsChanged();
       button.disabled = false;
     }
   },

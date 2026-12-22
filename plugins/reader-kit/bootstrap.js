@@ -13,13 +13,15 @@ const features = [
   "imageZoom",
   "wordSpacing",
   "translation",
+  "chat",
+  "notes",
 ];
 const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
 const readers = new Map();
 const views = new Map();
 const problems = new Map(); // feature -> its last error, for the settings page
 let assets = {}; // the scripts, loaded anew at every start
-let translator, config, AddonManager;
+let translator, sidebar, config, AddonManager;
 let hasSpacingPlugin = false;
 let observers = [];
 let active = false;
@@ -49,7 +51,7 @@ function applyFeatures(view, state) {
   };
   if (options.lineNumbers || options.captions)
     add(options.lineNumbers ? "lineNumbers" : "captions", () => cleanup.applyCleanup(view, options));
-  if (options.imageZoom) add("imageZoom", () => zoom.applyZoom(reader, view, base));
+  if (options.imageZoom) add("imageZoom", () => zoom.applyZoom(reader, view, base, sidebar.canAsk(reader) ? (url) => sidebar.askAboutImage(reader, url) : null));
   if (options.wordSpacing && !hasSpacingPlugin)
     add("wordSpacing", () => spacing.applySpacing(view, base, cleanup.updateLayout));
   if (options.translation) add("translation", () => translator.apply(reader, view, base));
@@ -106,6 +108,7 @@ function onSettingsChange() {
     translator.prune();
     showButtons();
   });
+  guard("chat", () => sidebar.refresh());
 }
 
 function showButtons() {
@@ -158,8 +161,7 @@ async function track(reader) {
     host.addEventListener("pagehide", state.cleanup, { once: true });
     for (const pane of host.document.querySelectorAll("#primary-view,#secondary-view"))
       watch.observe(pane, { childList: true });
-    guard("translation", () => translator.addMissingButton(reader));
-    showButtons();
+    addMissingButtons(reader);
     scan(reader);
   } catch (e) {
     readers.delete(reader);
@@ -167,12 +169,34 @@ async function track(reader) {
   }
 }
 
-function onToolbar(event) {
-  track(event.reader);
+function addButtons(event) {
   guard("translation", () => {
     translator.addButton(event);
     showButtons();
   });
+  guard("chat", () => sidebar.addButton(event));
+}
+
+// Zotero announces a toolbar when it draws one. A paper that was open before
+// the plugin started has to get its buttons here.
+function addMissingButtons(reader) {
+  const doc = reader._iframeWindow.document;
+  const sections = doc.querySelector(".toolbar .custom-sections");
+  if (!sections || sections.querySelector(".reader-kit-bar,.reader-kit-side")) return;
+  const append = (button) => {
+    const section = doc.createElement("div");
+    section.className = "section";
+    section.append(button);
+    sections.append(section);
+  };
+  addButtons({ reader, doc, append });
+}
+
+const onSelection = (event) => guard("chat", () => sidebar.onSelection(event));
+
+function onToolbar(event) {
+  track(event.reader);
+  addButtons(event);
 }
 
 const openSettings = () => Zotero.Utilities.Internal.openPreferences("reader-kit-pane");
@@ -186,7 +210,7 @@ async function startup({ rootURI }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "store", "config", "translate"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "store", "config", "translate", "paper", "sidebar"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   const { cleanup, spacing, segments, services, store } = assets;
   services.local = assets.local;
@@ -209,6 +233,23 @@ async function startup({ rootURI }) {
     copy: (words) => Zotero.Utilities.Internal.copyTextToClipboard(words),
     problem: (e) => guard("translation", () => { throw e; }),
   });
+  sidebar = assets.sidebar.createSidebar({
+    rootURI,
+    papers: assets.paper.createPapers({ plan: cleanup.plan, segments }),
+    choosePages: assets.paper.choosePages,
+    pageList: assets.paper.pageList,
+    services,
+    config,
+    store,
+    tools: assets.local,
+    openSettings,
+    explain: assets.translate.explain,
+    isOn: (name) => {
+      const options = readOptions();
+      return options.enabled && options[name];
+    },
+    problem: (e) => guard("chat", () => { throw e; }),
+  });
   // For the settings page.
   Zotero.ReaderKit = {
     config,
@@ -221,6 +262,7 @@ async function startup({ rootURI }) {
     languages: Object.keys(services.LANGUAGES),
     hasKey: store.hasKey,
     saveKey: store.saveKey,
+    modelsChanged: () => sidebar.modelsChanged(),
     explain: (e, name) => assets.translate.explain(e, name),
     findSpacingPlugin: () => AddonManager.getAddonByID(spacingPlugin),
   };
@@ -235,11 +277,22 @@ async function startup({ rootURI }) {
   });
   observers = [...features, "translationSize"].map((name) => Zotero.Prefs.registerObserver(branch + name, onSettingsChange, true));
   Zotero.Reader.registerEventListener("renderToolbar", onToolbar, id);
+  Zotero.Reader.registerEventListener("renderTextSelectionPopup", onSelection, id);
   AddonManager.addAddonListener(addonListener);
   await Zotero.uiReadyPromise;
   if (!active) return;
   await checkSpacingPlugin().catch(Zotero.logError);
-  if (active) for (const reader of Zotero.Reader._readers) track(reader);
+  if (!active) return;
+  guard("chat", () => sidebar.startup());
+  for (const reader of Zotero.Reader._readers) track(reader);
+}
+
+function onMainWindowLoad({ window }) {
+  guard("chat", () => sidebar?.addDock(window));
+}
+
+function onMainWindowUnload({ window }) {
+  guard("chat", () => sidebar?.removeDock(window));
 }
 
 async function shutdown() {
@@ -247,10 +300,12 @@ async function shutdown() {
   AddonManager.removeAddonListener(addonListener);
   for (const observer of observers) Zotero.Prefs.unregisterObserver(observer);
   Zotero.Reader.unregisterEventListener("renderToolbar", onToolbar);
+  Zotero.Reader.unregisterEventListener("renderTextSelectionPopup", onSelection);
   for (const state of [...readers.values()]) state.cleanup?.();
   readers.clear();
   for (const view of [...views.keys()]) release(view);
   guard("translation", () => translator.shutdown());
+  guard("chat", () => sidebar.shutdown());
   delete Zotero.ReaderKit;
   await assets.store.close().catch(Zotero.logError);
 }

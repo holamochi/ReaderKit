@@ -163,6 +163,12 @@ async function runCommand(path, args, env, { input = "", onLine, job = {}, limit
   }
 }
 
+const known = new Map(); // which tools were found
+async function hasTool(id) {
+  if (!known.get(id)) known.set(id, await findTool(id, await environment()).then(() => true, () => false));
+  return known.get(id);
+}
+
 // { path, version, signedIn } of an installed tool. Throws a ToolError "missing".
 async function inspectTool(id) {
   const env = await environment();

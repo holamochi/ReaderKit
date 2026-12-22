@@ -14,6 +14,9 @@ function open() {
       "CREATE TABLE IF NOT EXISTS papers (id TEXT PRIMARY KEY, shown INTEGER, allowed INTEGER)",
     );
     await connection.queryAsync("CREATE TABLE IF NOT EXISTS terms (paper TEXT, term TEXT, use TEXT, PRIMARY KEY (paper, term))");
+    await connection.queryAsync("CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY, paper TEXT, title TEXT, changed INTEGER)");
+    await connection.queryAsync("CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, chat INTEGER, role TEXT, text TEXT, extra TEXT)");
+    await connection.queryAsync("CREATE INDEX IF NOT EXISTS messages_chat ON messages (chat)");
     db = connection;
     return connection;
   })();
@@ -83,6 +86,45 @@ async function saveTerms(paper, terms) {
     await connection.queryAsync("DELETE FROM terms WHERE paper=?", [paper]);
     for (const [term, use] of terms) await connection.queryAsync("REPLACE INTO terms VALUES (?,?,?)", [paper, term, use]);
   });
+}
+
+// ---- chats ----
+async function listChats(paper) {
+  const rows = await (await open()).queryAsync("SELECT id, title FROM chats WHERE paper=? ORDER BY changed DESC", [paper]);
+  return Array.from(rows || [], ({ id, title }) => ({ id, title }));
+}
+
+async function createChat(paper, title) {
+  const connection = await open();
+  return connection.executeTransaction(async () => {
+    const id = (await connection.valueQueryAsync("SELECT MAX(id) FROM chats")) + 1;
+    await connection.queryAsync("INSERT INTO chats VALUES (?,?,?,?)", [id, paper, title, Date.now()]);
+    return id;
+  });
+}
+
+// [{ role, text, quotes, images }], the oldest first.
+async function readMessages(chat) {
+  const rows = await (await open()).queryAsync("SELECT role, text, extra FROM messages WHERE chat=? ORDER BY id", [chat]);
+  return Array.from(rows || [], ({ role, text, extra }) => ({ role, text, ...JSON.parse(extra || "{}") }));
+}
+
+async function addMessage(chat, { role, text, quotes = [], images = [] }) {
+  const connection = await open();
+  const extra = quotes.length || images.length ? JSON.stringify({ quotes, images }) : "";
+  await connection.queryAsync("INSERT INTO messages (chat, role, text, extra) VALUES (?,?,?,?)", [chat, role, text, extra]);
+  await connection.queryAsync("UPDATE chats SET changed=? WHERE id=?", [Date.now(), chat]);
+}
+
+// Removes what was answered after the last question.
+async function dropAnswer(chat) {
+  await (await open()).queryAsync("DELETE FROM messages WHERE chat=? AND id > (SELECT MAX(id) FROM messages WHERE chat=? AND role='user')", [chat, chat]);
+}
+
+async function deleteChat(chat) {
+  const connection = await open();
+  await connection.queryAsync("DELETE FROM messages WHERE chat=?", [chat]);
+  await connection.queryAsync("DELETE FROM chats WHERE id=?", [chat]);
 }
 
 const ORIGIN = "chrome://reader-kit";

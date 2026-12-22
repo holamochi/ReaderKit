@@ -73,7 +73,8 @@ display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.82
 user-select:none;touch-action:none}
 .${overlayClass} canvas{flex:none;cursor:zoom-in;transform-origin:center;background:#fff}
 .${overlayClass}.zoomed canvas{cursor:grab}
-.${overlayClass}.dragging canvas{cursor:grabbing}`;
+.${overlayClass}.dragging canvas{cursor:grabbing}
+.${overlayClass} button{position:absolute;bottom:18px;right:18px;padding:7px 16px;border:0;border-radius:8px;background:#4072e5;color:#fff;font:600 13px system-ui;box-shadow:0 2px 10px rgba(0,0,0,.4)}`;
 const unwrap = (x) => x?.wrappedJSObject || x;
 
 // Draw one region of a PDF page in as much detail as the pixel limit allows.
@@ -101,6 +102,19 @@ async function renderRegion(base, page, rect, isLive) {
   options.viewport = viewport;
   await pdfPage.render(options).promise;
   return canvas;
+}
+
+// A copy that is not larger than a model can use, on white paper.
+function toDataURL(doc, canvas) {
+  const copy = doc.createElement("canvas");
+  const scale = Math.min(1, 1500 / Math.max(canvas.width, canvas.height));
+  copy.width = Math.round(canvas.width * scale);
+  copy.height = Math.round(canvas.height * scale);
+  const context = copy.getContext("2d");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, copy.width, copy.height);
+  context.drawImage(canvas, 0, 0, copy.width, copy.height);
+  return copy.toDataURL("image/png");
 }
 
 function openImage(state, element) {
@@ -134,6 +148,17 @@ function openImage(state, element) {
   };
   draw(img, img.naturalWidth, img.naturalHeight, true);
   overlay.append(style, canvas);
+  if (state.ask) {
+    const button = doc.createElement("button");
+    button.textContent = Zotero.locale.startsWith("zh") ? "问 AI" : "Ask AI";
+    button.addEventListener("pointerdown", (event) => event.stopPropagation());
+    button.addEventListener("click", () => {
+      const url = toDataURL(doc, canvas);
+      closeImage(state);
+      state.ask(url);
+    });
+    overlay.append(button);
+  }
   doc.body.append(overlay);
 
   let size;
@@ -248,8 +273,9 @@ function closeImage(state) {
 }
 
 // Open images with a click. Returns a function that takes this back.
-function applyZoom(reader, view, base) {
-  const state = { reader, view, base };
+// `ask` gets an image as a data URL, if it can be asked about.
+function applyZoom(reader, view, base, ask = null) {
+  const state = { reader, view, base, ask };
   const doc = view._iframeDocument;
   const style = doc.createElement("style");
   style.textContent = `${imageSelector}{cursor:zoom-in}`;
