@@ -187,3 +187,36 @@ test("output of Claude Code and Codex", () => {
   assert.match(args, /--ignore-user-config .*--disable shell_tool .*-m gull-2/);
   assert.doesNotMatch(L.codexArguments("", [], { model: "", provider: "river" }).join(" "), /ignore-user-config/);
 });
+
+const D = new Function("Zotero", require("node:fs").readFileSync(__dirname + "/../assets/translators.js", "utf8") + ";return {protect,restore,knownHeading,listTranslators,describeTranslator}");
+
+test("citations, symbols and terms come back unchanged from a plain translator", () => {
+  const T = D({ locale: "zh-CN" });
+  const source = "Heads (Gull et al., 2019) & more [3, 7–9] cost O(n<sup>2</sup>) in work<sup>12</sup>, x<sub>i</sub> < 0.05, f<sub>t</sub>(x), see https://example.org/a_b?c=1.";
+  const item = T.protect(source, ["Gull et al., 2019", "2019", "no"], [["head", "注意力头"]]);
+  assert.deepEqual(item.kept.map((k) => k.text), ["Gull et al., 2019", "[3, 7–9]", "O(n<sup>2</sup>)", "x<sub>i</sub>", "f<sub>t</sub>", "https://example.org/a_b?c=1"]);
+  assert.match(item.html, /^<a id="t0">Heads<\/a> \(<span id="k0" translate="no">Gull et al\., 2019<\/span>\) &amp; more /);
+  assert.match(item.html, /work<sup>12<\/sup>, .* &lt; 0\.05/);
+  // As Google returns it: spaces around tags, entities, other words inside a term.
+  const answer = '<a id="t0">头部</a> （<span id="k0" translate="no">Gull et al., 2019</span> ）成本<span id="k2" translate="no">O(n <sup>2</sup> )</span> ，工作<sup>12</sup> 、 <span id="k3" translate="no">x <sub>i</sub></span> &lt; 0.05，<span id="k4" translate="no">f <sub>t</sub></span> (x) &#39;a&#39;';
+  assert.equal(T.restore(answer, item), "注意力头（Gull et al., 2019）成本O(n<sup>2</sup>)，工作<sup>12</sup>、x<sub>i</sub> < 0.05，f<sub>t</sub>(x) 'a'");
+});
+
+test("citations keep their brackets, headings their meaning", () => {
+  const T = D({ locale: "zh-CN" });
+  const item = T.protect("As in Gull et al. (2022); Tern and Auk (2023a) and Heron et al., 2021. In 2019 it changed.", ["Gull et al. (2022", "Tern and Auk"], [["it", "它"]]);
+  assert.deepEqual(item.kept.map((k) => k.text), ["Gull et al. (2022)", "Tern and Auk", "Heron et al., 2021"]);
+  assert.equal(T.knownHeading("ABSTRACT", "zh-CN"), "摘要");
+  assert.equal(T.knownHeading("1 Introduction", "zh-TW"), "1 引言");
+  assert.equal(T.knownHeading("A. Conclusion", "zh-CN"), "A. 结论");
+  assert.equal(T.knownHeading("Abstract", "ja"), null);
+  assert.equal(T.knownHeading("Abstract reasoning", "zh-CN"), null);
+});
+
+test("a translator is offered when its plugin is there", () => {
+  assert.deepEqual(D({ locale: "en-US" }).listTranslators().map((t) => t.id), ["google"]);
+  const Zotero = { locale: "zh-CN", PDFTranslate: { api: { translate() {} } }, Prefs: { get: () => "deeplfree" } };
+  assert.deepEqual(D(Zotero).listTranslators().map((t) => t.id), ["google", "zotero-translate"]);
+  assert.equal(D(Zotero).describeTranslator("zotero-translate").host, "Translate for Zotero (deeplfree)");
+  assert.equal(D({ locale: "en-US", Prefs: { get: () => null } }).describeTranslator("zotero-translate").missing, true);
+});

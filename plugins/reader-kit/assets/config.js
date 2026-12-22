@@ -1,6 +1,6 @@
 "use strict";
 // The chosen translation service. Everything but the key is in the preferences.
-function createConfig({ branch, services, store }) {
+function createConfig({ branch, services, translators, store }) {
   const get = (name) => Zotero.Prefs.get(branch + name, true);
   const set = (name, value) => Zotero.Prefs.set(branch + name, value, true);
 
@@ -36,6 +36,25 @@ function createConfig({ branch, services, store }) {
     if (!service?.base || !service.model) return null;
     const key = await store.readKey(service.id);
     return key || !service.needsKey ? { ...service, key } : null;
+  }
+
+  // How paragraphs are translated: a translator without a key, or "model" for
+  // the service above. Without a choice, a service that was set up is used.
+  const readWay = () => get("translateWith") || (get("service") ? "model" : "google");
+
+  async function readTranslator() {
+    const way = readWay();
+    return way === "model" ? readService() : translators.describeTranslator(way);
+  }
+
+  // [{ id, name, on }] for menus.
+  function listWays() {
+    const way = readWay();
+    const service = get("service") && describe(get("service"));
+    const model = Zotero.locale.startsWith("zh") ? "大模型" : "A language model";
+    const list = [...translators.listTranslators(), { id: "model", name: service ? `${model} (${[service.name, service.model].filter(Boolean).join(" · ")})` : model }];
+    if (!list.some((w) => w.id === way)) list.push({ id: way, name: translators.describeTranslator(way).name });
+    return list.map((w) => ({ ...w, on: w.id === way }));
   }
 
   function readLanguage() {
@@ -74,5 +93,5 @@ function createConfig({ branch, services, store }) {
     return { models, other, model: service.model, answer, ms: Date.now() - start };
   }
 
-  return { get, set, describe, update, readService, readLanguage, readSize, check };
+  return { get, set, describe, update, readService, readTranslator, listWays, readLanguage, readSize, check };
 }

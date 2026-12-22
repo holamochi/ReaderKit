@@ -93,6 +93,13 @@ function fromZoteroNote(html) {
   return children(root).trim() || "<p><br></p>";
 }
 
+// The browser breaks the lines of code with <br>.
+function codeOf(pre) {
+  const copy = pre.cloneNode(true);
+  for (const br of copy.querySelectorAll("br")) br.replaceWith("\n");
+  return copy.textContent;
+}
+
 function toZoteroNote(editor) {
   const BLOCK = /^(p|div|h[1-6]|ul|ol|li|blockquote|pre|hr|table)$/;
   const isBlock = (n) => n.nodeType === 1 && (BLOCK.test(n.localName) || n.classList.contains("note-math"));
@@ -155,7 +162,7 @@ function toZoteroNote(editor) {
     if (tag === "span" && color) return style(`color: ${NOTE_COLOR_CODES[colorToken(color, "red")]}`);
     if (tag === "span" && css) return style(css);
     if (tag === "a") return wrap("a", ` href="${inAttribute(node.getAttribute("href"))}" rel="noopener noreferrer nofollow"`);
-    if (tag === "pre") return `<pre>${escapeHTML(node.textContent.replace(/\n+$/, ""))}</pre>`;
+    if (tag === "pre") return `<pre>${escapeHTML(codeOf(node).replace(/\n+$/, ""))}</pre>`;
     if (tag === "blockquote") return `<blockquote>\n${blocks(node) || "<p></p>"}\n</blockquote>`;
     if (tag === "ul" || tag === "ol") return writeList(node);
     if (/^h[1-6]$/.test(tag)) return `<${tag}>${inline(node).replace(/<br>$/, "")}</${tag}>`;

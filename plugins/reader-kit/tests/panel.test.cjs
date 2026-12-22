@@ -76,11 +76,33 @@ test("every part of a script that others use can be seen from outside", () => {
   // Scripts are loaded into an object. Only functions and `var` end up on it.
   const root = __dirname + "/../";
   const source = (name) => fs.readFileSync(root + name, "utf8");
-  const visible = (file) => new Set(Array.from(source(`assets/${file}.js`).matchAll(/^(?:async )?(?:function\*?|var) (\w+)/gm), (m) => m[1]));
+  const visible = (file) => new Set(Array.from(source(`assets/${file === "cat" ? "panel/" : ""}${file}.js`).matchAll(/^(?:async )?(?:function\*?|var) (\w+)/gm), (m) => m[1]));
   const uses = Array.from(source("bootstrap.js").matchAll(/\bassets\.(\w+)\.(\w+)/g), (m) => [m[1], m[2]]);
-  const names = { services: "services", store: "store", tools: "local", local: "local" };
+  const names = { services: "services", store: "store", tools: "local", local: "local", translators: "translators" };
   for (const file of ["bootstrap.js", "assets/sidebar.js", "assets/translate.js", "assets/services.js", "assets/config.js"])
-    for (const [, name, part] of source(file).matchAll(/(?<![\w.$])(services|store|tools|local)\.(?!js\b)(\w+)/g)) uses.push([names[name], part]);
+    for (const [, name, part] of source(file).matchAll(/(?<![\w.$])(services|store|tools|local|translators)\.(?!js\b)(\w+)/g)) uses.push([names[name], part]);
   assert.ok(uses.length > 30);
   for (const [file, part] of uses) assert.ok(visible(file).has(part), `${file}.js: ${part}`);
+});
+
+test("the cat does the most important thing", () => {
+  const P = new Function(fs.readFileSync(__dirname + "/../assets/pet.js", "utf8") + ";return {moodOf,placeOfPet,LOOKS,SIZE}")();
+  const now = 1e9;
+  const mood = (state) => P.moodOf({ activeAt: now, ...state }, now);
+  assert.equal(mood({}), "sit");
+  assert.equal(mood({ onPaper: true }), "read");
+  assert.equal(mood({ act: "walk" }), "walk");
+  assert.equal(mood({ act: "walk", busy: true }), "think");
+  assert.equal(mood({ busy: true, joyUntil: now + 1 }), "joy");
+  assert.equal(mood({ worriedUntil: now + 1, joyUntil: now + 1 }), "worried");
+  assert.equal(mood({ activeAt: now - 100000 }), "sleep");
+  assert.equal(mood({ activeAt: now - 100000, busy: true }), "think");
+  assert.equal(mood({ dragged: true, happyUntil: now + 1 }), "carried");
+  // Beside the column, inside every window, back where it was put.
+  const corner = P.placeOfPet({ width: 1400, height: 900 });
+  assert.deepEqual(corner, { x: 1400 - P.SIZE.width - 14, y: 900 - P.SIZE.height - 16 });
+  assert.equal(P.placeOfPet({ width: 1400, height: 900, taken: 380 }).x, corner.x - 380);
+  assert.deepEqual(P.placeOfPet({ width: 200, height: 120, place: { x: 5, y: "?" } }), { x: 200 - P.SIZE.width - 10, y: 70 });
+  const cat = new Function(read("cat.js") + ";return {CAT_POSES}")();
+  for (const [pose] of Object.values(P.LOOKS)) if (pose) assert.ok(cat.CAT_POSES[pose]().includes("<path"), pose);
 });

@@ -1,0 +1,185 @@
+/* How the pixel cat moves, on the chat page and as the pet in the corner. */
+.pixel-cat {
+  overflow: visible;
+}
+.pixel-cat .pose {
+  display: none;
+}
+.pixel-cat[data-pose="read"] .read,
+.pixel-cat[data-pose="sit"] .sit,
+.pixel-cat[data-pose="walk"] .walk,
+.pixel-cat[data-pose="sleep"] .sleep {
+  display: inline;
+}
+.pixel-cat :is(.blink, .leaf, .smile, .worry, .heart, .yarn, .sweat, .step.b, .tail.down) {
+  opacity: 0;
+}
+.pixel-cat .head {
+  animation: cat-head 3.2s step-end infinite;
+}
+.pixel-cat .ear {
+  animation: cat-ear 6.8s step-end infinite;
+}
+.pixel-cat .glance {
+  animation: cat-glance 2.6s step-end infinite;
+}
+.pixel-cat .blink {
+  animation: cat-show 4.7s step-end 2.9s infinite;
+}
+.pixel-cat .leaf {
+  animation: cat-leaf 5.6s step-end 4.4s infinite;
+}
+.pixel-cat .leaf.two {
+  animation-delay: 4.53s;
+}
+.pixel-cat .leaf.three {
+  animation-delay: 4.66s;
+}
+.pixel-cat.quick .leaf {
+  animation: cat-show 1.6s step-end infinite;
+}
+.pixel-cat.quick .leaf.two {
+  animation-delay: 0.05s;
+}
+.pixel-cat.quick .leaf.three {
+  animation-delay: 0.1s;
+}
+.pixel-cat .tail.up {
+  animation: cat-hide 1.9s step-end infinite;
+}
+.pixel-cat .tail.down {
+  animation: cat-half 1.9s step-end infinite;
+}
+.pixel-cat .breath {
+  animation: cat-breath 2.8s step-end infinite;
+}
+.pixel-cat .step.a {
+  animation: cat-hide 0.42s step-end infinite;
+}
+.pixel-cat .step.b {
+  animation: cat-half 0.42s step-end infinite;
+}
+.pixel-cat.happy .smile,
+.pixel-cat.worried :is(.worry, .sweat),
+.pixel-cat.playing .yarn {
+  opacity: 1;
+}
+.pixel-cat.playing .yarn {
+  animation: cat-yarn 1.8s step-end infinite;
+}
+.pixel-cat.jump > .body {
+  animation: cat-jump 0.9s step-end;
+}
+.pixel-cat.jump > .heart {
+  animation: cat-heart 1.3s step-end;
+}
+.pixel-cat.still * {
+  animation: none;
+}
+@keyframes cat-head {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes cat-ear {
+  70%,
+  76% {
+    transform: translateX(-1px);
+  }
+  73%,
+  79% {
+    transform: none;
+  }
+}
+@keyframes cat-glance {
+  45% {
+    transform: translateX(1px);
+  }
+}
+@keyframes cat-breath {
+  45% {
+    transform: translateY(1px);
+  }
+}
+@keyframes cat-show {
+  0% {
+    opacity: 1;
+  }
+  4% {
+    opacity: 0;
+  }
+}
+@keyframes cat-leaf {
+  0% {
+    opacity: 1;
+  }
+  2.3% {
+    opacity: 0;
+  }
+}
+@keyframes cat-hide {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes cat-half {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes cat-yarn {
+  0%,
+  80% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-1px) rotate(0.01deg);
+  }
+  40% {
+    transform: translateX(-2px) translateY(-1px);
+  }
+}
+@keyframes cat-jump {
+  0%,
+  50% {
+    transform: translateY(-1px);
+  }
+  12%,
+  62% {
+    transform: translateY(-2px);
+  }
+  25%,
+  75% {
+    transform: translateY(-1px);
+  }
+  37%,
+  87% {
+    transform: none;
+  }
+}
+@keyframes cat-heart {
+  0% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(1px);
+  }
+  55% {
+    opacity: 1;
+    transform: none;
+  }
+  95% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-cat * {
+    animation: none !important;
+  }
+}

@@ -17,6 +17,7 @@ const features = [
   "notes",
   "citations",
   "resume",
+  "pet",
 ];
 const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
 const APP_SHUTDOWN = 2;
@@ -26,7 +27,7 @@ const readers = new Map();
 const views = new Map();
 const problems = new Map(); // feature -> its last error, for the settings page
 let assets = {}; // the scripts, loaded anew at every start
-let translator, sidebar, resume, config, AddonManager;
+let translator, sidebar, resume, pet, config, AddonManager;
 let hasSpacingPlugin = false;
 let observers = [];
 let active = false;
@@ -118,6 +119,7 @@ function onSettingsChange() {
     showButtons();
   });
   guard("chat", () => sidebar.refresh());
+  guard("pet", () => pet.refresh());
 }
 
 function showButtons() {
@@ -227,14 +229,16 @@ async function startup({ rootURI }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "store", "config", "translate", "paper", "sidebar", "plugins", "citations", "resume"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "store", "config", "translate", "paper", "sidebar", "plugins", "citations", "resume", "pet"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
+  assets.cat = load("assets/panel/cat.js");
   const { cleanup, spacing, segments, services, store } = assets;
   services.local = assets.local;
+  assets.translators.services = services;
   ({ AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs"));
   hasSpacingPlugin = false;
   problems.clear();
-  config = assets.config.createConfig({ branch, services, store });
+  config = assets.config.createConfig({ branch, services, translators: assets.translators, store });
   translator = assets.translate.createTranslator({
     plan: cleanup.plan,
     updateLayout: cleanup.updateLayout,
@@ -242,12 +246,16 @@ async function startup({ rootURI }) {
     missingSpaces: spacing.missingSpaces,
     text: segments,
     services,
+    translators: assets.translators,
     store,
-    readService: config.readService,
+    readService: config.readTranslator,
+    choices: config.listWays,
+    choose: (id) => config.set("translateWith", id),
     readLanguage: config.readLanguage,
     readSize: config.readSize,
     openSettings,
     copy: (words) => Zotero.Utilities.Internal.copyTextToClipboard(words),
+    notice: (...what) => pet?.notice(...what),
     problem: (e) => guard("translation", () => { throw e; }),
   });
   sidebar = assets.sidebar.createSidebar({
@@ -261,8 +269,18 @@ async function startup({ rootURI }) {
     tools: assets.local,
     openSettings,
     explain: assets.translate.explain,
+    notice: (...what) => pet?.notice(...what),
     isOn,
     problem: (e) => guard("chat", () => { throw e; }),
+  });
+  pet = assets.pet.createPet({
+    rootURI,
+    cat: assets.cat,
+    isOn,
+    get: config.get,
+    set: config.set,
+    ask: (win) => sidebar.openChat(win),
+    problem: (e) => guard("pet", () => { throw e; }),
   });
   resume = assets.resume.createResume({ store, isOn, problem: (e) => guard("resume", () => { throw e; }) });
   // For the settings page.
@@ -321,16 +339,19 @@ async function startup({ rootURI }) {
   await checkSpacingPlugin().catch(Zotero.logError);
   if (!active) return;
   guard("chat", () => sidebar.startup());
+  guard("pet", () => pet.refresh());
   for (const reader of Zotero.Reader._readers) track(reader);
 }
 
 function onMainWindowLoad({ window }) {
   window.MozXULElement.insertFTLIfNeeded(texts);
   guard("chat", () => sidebar?.addDock(window));
+  guard("pet", () => pet?.add(window));
 }
 
 function onMainWindowUnload({ window }) {
   guard("chat", () => sidebar?.removeDock(window));
+  guard("pet", () => pet?.remove(window));
 }
 
 // Not async: Zotero removes everything that was registered for a plugin after
@@ -347,6 +368,7 @@ function shutdown(data, reason) {
   for (const view of [...views.keys()]) release(view);
   guard("translation", () => translator.shutdown());
   guard("chat", () => sidebar.shutdown());
+  guard("pet", () => pet.shutdown());
   for (const win of Zotero.getMainWindows()) win.document.querySelector(`link[href="${texts}"]`)?.remove();
   delete Zotero.ReaderKit;
   // The next start waits for this before it opens the database, see store.js.

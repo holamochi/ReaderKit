@@ -22,7 +22,7 @@ const translateCss = (size) => `.${blockClass}{display:none}
 
 const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
-function explain({ kind, detail }, name) {
+function explain({ kind, detail }, name, direct = false) {
   const why = {
     address: say("服务地址不对。", "The address of the service is not valid."),
     insecure: say("这个地址没有加密，只有本机和内网可以用 http。", "This address is not encrypted. Only this computer and the local network may use http."),
@@ -32,10 +32,10 @@ function explain({ kind, detail }, name) {
     rate: say(`${name} 现在请求太多，请稍后再试。`, `${name} is receiving too many requests. Try again later.`),
     refused: say("服务拒绝翻译这一段。", "The service refused to translate this paragraph."),
     length: say("译文太长，被服务截断。", "The answer was cut off because it is too long."),
-    network: say(`连不上 ${name}。`, `${name} cannot be reached.`),
+    network: say(`连不上 ${name}。`, `${name} cannot be reached.`) + (direct ? say("请检查网络或代理，也可以在设置里换一种翻译方式。", " Check your network or proxy, or choose another way to translate in the settings.") : ""),
     server: say(`${name} 出错了。`, `${name} had an error.`),
     signin: say(`${name} 还没有登录，或登录已过期。`, `${name} is not signed in, or the sign-in has expired.`),
-    missing: say(`这台电脑上找不到 ${name}。`, `${name} was not found on this computer.`),
+    missing: direct ? say(`${name} 没有安装或已停用。`, `${name} is not installed or switched off.`) : say(`这台电脑上找不到 ${name}。`, `${name} was not found on this computer.`),
     timeout: say(`${name} 太久没有回应。`, `${name} did not answer in time.`),
     empty: say("服务没有返回译文。", "The service returned no translation."),
   }[kind];
@@ -47,7 +47,7 @@ const BATCH = { segments: 10, characters: 2600 };
 const TOOL_BATCH = { segments: 20, characters: 7000 };
 const wait = (ms) => Zotero.Promise.delay(ms);
 
-function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, store, readService, readLanguage, readSize, openSettings, copy, problem }) {
+function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, translators, store, readService, choices, choose, readLanguage, readSize, openSettings, copy, notice, problem }) {
   const sessions = new Map();
   const toolbars = new Map(); // reader -> the parts of its button
   const wanted = new WeakSet(); // readers that should start once Reading Mode is open
@@ -345,9 +345,20 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       return { ...this.about, section };
     }
 
-    promptFor(batch) {
+    termsIn(batch) {
       const words = batch.map((s) => s.text.toLowerCase()).join("\n");
-      const terms = (this.terms || []).filter(([term]) => words.includes(term.toLowerCase()));
+      return (this.terms || []).filter(([term]) => words.includes(term.toLowerCase()));
+    }
+
+    // For a translator that knows nothing but the paragraphs.
+    requestFor(batch) {
+      const keepOf = (s) => this.linksOf(s).map((a) => a.textContent.replace(/\s+/g, " ").trim());
+      const { title, abstract } = this.context("");
+      return { language: this.language, terms: this.termsIn(batch), about: `${title} ${abstract}`, segments: batch.map((s) => ({ id: s.number, text: s.source, keep: keepOf(s) })) };
+    }
+
+    promptFor(batch) {
+      const terms = this.termsIn(batch);
       return services.writePrompt(this.language, { ...this.context(batch[0].section), terms }, batch.map((s) => ({ id: s.number, text: s.source })));
     }
 
@@ -379,10 +390,10 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       try {
         ({ host, isLocal } = services.destination(service));
       } catch (e) {
-        return tell(this.reader, explain(e, service.name), true);
+        return tell(this.reader, explain(e, service.name, service.direct), true);
       }
       this.use(service);
-      this.parallel = isLocal ? 1 : 2;
+      this.parallel = service.parallel || (isLocal ? 1 : 2);
       const paper = await store.readPaper(this.paperID);
       if (this.isReviewCopy && !isLocal && !paper.allowed) {
         const go = await ask(
@@ -400,7 +411,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       const share = text.commonWords(sample);
       if (share !== null && share < 0.1)
         return tell(this.reader, say("这个 PDF 里的文字是乱码，无法翻译。", "The text inside this PDF is garbled and cannot be translated."));
-      this.shown = this.active = true;
+      this.shown = this.active = this.announce = true;
       this.all ||= all;
       this.only = only && new Set(only);
       this.terms = await this.readTerms();
@@ -450,7 +461,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
           const ready = list.filter((s) => s.status === "new");
           if (!ready.length) continue;
           const batch = [];
-          const limit = this.service.tool ? TOOL_BATCH : BATCH;
+          const limit = this.service.batch || (this.service.tool ? TOOL_BATCH : BATCH);
           let size = 0;
           for (const s of ready) {
             if (batch.length && (s.alone || batch[0].alone || batch.length >= limit.segments || size + s.text.length > limit.characters)) break;
@@ -463,12 +474,20 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         problem(e);
       } finally {
         this.pumping = false;
+        if (this.noticed && !this.jobs.size && Date.now() >= this.resumeAt) {
+          // Said once for each click, not again while more follows on scrolling.
+          this.noticed = false;
+          notice(this.announce && this.count.done ? "translated" : "translate-stopped");
+          this.announce = false;
+        }
         refresh(this.reader);
       }
     }
 
     async run(batch) {
       const job = {};
+      if (!this.noticed) notice("translate", "translate");
+      this.noticed = true;
       this.jobs.add(job);
       const byNumber = new Map(batch.map((s) => [s.number, s]));
       for (const s of batch) Object.assign(s, { status: "running", partial: "" });
@@ -488,7 +507,8 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       });
       let error = null;
       try {
-        await services.streamText(this.service, this.promptFor(batch), push, job);
+        if (this.service.direct) await translators.translateSegments(this.service, this.requestFor(batch), (id, whole) => byNumber.get(id)?.status === "running" && this.accept(byNumber.get(id), whole), job);
+        else await services.streamText(this.service, this.promptFor(batch), push, job);
         this.failures = 0;
         this.worked = true;
       } catch (e) {
@@ -522,8 +542,9 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       if (/^(key|credit|model|address|insecure|signin|missing)$/.test(kind)) {
         // The same for every paragraph, so say it once and stop.
         again();
-        this.active = false;
-        return tell(this.reader, explain(error, this.service.name), true);
+        this.active = this.announce = this.noticed = false;
+        notice("translate-failed");
+        return tell(this.reader, explain(error, this.service.name, this.service.direct), true);
       }
       if (/^(rate|network|server|timeout)$/.test(kind)) {
         again();
@@ -536,8 +557,9 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
           this.resumeAt = Date.now() + delay;
           return void wait(delay + 50).then(() => this.pump());
         }
-        this.active = false;
-        return tell(this.reader, explain(error, this.service.name));
+        this.active = this.announce = this.noticed = false;
+        notice("translate-failed");
+        return tell(this.reader, explain(error, this.service.name, this.service.direct), this.service.direct);
       }
       // One paragraph can spoil a whole request. Try each on its own once.
       if (missing.every((s) => s.tries++ < 1)) return again({ alone: true });
@@ -545,7 +567,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     }
 
     fail(segments, error) {
-      for (const s of segments) Object.assign(s, { status: "failed", error: explain(error, this.service.name) });
+      for (const s of segments) Object.assign(s, { status: "failed", error: explain(error, this.service.name, this.service.direct) });
       this.draw(segments);
     }
 
@@ -645,7 +667,8 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
 .reader-kit-pop button{display:block;width:100%;padding:5px 9px;border:0;border-radius:5px;background:none;color:inherit;font:inherit;text-align:start}
 .reader-kit-pop button:hover,.reader-kit-pop button:focus-visible{background:var(--accent-blue,#4072e5);color:#fff}
 .reader-kit-pop.terms{width:300px}
-.reader-kit-pop.terms select,.reader-kit-pop.terms textarea{box-sizing:border-box;width:calc(100% - 16px);margin:0 8px 8px;font:inherit}
+.reader-kit-pop.terms .scope{display:flex;gap:6px;margin:0 8px 8px}
+.reader-kit-pop.terms textarea{box-sizing:border-box;width:calc(100% - 16px);margin:0 8px 8px;font:inherit}
 .reader-kit-pop.terms textarea{resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .reader-kit-pop .row{display:flex;gap:6px;justify-content:flex-end;padding:0 5px 4px}
 .reader-kit-pop .row button{width:auto;border:1px solid color-mix(in srgb,currentColor 30%,transparent)}
@@ -732,6 +755,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     Object.assign(button, { textContent: label, className });
     button.addEventListener("click", action);
     parent.append(button);
+    return button;
   };
 
   function message(reader, words, buttons) {
@@ -773,14 +797,16 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       const doc = panel.ownerDocument;
       const make = (name, props = {}) => Object.assign(doc.createElement(name), props);
       const title = make("p", { textContent: say("术语表：每行一个，写成“原文 = 译法”。", "Glossary: one term per line, as “term = translation”.") });
-      const choice = make("select");
-      for (const [value, label] of [[session.paperID, say("只用于这篇论文", "This paper only")], ["", say("用于所有论文", "All papers")]]) choice.append(make("option", { value, textContent: label }));
+      const choice = make("div", { className: "scope" });
+      for (const [value, label] of [[session.paperID, say("只用于这篇论文", "This paper only")], ["", say("用于所有论文", "All papers")]]) {
+        const button = addChoice(choice, label, value === scope ? "main" : "", () => {
+          lists[scope] = field.value;
+          scope = value;
+          field.value = lists[scope];
+          for (const b of choice.children) b.classList.toggle("main", b === button);
+        });
+      }
       field = make("textarea", { value: lists[scope], rows: 9, spellcheck: false, placeholder: "attention head = 注意力头" });
-      choice.addEventListener("change", () => {
-        lists[scope] = field.value;
-        scope = choice.value;
-        field.value = lists[scope];
-      });
       const row = make("div", { className: "row" });
       addChoice(row, say("取消", "Cancel"), "", () => close(null));
       addChoice(row, say("保存", "Save"), "main", () => close(true));
@@ -813,6 +839,13 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         if (session.shown) add(say("隐藏翻译", "Hide translation"), () => session.hide());
         add(say("术语表…", "Glossary…"), () => editTerms(reader));
       }
+      // Another way to translate, for a paper that needs more care for example.
+      for (const { id, name, on } of choices())
+        add((on ? "✓ " : "　") + name, async () => {
+          if (on) return;
+          choose(id);
+          if (session?.count.done) await session.again();
+        });
       add(say("翻译设置…", "Translation settings…"), openSettings);
       return true;
     });

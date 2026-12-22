@@ -11,6 +11,19 @@
 		<checkbox preference="extensions.zotero.readerKit.translation" data-l10n-id="reader-kit-translation"/>
 		<html:p data-l10n-id="reader-kit-translation-note"/>
 		<html:div class="form">
+			<html:label for="reader-kit-way" data-l10n-id="reader-kit-way"/>
+			<menulist id="reader-kit-way" native="true"/>
+			<html:label for="reader-kit-language" data-l10n-id="reader-kit-language"/>
+			<menulist id="reader-kit-language" native="true"/>
+			<html:label for="reader-kit-size" data-l10n-id="reader-kit-size"/>
+			<menulist id="reader-kit-size" native="true"/>
+		</html:div>
+		<html:p id="reader-kit-way-note"/>
+	</groupbox>
+	<groupbox data-needs="enabled">
+		<label><html:h2 data-l10n-id="reader-kit-model-title"/></label>
+		<html:p class="lead" data-l10n-id="reader-kit-model-note"/>
+		<html:div class="form">
 			<html:label for="reader-kit-service" data-l10n-id="reader-kit-service"/>
 			<menulist id="reader-kit-service" native="true"/>
 			<html:label for="reader-kit-address" data-l10n-id="reader-kit-address"/>
@@ -24,10 +37,6 @@
 				<menulist id="reader-kit-model" native="true"/>
 				<html:input id="reader-kit-model-name" type="text" spellcheck="false" data-l10n-id="reader-kit-model-name"/>
 			</html:div>
-			<html:label for="reader-kit-language" data-l10n-id="reader-kit-language"/>
-			<menulist id="reader-kit-language" native="true"/>
-			<html:label for="reader-kit-size" data-l10n-id="reader-kit-size"/>
-			<menulist id="reader-kit-size" native="true"/>
 			<html:span/>
 			<html:div class="check">
 				<html:button id="reader-kit-check" data-l10n-id="reader-kit-check"/>
@@ -77,6 +86,11 @@
 		<html:p data-l10n-id="reader-kit-captions-note"/>
 		<checkbox preference="extensions.zotero.readerKit.imageZoom" data-l10n-id="reader-kit-image-zoom"/>
 		<html:p data-l10n-id="reader-kit-image-zoom-note"/>
+	</groupbox>
+	<groupbox data-needs="enabled">
+		<label><html:h2 data-l10n-id="reader-kit-pet-title"/></label>
+		<checkbox preference="extensions.zotero.readerKit.pet" data-l10n-id="reader-kit-pet"/>
+		<html:p data-l10n-id="reader-kit-pet-note"/>
 	</groupbox>
 	<hbox align="center">
 		<button data-l10n-id="reader-kit-reset" oncommand="ReaderKitSettings.reset()"/>

@@ -309,10 +309,16 @@ header .tool {
   min-height: 100%;
   text-align: center;
 }
-.welcome img {
-  width: 80px;
-  height: 80px;
+.welcome .pixel-cat {
+  width: 132px;
+  height: 120px;
+  cursor: pointer;
 }
+.message.running .pixel-cat {
+  width: 44px;
+  height: 40px;
+}
+
 .welcome h1 {
   margin: 14px 0 4px;
   font-size: 17px;

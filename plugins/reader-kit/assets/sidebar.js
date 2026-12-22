@@ -33,12 +33,13 @@ const DETAIL = { short: "Answer in a few sentences.", long: "Explain in detail, 
 // How much of a paper fits, in characters. Models on this computer have less room.
 const LIMIT = { online: 260000, local: 24000 };
 
-function createSidebar({ rootURI, papers, choosePages, pageList, services, config, store, tools, openSettings, explain, isOn, problem }) {
+function createSidebar({ rootURI, papers, choosePages, pageList, services, config, store, tools, openSettings, explain, notice, isOn, problem }) {
   const docks = new Map(); // main window -> dock
   const answers = new Map(); // chat id -> { job, text }
   const buttons = new Map(); // reader -> toolbar button
   let observers = [];
   let ownSave = 0; // id of a note that is being saved from here
+  let making = 0; // notes that are being made from here
 
   const run = async (action) => {
     try {
@@ -512,6 +513,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     const start = Date.now();
     const state = { job: {}, text: "" };
     answers.set(chat, state);
+    notice("ask", "ask");
     const tell = (type, data) => {
       for (const dock of docks.values()) if (dock.reader && !Cu.isDeadWrapper(dock.win)) send(dock, type, { chat, ...data });
     };
@@ -535,6 +537,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     }
     if (kind === "empty") failed = explain({ kind }, service.name);
     answers.delete(chat);
+    notice(failed ? "ask-failed" : kind === "cancelled" ? "ask-stopped" : "answered");
     const text = state.text.trim();
     const { model = "", input = 0, output = 0 } = state.job.info || {};
     Object.assign(meta, { seconds: Math.round((Date.now() - start) / 100) / 10, input, output, exact: model });
@@ -574,13 +577,18 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     note.libraryID = paper.libraryID;
     if (paper.isRegularItem()) note.parentID = paper.id;
     note.setNote("");
-    await note.saveTx();
-    if (!paper.isRegularItem()) {
-      // A file without an entry cannot have notes, so both are related items.
-      note.addRelatedItem(paper);
+    making++;
+    try {
       await note.saveTx();
-      paper.addRelatedItem(note);
-      await paper.saveTx();
+      if (!paper.isRegularItem()) {
+        // A file without an entry cannot have notes, so both are related items.
+        note.addRelatedItem(paper);
+        await note.saveTx();
+        paper.addRelatedItem(note);
+        await paper.saveTx();
+      }
+    } finally {
+      making--;
     }
     if (dock.item?.id === itemID) dock.noteID = note.id;
     return { id: note.id, title: noteTitle(note) };
@@ -588,7 +596,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
 
   async function saveNote({ id, html }) {
     const note = await Zotero.Items.getAsync(id);
-    if (!note || note.deleted) throw new Error(say("这条笔记已被删除，刚才的修改没有保存。", "This note was deleted. The last changes were not saved."));
+    if (!note || note.deleted) return { gone: true };
     ownSave = id;
     try {
       note.setNote(html);
@@ -668,6 +676,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   return {
     addButton,
     onSelection,
+    openChat: (win) => run(() => show(Zotero.Reader.getByTabID(win.Zotero_Tabs.selectedID), "show", { tab: "chat" })),
     addDock,
     removeDock,
     askAboutImage: (reader, url) => show(reader, "image", { url }),
@@ -701,7 +710,9 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
               const note = Zotero.Items.get(dock.noteID);
               if (note && !note.deleted) send(dock, "noteChanged", { id: note.id, html: note.getNote() });
             }
-            if (/^(add|trash|delete|restore)$/.test(event) && !ids.includes(dock.noteID) && ids.some((id) => Zotero.Items.get(id)?.isNote?.())) send(dock, "notesChanged");
+            const isMine = ids.includes(dock.noteID);
+            // A note that is gone for good can no longer be asked what it was.
+            if (!making && (isMine ? /^(trash|delete)$/.test(event) : /^(add|trash|delete|restore)$/.test(event) && ids.some((id) => Zotero.Items.get(id)?.isNote?.()))) send(dock, "notesChanged");
           }
         },
       };

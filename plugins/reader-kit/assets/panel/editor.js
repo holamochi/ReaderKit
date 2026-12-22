@@ -186,9 +186,9 @@ function createEditor(editor, { say, onChange, saveImage, loadImage, onLink }) {
     if (block?.closest("pre")) {
       e.preventDefault();
       const code = block.closest("pre");
-      const atEnd = getSelection().isCollapsed && /\n$/.test(code.textContent) && caretAtEnd(code);
+      const atEnd = getSelection().isCollapsed && /\n$/.test(codeOf(code)) && caretAtEnd(code);
       if (!atEnd) return void document.execCommand("insertText", false, "\n");
-      code.querySelector("code").textContent = code.textContent.replace(/\n+$/, "");
+      code.querySelector("code").textContent = codeOf(code).replace(/\n+$/, "");
       const next = code.nextElementSibling?.localName === "p" ? code.nextElementSibling : make("<p><br></p>");
       if (!next.isConnected) code.after(next);
       placeCaret(next, false);
@@ -458,6 +458,18 @@ function createEditor(editor, { say, onChange, saveImage, loadImage, onLink }) {
 
   return {
     load,
+    // The same note, changed elsewhere. The caret stays where it was.
+    reload(html) {
+      const caret = document.activeElement === editor && caretOffsets(editor);
+      load(html);
+      if (caret) restoreCaret(editor, caret);
+    },
+    // The caret in the first line, not beside it.
+    focus() {
+      editor.focus();
+      const { anchorNode } = getSelection();
+      if (editor.firstElementChild && (!anchorNode || anchorNode === editor || !editor.contains(anchorNode))) placeCaret(editor.firstElementChild, false);
+    },
     read: () => {
       // Formulas that are still being typed are saved as formulas.
       const copy = editor.cloneNode(true);

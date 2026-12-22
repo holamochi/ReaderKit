@@ -67,6 +67,11 @@ window.ReaderKitSettings = {
   // ---- translation service ----
   async initTranslation() {
     const { config, providers, languages } = Zotero.ReaderKit;
+    this.showWays();
+    this.find("way").addEventListener("command", () => {
+      config.set("translateWith", this.find("way").value);
+      this.showWays();
+    });
     const service = this.find("service");
     this.fill(service, [["", this.say("请选择…", "Choose…")], ...providers.map(({ id, name }) => [id, name || this.say("其他（兼容 OpenAI 接口）", "Other (OpenAI-compatible)")])], config.get("service") || "");
     const names = new Intl.DisplayNames([Zotero.locale], { type: "language" });
@@ -80,6 +85,7 @@ window.ReaderKitSettings = {
 
     service.addEventListener("command", () => {
       config.set("service", service.value);
+      this.showWays();
       Zotero.ReaderKit.modelsChanged();
       this.showService().catch(Zotero.logError);
     });
@@ -88,6 +94,7 @@ window.ReaderKitSettings = {
         config.update(service.value, { [name]: e.target.value.trim() });
         this.showResult("");
         this.showPrivacy();
+        this.showWays();
       });
     save("address", "base");
     save("model-name", "model");
@@ -99,12 +106,33 @@ window.ReaderKitSettings = {
       if (own) this.find("model-name").focus();
       else {
         config.update(service.value, { model: value });
+        this.showWays();
         Zotero.ReaderKit.modelsChanged();
       }
       this.showResult("");
     });
     this.find("check").addEventListener("click", () => this.check());
     await this.showService();
+  },
+
+  // How paragraphs are translated, and where their text goes.
+  showWays() {
+    const { config } = Zotero.ReaderKit;
+    const ways = config.listWays();
+    const { id } = ways.find((w) => w.on);
+    const labels = { google: this.say("（免费，不用密钥）", " (free, no key)"), "zotero-translate": this.say("（沿用它的设置）", " (with its own settings)") };
+    this.fill(this.find("way"), ways.map((w) => [w.id, w.name + (labels[w.id] || "")]), id);
+    this.find("way-note").textContent = {
+      google: this.say(
+        "直接可用。要翻译的段落会发送到 translate.googleapis.com，需要能连上 Google。这是网页版的公开接口，偶尔可能被限流。",
+        "Ready to use. The paragraphs go to translate.googleapis.com. This is the public interface of the web page, which may limit how much you send.",
+      ),
+      "zotero-translate": this.say(
+        "用你在 Translate for Zotero 里选好的服务和密钥来翻译，Reader Kit 不读取密钥。上下标会变成普通文字，术语表不生效。",
+        "Translates with the service and key you chose in Translate for Zotero. Reader Kit does not read the key. Superscripts become plain text and the glossary has no effect.",
+      ),
+      model: this.say("用下面的大模型翻译，更贴合上下文，术语也更准。", "Translates with the language model below, which knows the context and gets more terms right."),
+    }[id];
   },
 
   async showService() {
@@ -182,7 +210,7 @@ window.ReaderKitSettings = {
       ? ""
       : isLocal
         ? this.say("论文文字只在这台电脑上处理。", "The text of your papers stays on this computer.")
-        : this.say(`翻译时，论文文字会发送到 ${host}。审稿论文第一次翻译前会再问你一次。`, `Translating sends the text of the paper to ${host}. For papers under review you are asked first.`);
+        : this.say(`使用时，论文文字会发送到 ${host}。审稿论文第一次发送前会再问你一次。`, `The text of the paper goes to ${host} when you use it. For papers under review you are asked first.`);
   },
 
   async saveKey() {
@@ -228,6 +256,7 @@ window.ReaderKitSettings = {
       this.showResult(explain(e, config.describe(id).name), "bad");
     } finally {
       Zotero.ReaderKit.modelsChanged();
+      this.showWays();
       button.disabled = false;
     }
   },

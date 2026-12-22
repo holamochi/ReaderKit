@@ -46,6 +46,7 @@ var ServiceError = class extends Error {
 
 // Where the text goes: { host, isLocal }.
 function destination(service) {
+  if (service.direct) return { host: service.host, isLocal: false };
   if (service.tool) return { host: `${service.name} (${local.TOOLS[service.tool].company})`, isLocal: false };
   return readBase(service.base);
 }

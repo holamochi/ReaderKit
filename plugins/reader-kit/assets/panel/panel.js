@@ -14,7 +14,8 @@ const call = (type, data = {}) =>
     window.hostCall(type, JSON.stringify(data), (error, answer) => (error ? reject(new Error(error)) : resolve(answer ? JSON.parse(answer) : null))),
   );
 // Shows what went wrong where the user is looking.
-const run = (action) => Promise.resolve().then(action).catch((e) => showNotice(String(e.message || e)));
+const report = (e) => showNotice(String(e.message || e));
+const run = (action) => Promise.resolve().then(action).catch(report);
 
 let paper = null; // { id, title }
 let tab = "chat";
@@ -139,8 +140,9 @@ $("history").addEventListener("click", () =>
 );
 
 function waitForAnswer(text = "") {
-  answering = { element: make("div", { className: "message" }, make("div", { className: "body answer waiting" })), text, chat: chat.id };
+  answering = { element: make("div", { className: "message running" }, make("div", { className: "body answer" }), drawCat(["read"])), text, chat: chat.id };
   if (text) answering.element.firstChild.innerHTML = renderAnswer(text);
+  answering.element.lastChild.classList.add("quick");
   $("log").append(answering.element);
   $("log").scrollTop = $("log").scrollHeight;
   setBusy(true);
@@ -149,16 +151,24 @@ function waitForAnswer(text = "") {
 function drawLog() {
   const log = $("log");
   log.replaceChildren(...chat.messages.map(drawMessage));
-  if (!chat.messages.length)
+  if (!chat.messages.length) {
+    const cat = drawCat(["read"]);
+    cat.addEventListener("click", () => {
+      cat.classList.remove("happy", "jump");
+      cat.getBoundingClientRect(); // starts the jump again
+      cat.classList.add("happy", "jump");
+    });
+    cat.addEventListener("animationend", (e) => e.animationName === "cat-heart" && cat.classList.remove("happy", "jump"));
     log.append(
       make(
         "div",
         { className: "welcome" },
-        make("img", { src: "../icon.svg", alt: "" }),
+        cat,
         make("h1", { textContent: say("问问这篇论文", "Ask about this paper") }),
         make("p", { textContent: say("回答会标出页码，点一下就能跳过去。在论文里选中一段，它会自动出现在下面的输入框里。", "Answers name the pages, and a click takes you there. Select a passage in the paper and it appears below, ready to ask about.") }),
       ),
     );
+  }
   log.scrollTop = log.scrollHeight;
 }
 
@@ -647,7 +657,7 @@ $("log").addEventListener("click", (e) => {
 });
 
 // ---- notes ----
-let note = null; // { id }
+let note = null; // { id, html, making }
 let saving = 0;
 let dirty = false;
 const editor = createEditor($("editor"), {
@@ -677,7 +687,7 @@ async function loadNotes(id) {
 }
 
 async function openNote(id) {
-  await saveNote();
+  await saveNote().catch(report);
   note = id ? await call("note.open", { id }) : { id: null, html: "" };
   showNoteName();
   $("open-note").hidden = !note.id;
@@ -686,26 +696,57 @@ async function openNote(id) {
   $("note-state").textContent = note.id ? say("已保存在 Zotero 里", "Saved in Zotero") : "";
 }
 
-async function ensureNote() {
-  if (note?.id) return;
-  const { id, title } = await call("note.new", { paper: paper.id });
-  note = { ...note, id };
-  $("open-note").hidden = false;
-  notes.unshift({ id, title });
-  showNoteName();
+// A note is made in Zotero when something is written for the first time.
+function ensureNote() {
+  const mine = note;
+  if (mine.id) return Promise.resolve();
+  mine.making ||= call("note.new", { paper: paper.id }).then(
+    ({ id, title }) => {
+      mine.id = id;
+      notes.unshift({ id, title });
+      if (mine !== note) return;
+      $("open-note").hidden = false;
+      showNoteName();
+    },
+    (e) => {
+      mine.making = null;
+      throw e;
+    },
+  );
+  return mine.making;
 }
 
-async function saveNote() {
+// One after the other, so that opening another note waits for the last words.
+let lastSave = Promise.resolve();
+const saveNote = () => (lastSave = lastSave.catch(() => {}).then(saveNow));
+async function saveNow() {
   clearTimeout(saving);
   if (!dirty || !note) return;
   dirty = false;
+  const mine = note;
   const html = editor.read();
-  await ensureNote();
-  const { title } = await call("note.save", { id: note.id, html });
-  const entry = notes.find((n) => n.id === note.id);
-  if (entry) entry.title = title;
-  showNoteName();
-  $("note-state").textContent = say("已保存在 Zotero 里", "Saved in Zotero");
+  try {
+    await ensureNote();
+    let saved = await call("note.save", { id: mine.id, html });
+    if (saved.gone) {
+      // Deleted in Zotero while it was being written here. The words go on in a new note.
+      notes = notes.filter((n) => n.id !== mine.id);
+      mine.id = mine.making = null;
+      await ensureNote();
+      saved = await call("note.save", { id: mine.id, html });
+    }
+    const { title } = saved;
+    mine.html = html;
+    const entry = notes.find((n) => n.id === mine.id);
+    if (entry) entry.title = title;
+    showNoteName();
+    if (!dirty) $("note-state").textContent = say("已保存在 Zotero 里", "Saved in Zotero");
+  } catch (e) {
+    // What was written stays and is saved with the next change.
+    dirty = true;
+    $("note-state").textContent = say("还没有保存", "Not saved yet");
+    throw e;
+  }
 }
 
 async function addToNote(html) {
@@ -725,7 +766,7 @@ $("new-note").addEventListener("click", () =>
   run(async () => {
     await openNote(null);
     await ensureNote();
-    $("editor").focus();
+    editor.focus();
   }),
 );
 $("open-note").addEventListener("click", () => run(() => saveNote().then(() => call("note.show", { id: note.id }))));
@@ -739,7 +780,8 @@ const events = {
     if (!(tab === "chat" ? chat : notes)) showTab(chat ? "chat" : "notes");
   },
   async paper(data) {
-    await saveNote();
+    // Whatever happens to the note, the page must follow the paper.
+    await saveNote().catch(report);
     closeMenu();
     paper = data.paper;
     attached = [];
@@ -754,7 +796,7 @@ const events = {
   },
   show: ({ tab: name }) => {
     showTab(name);
-    (name === "chat" ? $("question") : $("editor")).focus();
+    (name === "chat" ? $("question") : editor).focus();
   },
   models: loadModels,
   // What is selected in the paper right now, or null.
@@ -784,12 +826,19 @@ const events = {
   },
   // The note was changed elsewhere, for example in Zotero's own editor.
   noteChanged: ({ id, html }) => {
-    if (note?.id !== id || dirty) return;
+    if (note?.id !== id || dirty || html === note.html) return;
     note.html = html;
-    editor.load(fromZoteroNote(html));
+    editor.reload(fromZoteroNote(html));
   },
+  // Notes were added or removed. The open one stays as it is.
   notesChanged: async () => {
-    if (!dirty) await loadNotes(note?.id);
+    if (!note) return;
+    await lastSave.catch(() => {});
+    notes = await call("note.list");
+    const isGone = note.id && !notes.some((n) => n.id === note.id);
+    const isBlank = !note.id && !dirty && $("editor").classList.contains("empty");
+    if ((isGone && !dirty) || (isBlank && notes.length)) await openNote(notes[0]?.id ?? null);
+    else showNoteName();
   },
   "chat.delta": onDelta,
   "chat.done": onDone,
