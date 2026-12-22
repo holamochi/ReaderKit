@@ -47,3 +47,11 @@ test("rows of a table stay together", () => {
   const cell = (text) => ({ content: [{ text }] });
   assert.equal(P.tableText({ content: [{ content: [cell("A"), cell("B")] }, { content: [cell("1"), cell(" 2 ")] }] }), "A | B\n1 | 2");
 });
+
+test("errors are matched to plugins", () => {
+  const M = new Function(fs.readFileSync(__dirname + "/../assets/plugins.js", "utf8") + ";return {sortErrors,shortError,findOverlaps}")();
+  const line = '[JavaScript Error: "x is not a function" {file: "jar:file:///Users/a/extensions/gull@test.org.xpi!/bootstrap.js" line: 3}]';
+  const found = M.sortErrors([line, "something else"], ["other@test.org", "gull@test.org"]);
+  assert.deepEqual([...found.keys()], ["gull@test.org"]);
+  assert.equal(M.shortError(line), "x is not a function");
+});

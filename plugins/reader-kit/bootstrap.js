@@ -17,6 +17,8 @@ const features = [
   "notes",
 ];
 const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
+const managerPane = "reader-kit-plugins";
+const texts = "reader-kit.ftl";
 const readers = new Map();
 const views = new Map();
 const problems = new Map(); // feature -> its last error, for the settings page
@@ -199,6 +201,11 @@ function onToolbar(event) {
   addButtons(event);
 }
 
+const isOn = (name) => {
+  const options = readOptions();
+  return !!(options.enabled && options[name]);
+};
+
 const openSettings = () => Zotero.Utilities.Internal.openPreferences("reader-kit-pane");
 
 async function startup({ rootURI }) {
@@ -210,7 +217,7 @@ async function startup({ rootURI }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "store", "config", "translate", "paper", "sidebar"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "store", "config", "translate", "paper", "sidebar", "plugins"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   const { cleanup, spacing, segments, services, store } = assets;
   services.local = assets.local;
@@ -244,10 +251,7 @@ async function startup({ rootURI }) {
     tools: assets.local,
     openSettings,
     explain: assets.translate.explain,
-    isOn: (name) => {
-      const options = readOptions();
-      return options.enabled && options[name];
-    },
+    isOn,
     problem: (e) => guard("chat", () => { throw e; }),
   });
   // For the settings page.
@@ -264,6 +268,7 @@ async function startup({ rootURI }) {
     saveKey: store.saveKey,
     modelsChanged: () => sidebar.modelsChanged(),
     explain: (e, name) => assets.translate.explain(e, name),
+    plugins: assets.plugins.createPluginManager({ AddonManager, isOn, icon: rootURI + "assets/plugins.svg" }),
     findSpacingPlugin: () => AddonManager.getAddonByID(spacingPlugin),
   };
   Zotero.PreferencePanes.register({
@@ -274,6 +279,24 @@ async function startup({ rootURI }) {
     src: rootURI + "assets/settings.xhtml",
     scripts: [rootURI + "assets/settings.js"],
     stylesheets: [rootURI + "assets/settings.css"],
+  });
+  Zotero.PreferencePanes.register({
+    pluginID: id,
+    id: managerPane,
+    label: Zotero.locale.startsWith("zh") ? "插件管理" : "Plugins",
+    image: rootURI + "assets/plugins.svg",
+    src: rootURI + "assets/manager.xhtml",
+    scripts: [rootURI + "assets/manager.js"],
+    stylesheets: [rootURI + "assets/settings.css"],
+  });
+  guard("plugins", () => {
+    for (const win of Zotero.getMainWindows()) win.MozXULElement.insertFTLIfNeeded(texts);
+    Zotero.MenuManager.registerMenu({
+      menuID: "reader-kit-tools",
+      pluginID: id,
+      target: "main/menubar/tools",
+      menus: [{ menuType: "menuitem", l10nID: "reader-kit-menu-plugins", onCommand: () => Zotero.Utilities.Internal.openPreferences(managerPane) }],
+    });
   });
   observers = [...features, "translationSize"].map((name) => Zotero.Prefs.registerObserver(branch + name, onSettingsChange, true));
   Zotero.Reader.registerEventListener("renderToolbar", onToolbar, id);
@@ -288,6 +311,7 @@ async function startup({ rootURI }) {
 }
 
 function onMainWindowLoad({ window }) {
+  window.MozXULElement.insertFTLIfNeeded(texts);
   guard("chat", () => sidebar?.addDock(window));
 }
 
@@ -306,6 +330,7 @@ async function shutdown() {
   for (const view of [...views.keys()]) release(view);
   guard("translation", () => translator.shutdown());
   guard("chat", () => sidebar.shutdown());
+  for (const win of Zotero.getMainWindows()) win.document.querySelector(`link[href="${texts}"]`)?.remove();
   delete Zotero.ReaderKit;
   await assets.store.close().catch(Zotero.logError);
 }

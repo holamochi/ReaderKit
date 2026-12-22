@@ -1,0 +1,18 @@
+<linkset>
+	<html:link rel="localization" href="reader-kit.ftl"/>
+</linkset>
+<vbox class="main-section reader-kit reader-kit-manager" onload="ReaderKitManager.init(this)">
+	<groupbox>
+		<html:div class="head">
+			<html:button id="reader-kit-find-updates" data-l10n-id="reader-kit-find-updates"/>
+			<html:span id="reader-kit-update-state" role="status"/>
+		</html:div>
+		<html:div id="reader-kit-overlaps"/>
+		<html:div id="reader-kit-plugins"/>
+	</groupbox>
+	<groupbox id="reader-kit-places-box" hidden="true">
+		<label><html:h2 data-l10n-id="reader-kit-places-title"/></label>
+		<html:p class="lead" data-l10n-id="reader-kit-places-note"/>
+		<html:ul id="reader-kit-places"/>
+	</groupbox>
+</vbox>

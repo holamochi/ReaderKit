@@ -50,3 +50,71 @@
 .reader-kit .form [data-state="bad"] {
   color: var(--accent-red, #db2c3a);
 }
+.reader-kit-manager .head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.reader-kit-manager [data-state="good"] {
+  color: var(--accent-green, #39bf68);
+}
+.reader-kit-manager [data-state="bad"],
+.reader-kit-manager .bad {
+  color: var(--accent-red, #db2c3a);
+}
+.reader-kit-manager .overlap {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--accent-orange, #ff794c);
+  border-radius: 5px;
+  background: var(--fill-quinary, #0000000d);
+}
+.reader-kit-manager .overlap p {
+  margin: 0 0 6px;
+  max-width: none;
+}
+.reader-kit-manager .plugin {
+  display: grid;
+  grid-template-columns: auto 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--fill-quinary, #0002);
+}
+.reader-kit-manager .plugin img {
+  width: 24px;
+  height: 24px;
+}
+.reader-kit-manager .plugin.off img,
+.reader-kit-manager .plugin.off .text > :first-child {
+  opacity: 0.5;
+}
+.reader-kit-manager .busy {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.reader-kit-manager .text {
+  line-height: 1.45;
+}
+.reader-kit-manager .dim {
+  color: var(--fill-secondary);
+}
+.reader-kit-manager .text ul {
+  margin: 4px 0;
+  padding-inline-start: 18px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.reader-kit-manager .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.reader-kit-manager .overlap .actions {
+  justify-content: flex-start;
+}
+.reader-kit-manager button {
+  white-space: nowrap;
+}
