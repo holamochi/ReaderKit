@@ -52,6 +52,13 @@ window.ReaderKitSettings = {
     await this.showOldSpacing();
   },
 
+  // Zotero opens the list of a <menulist>, but not the one of a <select>.
+  fill(list, entries, value) {
+    list.removeAllItems();
+    for (const [v, label] of entries) list.appendItem(label, v);
+    list.value = value;
+  },
+
   say: (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en),
   find(name) {
     return this.pane.querySelector("#reader-kit-" + name);
@@ -60,27 +67,18 @@ window.ReaderKitSettings = {
   // ---- translation service ----
   async initTranslation() {
     const { config, providers, languages } = Zotero.ReaderKit;
-    const option = (value, label) => {
-      const o = document.createElementNS("http://www.w3.org/1999/xhtml", "option");
-      return Object.assign(o, { value, textContent: label });
-    };
-    this.option = option;
     const service = this.find("service");
-    service.append(option("", this.say("请选择…", "Choose…")));
-    for (const { id, name } of providers) service.append(option(id, name || this.say("其他（兼容 OpenAI 接口）", "Other (OpenAI-compatible)")));
-    service.value = config.get("service") || "";
+    this.fill(service, [["", this.say("请选择…", "Choose…")], ...providers.map(({ id, name }) => [id, name || this.say("其他（兼容 OpenAI 接口）", "Other (OpenAI-compatible)")])], config.get("service") || "");
     const names = new Intl.DisplayNames([Zotero.locale], { type: "language" });
     const language = this.find("language");
-    for (const l of languages) language.append(option(l, names.of({ "zh-CN": "zh-Hans", "zh-TW": "zh-Hant" }[l] || l)));
-    language.value = config.readLanguage();
-    language.addEventListener("change", () => config.set("language", language.value));
+    this.fill(language, languages.map((l) => [l, names.of({ "zh-CN": "zh-Hans", "zh-TW": "zh-Hant" }[l] || l)]), config.readLanguage());
+    language.addEventListener("command", () => config.set("language", language.value));
 
     const size = this.find("size");
-    for (const [value, label] of [[84, this.say("小", "Small")], [96, this.say("标准", "Normal")], [108, this.say("大", "Large")], [122, this.say("特大", "Very large")]]) size.append(option(value, label));
-    size.value = config.get("translationSize") || 96;
-    size.addEventListener("change", () => config.set("translationSize", Number(size.value)));
+    this.fill(size, [[84, this.say("小", "Small")], [96, this.say("标准", "Normal")], [108, this.say("大", "Large")], [122, this.say("特大", "Very large")]], config.get("translationSize") || 96);
+    size.addEventListener("command", () => config.set("translationSize", Number(size.value)));
 
-    service.addEventListener("change", () => {
+    service.addEventListener("command", () => {
       config.set("service", service.value);
       Zotero.ReaderKit.modelsChanged();
       this.showService().catch(Zotero.logError);
@@ -94,12 +92,13 @@ window.ReaderKitSettings = {
     save("address", "base");
     save("model-name", "model");
     this.find("key").addEventListener("change", () => this.saveKey().catch((e) => this.showResult(String(e.message || e), "bad")));
-    this.find("model").addEventListener("change", (e) => {
-      const own = e.target.value === "…";
+    this.find("model").addEventListener("command", () => {
+      const { value } = this.find("model");
+      const own = value === "…";
       this.find("model-name").hidden = !own;
       if (own) this.find("model-name").focus();
       else {
-        config.update(service.value, { model: e.target.value });
+        config.update(service.value, { model: value });
         Zotero.ReaderKit.modelsChanged();
       }
       this.showResult("");
@@ -152,7 +151,6 @@ window.ReaderKitSettings = {
 
   // The models of Claude Code and Codex come from the program itself.
   showModels(service, toolModels) {
-    const { option } = this;
     const list = this.find("model");
     const { model = "", models = [] } = service || {};
     const known = models.includes(model);
@@ -160,17 +158,15 @@ window.ReaderKitSettings = {
       if (!toolModels) return void Zotero.ReaderKit.toolState(service.tool).then(({ models }) => this.find("service").value === service.id && this.showModels(service, models));
       const found = toolModels.filter((m) => m.id);
       if (model && !found.some((m) => m.id === model)) found.push({ id: model, name: model });
-      list.replaceChildren(option("", this.say("用程序自己的设置", "As set in the program")), ...found.map((m) => option(m.id, m.name)), option("…", this.say("手动填写…", "Type a name…")));
-      list.value = model;
+      this.fill(list, [["", this.say("用程序自己的设置", "As set in the program")], ...found.map((m) => [m.id, m.name]), ["…", this.say("手动填写…", "Type a name…")]], model);
       this.find("model-name").hidden = true;
       return;
     }
-    list.replaceChildren(
-      ...(model ? [] : [option("", models.length ? this.say("请选择…", "Choose…") : this.say("检测后从列表里选", "Check first, then choose"))]),
-      ...models.map((m) => option(m, m)),
-      option("…", this.say("手动填写…", "Type a name…")),
+    this.fill(
+      list,
+      [...(model ? [] : [["", models.length ? this.say("请选择…", "Choose…") : this.say("检测后从列表里选", "Check first, then choose")]]), ...models.map((m) => [m, m]), ["…", this.say("手动填写…", "Type a name…")]],
+      known || !model ? model : "…",
     );
-    list.value = known || !model ? model : "…";
     const name = this.find("model-name");
     name.hidden = known || !model;
     name.value = model;

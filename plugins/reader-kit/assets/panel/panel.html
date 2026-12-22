@@ -2,46 +2,50 @@
 <html>
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src resource://reader-kit; style-src resource://reader-kit 'unsafe-inline'; img-src data: blob:" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src resource://reader-kit; style-src resource://reader-kit 'unsafe-inline'; img-src resource://reader-kit data: blob:" />
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
     <header>
+      <img class="cat" src="../icon.svg" alt="" />
       <nav>
         <button data-tab="chat"></button>
         <button data-tab="notes"></button>
       </nav>
-      <span class="paper"></span>
-      <button class="icon" id="close">✕</button>
+      <span class="space"></span>
+      <button class="tool" id="history"></button>
+      <button class="tool main" id="new-chat"></button>
+      <button class="tool" id="options"></button>
+      <button class="tool" id="close"></button>
     </header>
     <main id="chat" hidden>
-      <div class="bar">
-        <select id="chats"></select>
-        <button class="icon" id="new-chat">＋</button>
-        <button class="icon" id="delete-chat">🗑</button>
-      </div>
+      <button id="place" type="button">
+        <span class="tile"></span>
+        <span class="text"><strong></strong><small></small><i><b></b></i></span>
+      </button>
       <div id="log"></div>
-      <div id="notice" hidden></div>
       <section id="settings" hidden></section>
+      <div id="notice" hidden></div>
+      <div id="prompts"></div>
       <form id="composer">
         <div id="attached"></div>
-        <textarea id="question" rows="2"></textarea>
-        <div class="row">
-          <select id="model"></select>
-          <select id="effort"></select>
-        </div>
-        <div class="row">
-          <select id="scope"></select>
-          <button id="options" class="icon" type="button">⚙</button>
+        <textarea id="question" rows="1"></textarea>
+        <div class="controls">
+          <button class="tool" id="attach" type="button"></button>
+          <button class="tool" id="drawing" type="button"></button>
+          <button class="tool" id="model" type="button"></button>
+          <button class="tool" id="effort" type="button"></button>
+          <span class="space"></span>
           <button id="send"></button>
         </div>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
       </form>
     </main>
     <main id="notes" hidden>
       <div class="bar">
-        <select id="note-list"></select>
-        <button class="icon" id="new-note">＋</button>
-        <button class="icon" id="open-note">↗</button>
+        <button class="tool" id="note-list" type="button"></button>
+        <button class="tool" id="new-note"></button>
+        <button class="tool" id="open-note"></button>
       </div>
       <div id="editor-wrap"><div id="editor" class="note-body" contenteditable="true" spellcheck="false"></div></div>
       <p id="note-state"></p>
@@ -53,6 +57,8 @@
     <script src="history.js"></script>
     <script src="note-html.js"></script>
     <script src="editor.js"></script>
+    <script src="icons.js"></script>
+    <script src="menu.js"></script>
     <script src="panel.js"></script>
   </body>
 </html>

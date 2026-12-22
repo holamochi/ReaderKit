@@ -19,11 +19,24 @@ const run = (action) => Promise.resolve().then(action).catch((e) => showNotice(S
 let paper = null; // { id, title }
 let tab = "chat";
 
+// A button with a picture, a label and, for menus, an arrow.
+function dress(button, name, label = "", { title = label, arrow = false } = {}) {
+  button.replaceChildren(...(name ? [icon(name)] : []), ...(label ? [make("span", { textContent: label })] : []));
+  if (arrow) {
+    const caret = icon("down");
+    caret.classList.add("caret");
+    button.append(caret);
+    button.setAttribute("aria-haspopup", "menu");
+  }
+  button.title = title;
+  if (!label) button.setAttribute("aria-label", title);
+}
+
 // ---- frame ----
 document.documentElement.lang = say("zh-CN", "en");
 document.querySelector('[data-tab="chat"]').textContent = say("对话", "Chat");
 document.querySelector('[data-tab="notes"]').textContent = say("笔记", "Notes");
-$("close").title = say("关闭侧边栏", "Close the sidebar");
+dress($("close"), "close", "", { title: say("关闭侧边栏", "Close the sidebar") });
 $("close").addEventListener("click", () => call("close"));
 for (const button of document.querySelectorAll("nav button"))
   button.addEventListener("click", () => {
@@ -36,6 +49,7 @@ function showTab(name) {
   for (const button of document.querySelectorAll("nav button")) button.classList.toggle("on", button.dataset.tab === tab);
   $("chat").hidden = tab !== "chat";
   $("notes").hidden = tab !== "notes";
+  for (const id of ["history", "new-chat", "options"]) $(id).hidden = tab !== "chat";
 }
 
 function showNotice(text, buttons = []) {
@@ -54,37 +68,75 @@ function showNotice(text, buttons = []) {
   );
 }
 
+// ---- where the reader is ----
+$("place").querySelector(".tile").append(icon("paper"));
+$("place").title = say("跳到论文的某一节", "Go to a section of the paper");
+async function showPlace() {
+  const mine = paper;
+  if (!mine || tab !== "chat" || document.hidden) return;
+  const { section, page, pages } = await call("place");
+  if (mine !== paper) return;
+  $("place").querySelector("strong").textContent = mine.title;
+  $("place").querySelector("small").textContent = [section, pages && say(`第 ${page} 页，共 ${pages} 页`, `p. ${page} of ${pages}`)].filter(Boolean).join(" · ");
+  $("place").querySelector("b").style.width = pages ? (100 * page) / pages + "%" : 0;
+}
+setInterval(() => showPlace().catch(() => {}), 1000);
+$("place").addEventListener("click", () =>
+  run(async () => {
+    const sections = await call("sections");
+    openMenu(
+      $("place"),
+      [sections.length ? { title: say("跳到", "Go to"), items: sections.map((s) => ({ value: s.path, label: s.text, about: say(`第 ${s.page} 页`, `p. ${s.page}`) })) } : { note: say("这篇论文没有可以跳转的章节。", "This paper has no sections to go to.") }],
+      (path) => call("go", { path }).then(showPlace),
+    );
+  }),
+);
+
 // ---- chat ----
-let chat = null; // { id, messages: [{ role, text, quotes, images }] }
+let chat = null; // { id, messages: [{ role, text, quotes, images, meta }] }
+let chats = []; // [{ id, title, changed }]
 let answering = null; // { element, text }
-let attached = [];
-$("new-chat").title = say("新对话", "New chat");
-$("delete-chat").title = say("删除这个对话", "Delete this chat");
-$("question").placeholder = say("问这篇论文…（回车发送，Shift+回车换行）", "Ask about this paper… (Enter sends, Shift+Enter breaks the line)");
-$("model").title = say("使用的服务和模型", "Service and model");
+let attached = []; // quotes { text, page }, images { image } and papers { id, title, characters }
+let selected = null; // the text that is selected in the paper right now
+dress($("history"), "history", say("历史", "History"));
+dress($("new-chat"), "chat", say("新对话", "New chat"));
 
 async function loadChats(id) {
-  const chats = await call("chat.list");
-  $("chats").replaceChildren(
-    make("option", { value: "", textContent: say("新对话", "New chat") }),
-    ...chats.map((c) => make("option", { value: c.id, textContent: c.title })),
-  );
-  const wanted = id ?? chats[0]?.id ?? "";
-  $("chats").value = wanted;
-  await openChat(wanted || null);
+  chats = await call("chat.list");
+  await openChat(id ?? chats[0]?.id ?? null);
 }
 
 async function openChat(id) {
   const { messages, running } = id ? await call("chat.open", { id }) : { messages: [], running: null };
   chat = { id, messages };
   answering = null;
-  $("delete-chat").hidden = !id;
   showNotice("");
-  drawLog();
   setBusy(false);
+  drawLog();
   // An answer goes on while another paper is on screen.
   if (running !== null) waitForAnswer(running);
 }
+
+$("history").addEventListener("click", () =>
+  run(async () => {
+    chats = await call("chat.list");
+    const day = new Intl.DateTimeFormat(document.documentElement.lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    openMenu(
+      $("history"),
+      [
+        chats.length
+          ? { title: say("这篇论文的对话", "Chats about this paper"), items: chats.map((c) => ({ value: String(c.id), label: c.title, about: day.format(c.changed), on: c.id === chat.id })) }
+          : { note: say("还没有对话。", "No chats yet.") },
+      ],
+      (id) => run(() => openChat(Number(id))),
+      (id) =>
+        showNotice(say("删除这个对话？删除后无法恢复。", "Delete this chat? This cannot be undone."), [
+          [say("删除", "Delete"), async () => { await call("chat.delete", { id: Number(id) }); if (chat.id === Number(id)) await loadChats(); }],
+          [say("取消", "Cancel"), () => {}],
+        ]),
+    );
+  }),
+);
 
 function waitForAnswer(text = "") {
   answering = { element: make("div", { className: "message" }, make("div", { className: "body answer waiting" })), text, chat: chat.id };
@@ -97,25 +149,47 @@ function waitForAnswer(text = "") {
 function drawLog() {
   const log = $("log");
   log.replaceChildren(...chat.messages.map(drawMessage));
-  if (!chat.messages.length) {
-    const start = make("div", { className: "start" }, make("p", { textContent: say("可以直接问，也可以先在论文里选中一段文字再问。", "Ask anything, or select some text in the paper first.") }));
-    for (const question of [
-      say("这篇论文解决了什么问题？怎么解决的？", "Which problem does this paper solve, and how?"),
-      say("主要实验和结论是什么？给出对应页码。", "What are the main experiments and findings? Name the pages."),
-      say("有哪些局限和可疑的地方？", "What are its limits and weak points?"),
-      say("列出理解这篇论文需要的背景知识。", "What background do I need to understand it?"),
-    ]) {
-      const button = make("button", { textContent: question });
-      button.addEventListener("click", () => send(question));
-      start.append(button);
-    }
-    log.append(start);
-  }
+  if (!chat.messages.length)
+    log.append(
+      make(
+        "div",
+        { className: "welcome" },
+        make("img", { src: "../icon.svg", alt: "" }),
+        make("h1", { textContent: say("问问这篇论文", "Ask about this paper") }),
+        make("p", { textContent: say("回答会标出页码，点一下就能跳过去。在论文里选中一段，它会自动出现在下面的输入框里。", "Answers name the pages, and a click takes you there. Select a passage in the paper and it appears below, ready to ask about.") }),
+      ),
+    );
   log.scrollTop = log.scrollHeight;
 }
 
+// Ready-made questions, about the passage if one is chosen.
+function drawPrompts() {
+  const passage = selected || attached.some((a) => a.text);
+  const list = passage
+    ? [
+        [say("解释", "Explain"), say("解释这一段在说什么。", "Explain this passage.")],
+        [say("翻译", "Translate"), say(`把这一段翻译成${models.language}，术语后面保留原文。`, `Translate this passage into ${models.language}.`)],
+        [say("举个例子", "Example"), say("用一个具体的例子说明这一段。", "Illustrate this passage with a concrete example.")],
+        [say("为什么重要", "Why it matters"), say("这一段在整篇论文里起什么作用？为什么重要？", "What does this passage do for the paper, and why does it matter?")],
+      ]
+    : [
+        [say("总结", "Summarize"), say("总结这篇论文：解决什么问题、怎么做的、结果如何。", "Summarize this paper: the problem, the approach and the results.")],
+        [say("要点", "Key points"), say("列出这篇论文最重要的结论，给出对应页码。", "List the key findings with their pages.")],
+        [say("方法", "Method"), say("讲清楚这篇论文的方法，一步一步来。", "Explain the method of this paper step by step.")],
+        [say("局限", "Limits"), say("这篇论文有哪些局限和可疑的地方？", "What are the limits and weak points of this paper?")],
+      ];
+  $("prompts").replaceChildren(
+    ...list.map(([label, question]) => {
+      const button = make("button", { type: "button", textContent: label, title: question });
+      button.addEventListener("click", () => run(() => send(question)));
+      return button;
+    }),
+  );
+}
+
+const pageName = (page) => say(`第 ${page} 页`, `p. ${page}`);
 const drawQuote = ({ text, page }) =>
-  make("span", { className: "quote", textContent: (page ? say(`第 ${page} 页：`, `p. ${page}: `) : "") + (text.length > 220 ? text.slice(0, 220) + "…" : text) });
+  make("span", { className: "quote", textContent: (page ? pageName(page) + say("：", ": ") : "") + (text.length > 220 ? text.slice(0, 220) + "…" : text) });
 
 function drawMessage(message, index) {
   const isUser = message.role === "user";
@@ -132,38 +206,36 @@ function drawMessage(message, index) {
   el.append(body);
   if (message.meta) el.append(drawMeta(message.meta));
   const tools = make("div", { className: "tools" });
-  const add = (label, action) => {
-    const button = make("button", { textContent: label });
-    button.addEventListener("click", () => run(() => action(button)));
+  const add = (name, label, action) => {
+    const button = make("button", { className: "tool", type: "button" });
+    dress(button, name, label);
+    button.addEventListener("click", () =>
+      run(async () => {
+        await action();
+        if (!button.isConnected) return;
+        dress(button, "check", label);
+        setTimeout(() => dress(button, name, label), 1200);
+      }),
+    );
     tools.append(button);
   };
-  const done = (button) => {
-    const label = button.textContent;
-    button.textContent = say("好了 ✓", "Done ✓");
-    setTimeout(() => (button.textContent = label), 1200);
-  };
   if (!message.failed) {
-    add(say("复制", "Copy"), async (b) => {
-      await call("copy", { text: message.text });
-      done(b);
-    });
-    add(say("存到笔记", "Add to note"), async (b) => {
-      await addToNote(fromAnswer(message.text));
-      done(b);
-    });
+    add("copy", say("复制", "Copy"), () => call("copy", { text: message.text }));
+    add("note", say("存到笔记", "Add to note"), async () => addToNote(await fromAnswer(message.text)));
   }
-  if (index === chat.messages.length - 1) add(message.failed ? say("重试", "Retry") : say("重新回答", "Answer again"), () => answerAgain());
+  if (index === chat.messages.length - 1) add("again", message.failed ? say("重试", "Retry") : say("重新回答", "Answer again"), answerAgain);
   el.append(tools);
   return el;
 }
 
 // What an answer was made with: model, thinking, pages, time and tokens.
-function drawMeta({ service, model, effort, pages, all, seconds, input, output, exact }) {
+function drawMeta({ service, model, effort, pages, all, others, seconds, input, output, exact }) {
   const k = (n) => (n < 1000 ? String(n) : zh && n >= 10000 ? (n / 10000).toFixed(1) + " 万" : (n / 1000).toFixed(1) + "k");
   const parts = [
     `${service} · ${model}`,
     effort && say("思考", "thinking ") + effortName(effort),
-    all ? say("带了全文", "whole paper") : pages ? say(`带了第 ${pages} 页`, `pages ${pages}`) : say("只带了选中内容", "selection only"),
+    all ? say("带了全文", "whole paper") : pages ? say(`带了第 ${pages} 页`, `pages ${pages}`) : say("没带论文", "without the paper"),
+    others && say(`另外 ${others} 篇`, `${others} more`),
     seconds && say(`${seconds} 秒`, `${seconds} s`),
     input && say(`输入 ${k(input)}、输出 ${k(output)} tokens`, `${k(input)} in, ${k(output)} out`),
   ];
@@ -171,34 +243,175 @@ function drawMeta({ service, model, effort, pages, all, seconds, input, output, 
 }
 
 // The HTML of an answer as blocks of a note.
-function fromAnswer(text) {
+async function fromAnswer(text) {
   const holder = make("div");
   holder.innerHTML = renderAnswer(text);
   for (const a of holder.querySelectorAll('a[href^="#page="]')) a.href = paper.link + "?page=" + a.getAttribute("href").slice(6);
+  const drawings = holder.querySelectorAll(".drawing");
+  if (drawings.length) {
+    if (!note) await loadNotes();
+    await ensureNote();
+  }
+  for (const figure of drawings) {
+    const src = await toPicture(figure.firstChild.src, { type: "image/png", size: 1280, grow: true });
+    const { key } = await call("note.image.save", { id: note.id, url: src });
+    const img = make("img", { src, alt: "" });
+    img.dataset.key = key;
+    img.dataset.raw = `<img data-attachment-key="${key}">`;
+    figure.replaceWith(make("p", {}, img));
+  }
   return holder.innerHTML;
 }
 
+// An image as a PNG or JPEG data address, not larger than needed to read it.
+async function toPicture(src, { type, size = 1600, grow = false }) {
+  const img = make("img", { src });
+  await img.decode();
+  const [w, h] = [img.naturalWidth || 640, img.naturalHeight || 400];
+  const scale = grow ? size / Math.max(w, h) : Math.min(1, size / Math.max(w, h));
+  const canvas = make("canvas", { width: Math.round(w * scale), height: Math.round(h * scale) });
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL(type, 0.9);
+}
+
+// ---- what goes along with a question ----
 function drawAttached() {
+  const chip = (kind, content, remove) => {
+    const close = make("button", { className: "remove", type: "button", title: say("移除", "Remove") }, icon("close"));
+    close.addEventListener("click", () => {
+      remove();
+      drawAttached();
+      checkSend();
+      $("question").focus();
+    });
+    return make("div", { className: "chip " + kind }, content, close);
+  };
+  const quote = ({ text, page }, remove) =>
+    chip("quote", make("div", {}, icon("quote"), make("div", { className: "words" }, make("b", { textContent: (page ? pageName(page) : say("选中", "Selected")) + "　" }), text.slice(0, 300))), remove);
+  const drop = (item) => () => {
+    attached = attached.filter((a) => a !== item);
+  };
+  const other = (item) => chip("paper", make("button", { type: "button", title: item.title }, icon("paper"), make("span", { className: "name", textContent: item.title }), make("span", { className: "part", textContent: size(item.characters) })), drop(item));
   $("attached").replaceChildren(
-    ...attached.map((item) => {
-      const remove = make("button", { className: "icon", type: "button", textContent: "✕", title: say("移除", "Remove") });
-      remove.addEventListener("click", () => {
-        attached = attached.filter((a) => a !== item);
-        drawAttached();
-      });
-      return make("div", { className: "item" }, item.image ? make("img", { src: item.image, alt: "" }) : drawQuote(item), remove);
-    }),
+    ...(paper && context && models.scope !== "selection" ? [drawPaper(chip)] : []),
+    ...attached.filter((a) => a.id).map(other),
+    ...attached.filter((a) => a.image).map((a) => chip("image", make("img", { src: a.image, alt: "" }), drop(a))),
+    ...attached.filter((a) => a.text).map((a) => quote(a, drop(a))),
+    ...(selected ? [quote(selected, () => { selected = null; })] : []),
+  );
+  drawPrompts();
+}
+
+// The open paper is attached by itself, with all of its text.
+function drawPaper(chip) {
+  const { all, near, hasText } = context;
+  const button = make("button", { type: "button", id: "scope", title: paper.title });
+  button.append(icon("paper"), make("span", { className: "name", textContent: paper.title }));
+  const part = !hasText ? say("没有可读的文字", "no text") : models.scope === "near" ? pageName(near.pages) : all.partial ? pageName(all.pages) : say("全文", "whole paper");
+  button.append(make("span", { className: "part", textContent: part }));
+  if (hasText) {
+    const caret = icon("down");
+    caret.classList.add("caret");
+    button.append(caret);
+    button.addEventListener("click", () => run(openScopes));
+  }
+  return chip("paper", button, () => {
+    models.scope = "selection";
+  });
+}
+
+async function openScopes() {
+  if (menu?.anchor === $("scope")) return closeMenu();
+  // The pages nearby have changed while reading.
+  await showContext();
+  const { all, near } = context;
+  openMenu(
+    $("scope"),
+    [
+      {
+        title: say("带上多少内容", "How much goes along"),
+        items: [
+          { value: "all", label: all.partial ? say("尽量带全文", "As much as fits") : say("全文", "Whole paper"), about: (all.partial ? pageName(all.pages) + say("，再多放不下 · ", ", no room for more · ") : "") + size(all.characters), on: models.scope === "all" },
+          { value: "near", label: say("只带当前页附近", "Only the pages nearby"), about: pageName(near.pages) + " · " + size(near.characters), on: models.scope === "near" },
+        ],
+      },
+    ],
+    (value) => {
+      models.scope = value;
+      call("scope", { value });
+      drawAttached();
+    },
   );
 }
 
-function setBusy(on) {
-  $("send").textContent = on ? say("停止", "Stop") : say("发送", "Send");
-  $("send").classList.toggle("stop", on);
+dress($("attach"), "attach", "", { title: say("添加论文或图片", "Add a paper or an image") });
+$("attach").addEventListener("click", () =>
+  run(async () => {
+    const open = (await call("papers")).filter((p) => !attached.some((a) => a.id === p.id));
+    const items = [
+      ...(models.scope === "selection" ? [{ value: "this", label: say("当前这篇论文", "This paper"), icon: "paper" }] : []),
+      { value: "library", label: say("从文库里选论文…", "A paper from the library…"), icon: "paper" },
+      { value: "image", label: say("图片…", "An image…"), about: say("也可以直接粘贴或拖进来", "Or paste it, or drop it here"), icon: "attach" },
+    ];
+    openMenu(
+      $("attach"),
+      [{ title: say("添加", "Add"), items }, ...(open.length ? [{ title: say("已经打开的论文", "Papers that are open"), items: open.map((p) => ({ value: String(p.id), label: p.title, icon: "paper" })) }] : [])],
+      (value) =>
+        run(async () => {
+          if (value === "image") return $("file").click();
+          if (value === "this") models.scope = "all";
+          else {
+            const ids = value === "library" ? await call("papers.pick") : [Number(value)];
+            for (const id of ids) if (!attached.some((a) => a.id === id)) attached.push(await call("papers.read", { id }));
+          }
+          drawAttached();
+        }),
+    );
+  }),
+);
+
+async function addImages(files) {
+  for (const file of files) {
+    const url = URL.createObjectURL(file);
+    try {
+      attached.push({ image: await toPicture(url, { type: file.type === "image/jpeg" ? "image/jpeg" : "image/png" }) });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  drawAttached();
+  checkSend();
 }
+const imagesOf = (data) => Array.from(data?.files || []).filter((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type));
+$("file").addEventListener("change", () => run(() => addImages(imagesOf($("file"))).finally(() => ($("file").value = ""))));
+$("question").addEventListener("paste", (e) => {
+  const files = imagesOf(e.clipboardData);
+  if (!files.length) return;
+  e.preventDefault();
+  run(() => addImages(files));
+});
+for (const type of ["dragover", "dragleave", "drop"])
+  $("composer").addEventListener(type, (e) => {
+    $("composer").classList.toggle("drop", type === "dragover");
+    e.preventDefault();
+    if (type === "drop") run(() => addImages(imagesOf(e.dataTransfer)));
+  });
+
+// ---- asking ----
+function setBusy(on) {
+  $("send").classList.toggle("stop", on);
+  $("send").replaceChildren(icon(on ? "stop" : "send"));
+  $("send").title = on ? say("停止", "Stop") : say("发送", "Send");
+  checkSend();
+}
+const checkSend = () => ($("send").disabled = !answering && !$("question").value.trim() && !selected && !attached.some((a) => a.text || a.image));
 
 async function send(text = $("question").value.trim(), more = {}) {
   if (answering) return;
-  const quotes = attached.filter((a) => a.text).map(({ text, page }) => ({ text, page }));
+  const quotes = [...attached.filter((a) => a.text), ...(selected ? [selected] : [])].map(({ text, page }) => ({ text, page }));
   const images = attached.filter((a) => a.image).map((a) => a.image);
   if (!text && !quotes.length && !images.length) return;
   text ||= images.length ? say("解释这张图。", "Explain this image.") : say("解释选中的内容。", "Explain the selected text.");
@@ -208,28 +421,25 @@ async function send(text = $("question").value.trim(), more = {}) {
 // Sends a question. The plugin answers with events until "chat.done".
 async function ask(question, more = {}) {
   showNotice("");
-  const reply = await call("chat.send", { chat: chat.id, model: $("model").value, effort: $("effort").value, scope: $("scope").value, ...question, ...more });
+  const reply = await call("chat.send", { chat: chat.id, model: models.chosen, effort: models.effort, scope: models.scope, papers: attached.filter((a) => a.id).map((a) => a.id), drawing: models.drawing, ...question, ...more });
   if (reply.problem === "service")
     return showNotice(say("还没有可用的模型服务。", "No model service is set up yet."), [[say("打开设置", "Open Settings"), () => call("settings")]]);
   if (reply.problem === "consent")
     return showNotice(
-      say(`这篇像是审稿论文，通常有保密要求。提问会把正文发送到 ${reply.host}。`, `This looks like a paper under review, which is usually confidential. Asking sends its text to ${reply.host}.`),
+      say(`《${reply.title}》像是审稿论文，通常有保密要求。提问会把正文发送到 ${reply.host}。`, `“${reply.title}” looks like a paper under review, which is usually confidential. Asking sends its text to ${reply.host}.`),
       [[say("继续", "Continue"), () => ask(question, { ...more, consent: true })]],
     );
   if (reply.problem) return showNotice(reply.text);
   $("question").value = "";
   resize();
-  attached = [];
+  // Papers stay for the next question, a passage and an image belong to this one.
+  attached = attached.filter((a) => a.id);
+  selected = null;
   drawAttached();
+  checkSend();
   if (!more.again) chat.messages.push({ role: "user", ...question });
-  const isNew = !chat.id;
   chat.id = reply.chat;
   drawLog();
-  if (isNew) {
-    $("chats").append(make("option", { value: reply.chat, textContent: reply.title }));
-    $("chats").value = reply.chat;
-    $("delete-chat").hidden = false;
-  }
   waitForAnswer();
 }
 
@@ -239,14 +449,14 @@ async function answerAgain() {
   if (last) await ask({ text: last.text, quotes: last.quotes, images: last.images }, { again: true });
 }
 
-let drawing = false;
+let drawingLater = false;
 function onDelta({ chat: id, text }) {
   if (!answering || answering.chat !== id) return;
   answering.text += text;
-  if (drawing) return;
-  drawing = true;
+  if (drawingLater) return;
+  drawingLater = true;
   setTimeout(() => {
-    drawing = false;
+    drawingLater = false;
     if (!answering) return;
     const log = $("log");
     const atEnd = log.scrollTop + log.clientHeight > log.scrollHeight - 60;
@@ -266,70 +476,106 @@ function onDone({ chat: id, text, meta, failed, problem }) {
   if (problem === "settings") showNotice(failed, [[say("打开设置", "Open Settings"), () => call("settings")]]);
 }
 
-// ---- model, thinking, scope ----
-let models = { groups: [], chosen: "" };
+// ---- model, thinking, drawing ----
+let models = { groups: [], chosen: "", effort: "", scope: "all", drawing: false };
+let context = null; // what the paper would add to a question
 const EFFORTS = { low: ["低", "low"], medium: ["中", "medium"], high: ["高", "high"], xhigh: ["很高", "very high"], max: ["最高", "highest"] };
 const effortName = (e) => (EFFORTS[e] ? say(...EFFORTS[e]) : e);
-const modelOf = (value) => models.groups.flatMap((g) => g.models).find((m) => m.value === value);
-const option = (value, textContent, more = {}) => make("option", { value, textContent, ...more });
+const groupOf = (value) => models.groups.find((g) => g.models.some((m) => m.value === value));
+const modelOf = (value) => groupOf(value)?.models.find((m) => m.value === value);
+const size = (n) => (zh ? (n < 10000 ? `${n} 字符` : `${(n / 10000).toFixed(1)} 万字符`) : `${Math.max(1, Math.round(n / 1000))}k characters`);
 
 async function loadModels() {
-  if (!models.groups.length) $("model").replaceChildren(option("", say("正在读取模型…", "Reading models…")));
+  if (!models.groups.length) dress($("model"), "", say("读取模型…", "Reading models…"));
+  const { scope } = models;
   models = await call("models");
-  const missing = { signin: say("未登录", "not signed in"), key: say("没填密钥", "no key") };
-  $("model").replaceChildren(
-    ...models.groups.map((group) =>
-      make(
-        "optgroup",
-        { label: group.name + (missing[group.state] ? `（${missing[group.state]}）` : "") },
-        ...group.models.map((m) => option(m.value, m.name + (m.own ? say("（你的默认）", " (your usual one)") : ""), { disabled: group.state !== "ready", title: m.note })),
-      ),
-    ),
-    make("optgroup", { label: "—" }, option("settings", say("添加服务或密钥…", "Add a service or key…"))),
-  );
-  $("model").value = models.chosen;
-  showEfforts();
+  // A paper that was taken away stays away until the next one is opened.
+  if (scope === "selection" && context) models.scope = scope;
+  showModel();
   await showContext();
   if (!$("settings").hidden) await showOptions();
 }
 
-function showEfforts() {
-  const model = modelOf($("model").value);
-  const usual = model?.usualEffort ? say(`默认（${effortName(model.usualEffort)}）`, `usual (${effortName(model.usualEffort)})`) : say("默认", "usual");
-  $("effort").replaceChildren(option("", say("思考：", "Thinking: ") + usual), ...(model?.efforts || []).map((e) => option(e, say("思考：", "Thinking: ") + effortName(e))));
-  $("effort").value = model?.efforts.includes(models.effort) ? models.effort : "";
-  $("model").title = [models.groups.find((g) => g.models.includes(model))?.name, model?.note].filter(Boolean).join(" · ");
+function showModel() {
+  const group = groupOf(models.chosen);
+  const model = modelOf(models.chosen);
+  dress($("model"), "", model?.name || say("选择模型", "Choose a model"), { arrow: true, title: [group?.name, model?.note].filter(Boolean).join(" · ") });
+  $("model").dataset.value = models.chosen;
+  const efforts = model?.efforts || [];
+  if (!efforts.includes(models.effort)) models.effort = "";
+  const usual = model?.usualEffort;
+  $("effort").hidden = !efforts.length;
+  $("effort").dataset.value = models.effort;
+  dress($("effort"), "think", models.effort || usual ? effortName(models.effort || usual) : say("默认", "usual"), { arrow: true, title: say("思考强度：越高越仔细，也越慢", "How long the model thinks. More is slower") });
+  dress($("drawing"), "draw", say("画图", "Drawing"), { title: say("需要时在回答里画示意图", "Draw a diagram in the answer when it helps") });
+  $("drawing").classList.toggle("on", !!models.drawing);
+  $("drawing").setAttribute("aria-pressed", String(!!models.drawing));
 }
 
-let context = null;
-const size = (n) => (zh ? (n < 10000 ? `${n} 字符` : `${(n / 10000).toFixed(1)} 万字符`) : `${Math.round(n / 1000)}k characters`);
+$("model").addEventListener("click", () => {
+  const command = (hint) => make("span", {}, say("没有登录。在终端运行 ", "Not signed in. Run in a terminal: "), make("code", { textContent: hint }));
+  const sections = models.groups.map((g) => ({
+    title: g.name,
+    side: g.version,
+    note: g.state === "signin" ? command(g.hint) : g.state === "key" ? say("还没填 API 密钥。", "No API key yet.") : "",
+    items: g.state === "ready" ? g.models.map((m) => ({ value: m.value, label: m.name + (m.own ? say("（你平时用的）", " (your usual one)") : ""), about: m.note, on: m.value === models.chosen })) : [],
+  }));
+  openMenu($("model"), [...sections, { title: say("其他", "More"), items: [{ value: "settings", label: say("添加服务或密钥…", "Add a service or key…"), icon: "settings" }] }], (value) => {
+    if (value === "settings") return call("settings");
+    models.chosen = value;
+    call("model", { value });
+    showModel();
+    run(async () => {
+      await showContext();
+      if (!$("settings").hidden) await showOptions();
+    });
+  });
+});
+
+$("effort").addEventListener("click", () => {
+  const { efforts, usualEffort } = modelOf(models.chosen);
+  const usual = usualEffort ? say(`默认（${effortName(usualEffort)}）`, `Usual (${effortName(usualEffort)})`) : say("默认", "Usual");
+  openMenu($("effort"), [{ title: say("思考强度", "Thinking"), items: ["", ...efforts].map((e) => ({ value: e, label: e ? effortName(e) : usual, on: e === models.effort })) }], (value) => {
+    models.effort = value;
+    call("effort", { value });
+    showModel();
+  });
+});
+
+$("drawing").addEventListener("click", () => {
+  models.drawing = !models.drawing;
+  call("option", { name: "chatDrawing", value: models.drawing ? "on" : "" });
+  showModel();
+});
+
 async function showContext() {
   const mine = paper;
-  const next = await call("context", { model: $("model").value });
+  if (!mine) return;
+  const next = await call("context", { model: models.chosen });
   if (mine !== paper) return;
   context = next;
-  const { all, near, hasText } = context;
-  const list = hasText
-    ? [
-        option("all", all.partial ? say(`第 ${all.pages} 页，全文放不下（${size(all.characters)}）`, `Pages ${all.pages}, all that fits (${size(all.characters)})`) : say(`带上全文（${size(all.characters)}）`, `Whole paper (${size(all.characters)})`)),
-        option("near", say(`只带附近第 ${near.pages} 页（${size(near.characters)}）`, `Pages ${near.pages} nearby (${size(near.characters)})`)),
-      ]
-    : [];
-  $("scope").replaceChildren(...list, option("selection", say("只带选中的内容", "Only what I select")));
-  $("scope").value = hasText ? models.scope : "selection";
-  if (!$("scope").value) $("scope").value = "all";
+  if (menu?.anchor.id !== "scope") drawAttached();
 }
 
 // ---- wishes for the answers ----
+dress($("options"), "settings", "", { title: say("回答方式和服务", "Answers and services") });
 async function showOptions() {
-  const { chatLanguage, chatDetail, chatInstructions } = await call("options");
-  const choice = (label, name, value, list) => {
-    const select = make("select", {}, ...list.map(([v, text]) => option(v, text)));
-    select.value = value;
-    select.addEventListener("change", () => call("option", { name, value: select.value }));
-    return make("label", {}, label, select);
+  const values = await call("options");
+  const choice = (label, name, list) => {
+    const buttons = list.map(([value, text]) => {
+      const button = make("button", { type: "button", textContent: text });
+      button.dataset.value = value;
+      button.addEventListener("click", () => {
+        call("option", { name, value });
+        mark(value);
+      });
+      return button;
+    });
+    const mark = (value) => buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === value)));
+    mark(values[name]);
+    return make("div", { className: "choice" }, label, make("div", { className: "segments" }, ...buttons));
   };
-  const wishes = make("textarea", { rows: 3, value: chatInstructions, placeholder: say("例如：我做生物方向，少用计算机术语；关键结论加粗。", "For example: I am a biologist, avoid computing jargon. Set key findings in bold.") });
+  const wishes = make("textarea", { rows: 3, value: values.chatInstructions, placeholder: say("例如：我做生物方向，少用计算机术语；关键结论加粗。", "For example: I am a biologist, avoid computing jargon. Set key findings in bold.") });
   wishes.addEventListener("change", () => call("option", { name: "chatInstructions", value: wishes.value.trim() }));
   const state = { ready: say("可以使用", "ready"), key: say("还没填 API 密钥", "no API key yet") };
   const services = models.groups.map((g) => {
@@ -338,13 +584,18 @@ async function showOptions() {
     else text.append(state[g.state]);
     return make("li", { className: g.state === "ready" ? "" : "off" }, text);
   });
-  const manage = make("button", { type: "button", textContent: say("管理服务和密钥…", "Manage services and keys…") });
+  const manage = make("button", { className: "plain", type: "button", textContent: say("管理服务和密钥…", "Manage services and keys…") });
   manage.addEventListener("click", () => call("settings"));
-  const target = context?.host ? (context.isLocal ? say("当前模型在这台电脑上运行，内容不会离开电脑。", "This model runs on your computer. Nothing leaves it.") : say(`提问时，你的问题和所选范围的论文内容会发送到 ${context.host}。`, `Your question and the chosen part of the paper go to ${context.host}.`)) : "";
+  const target = context?.host
+    ? context.isLocal
+      ? say("当前模型在这台电脑上运行，内容不会离开电脑。", "This model runs on your computer. Nothing leaves it.")
+      : say(`提问时，输入框里的论文、你在论文里的高亮、选中的内容和问题会发送到 ${context.host}。`, `The attached papers, your highlights in this one, what you selected and your question go to ${context.host}.`)
+    : "";
   $("settings").replaceChildren(
     make("h2", { textContent: say("回答方式", "Answers") }),
-    choice(say("语言", "Language"), "chatLanguage", chatLanguage, [["", say("跟随提问", "As the question")], ["zh-CN", "简体中文"], ["en", "English"]]),
-    choice(say("详细程度", "Length"), "chatDetail", chatDetail, [["", say("按问题决定", "As needed")], ["short", say("简短", "Short")], ["long", say("详细", "Detailed")]]),
+    choice(say("语言", "Language"), "chatLanguage", [["", say("跟随提问", "As asked")], ["zh-CN", "中文"], ["en", "English"]]),
+    choice(say("详细程度", "Length"), "chatDetail", [["short", say("简短", "Short")], ["", say("适中", "Normal")], ["long", say("详细", "Detailed")]]),
+    choice(say("选中文字自动带入", "Take selected text"), "chatFollow", [["", say("开", "On")], ["off", say("关", "Off")]]),
     make("p", { textContent: say("额外要求（每次提问都会带上）", "Other wishes, sent with every question") }),
     wishes,
     make("h2", { textContent: say("服务", "Services") }),
@@ -353,8 +604,6 @@ async function showOptions() {
     make("p", { textContent: target }),
   );
 }
-
-$("options").title = say("回答方式和服务", "Answers and services");
 $("options").addEventListener("click", () =>
   run(async () => {
     $("settings").hidden = !$("settings").hidden;
@@ -362,58 +611,33 @@ $("options").addEventListener("click", () =>
     if (!$("settings").hidden) await showOptions();
   }),
 );
-$("effort").title = say("思考强度：越高越仔细，也越慢", "How long the model thinks. More is slower");
-$("scope").title = say("提问时带上论文的哪些内容", "Which part of the paper goes along");
-$("effort").addEventListener("change", (e) => {
-  models.effort = e.target.value;
-  call("effort", { value: e.target.value });
-});
-$("scope").addEventListener("change", (e) => {
-  models.scope = e.target.value;
-  call("scope", { value: e.target.value });
-});
-// The pages near the current one change while reading.
-$("scope").addEventListener("mousedown", () => run(showContext));
-$("question").addEventListener("focus", () => paper && run(showContext));
 
+// ---- typing ----
+$("question").placeholder = say("问这篇论文…", "Ask about this paper…");
+$("question").title = say("回车发送，Shift+回车换行", "Enter sends, Shift+Enter breaks the line");
 const resize = () => {
-  $("question").style.height = "";
-  $("question").style.height = Math.min(180, $("question").scrollHeight + 2) + "px";
+  const box = $("question");
+  box.style.height = "auto";
+  box.style.height = box.scrollHeight + "px";
+  checkSend();
 };
 $("question").addEventListener("input", resize);
 $("question").addEventListener("keydown", (e) => {
+  // Enter also confirms the choice of an input method.
   if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
   e.preventDefault();
-  run(() => send());
+  if (!answering) run(() => send());
 });
+// The pages nearby change while reading.
+$("question").addEventListener("focus", () => run(showContext));
 $("composer").addEventListener("submit", (e) => {
   e.preventDefault();
   run(() => (answering ? call("chat.stop", { chat: answering.chat }) : send()));
 });
-$("chats").addEventListener("change", (e) => run(() => openChat(Number(e.target.value) || null)));
+$("composer").addEventListener("pointerup", (e) => !e.target.closest("button, textarea") && $("question").focus());
 $("new-chat").addEventListener("click", () => {
-  $("chats").value = "";
   run(() => openChat(null));
   $("question").focus();
-});
-$("delete-chat").addEventListener("click", () =>
-  showNotice(say("删除这个对话？删除后无法恢复。", "Delete this chat? This cannot be undone."), [
-    [say("删除", "Delete"), async () => { await call("chat.delete", { id: chat.id }); await loadChats(); }],
-    [say("取消", "Cancel"), () => {}],
-  ]),
-);
-$("model").addEventListener("change", (e) => {
-  if (e.target.value === "settings") {
-    e.target.value = models.chosen;
-    return void call("settings");
-  }
-  models.chosen = e.target.value;
-  call("model", { value: e.target.value });
-  showEfforts();
-  run(async () => {
-    await showContext();
-    if (!$("settings").hidden) await showOptions();
-  });
 });
 $("log").addEventListener("click", (e) => {
   const link = e.target.closest("a[href]");
@@ -442,19 +666,20 @@ const editor = createEditor($("editor"), {
   onLink: (href, text) => call("link", { href, text }),
 });
 $("editor").dataset.hint = say("写点什么，或打 / 选择格式", "Write, or type / for formats");
-$("new-note").title = say("新建笔记", "New note");
-$("open-note").title = say("用 Zotero 打开", "Open in Zotero");
+dress($("new-note"), "note", "", { title: say("新建笔记", "New note") });
+dress($("open-note"), "open", "", { title: say("用 Zotero 打开", "Open in Zotero") });
+let notes = []; // [{ id, title }]
+const showNoteName = () => dress($("note-list"), "", notes.find((n) => n.id === note?.id)?.title || say("新笔记", "New note"), { arrow: true });
 
 async function loadNotes(id) {
-  const notes = await call("note.list");
-  $("note-list").replaceChildren(...(notes.length ? [] : [make("option", { value: "", textContent: say("新笔记", "New note") })]), ...notes.map((n) => make("option", { value: n.id, textContent: n.title })));
+  notes = await call("note.list");
   await openNote(id ?? notes[0]?.id ?? null);
 }
 
 async function openNote(id) {
   await saveNote();
   note = id ? await call("note.open", { id }) : { id: null, html: "" };
-  $("note-list").value = note.id ?? "";
+  showNoteName();
   $("open-note").hidden = !note.id;
   dirty = false;
   editor.load(fromZoteroNote(note.html));
@@ -466,9 +691,8 @@ async function ensureNote() {
   const { id, title } = await call("note.new", { paper: paper.id });
   note = { ...note, id };
   $("open-note").hidden = false;
-  if (!$("note-list").value) $("note-list").replaceChildren();
-  $("note-list").prepend(make("option", { value: id, textContent: title }));
-  $("note-list").value = id;
+  notes.unshift({ id, title });
+  showNoteName();
 }
 
 async function saveNote() {
@@ -478,8 +702,9 @@ async function saveNote() {
   const html = editor.read();
   await ensureNote();
   const { title } = await call("note.save", { id: note.id, html });
-  const option = Array.from($("note-list").options).find((o) => o.value === String(note.id));
-  if (option) option.textContent = title;
+  const entry = notes.find((n) => n.id === note.id);
+  if (entry) entry.title = title;
+  showNoteName();
   $("note-state").textContent = say("已保存在 Zotero 里", "Saved in Zotero");
 }
 
@@ -489,7 +714,13 @@ async function addToNote(html) {
   await saveNote();
 }
 
-$("note-list").addEventListener("change", (e) => run(() => openNote(Number(e.target.value) || null)));
+$("note-list").addEventListener("click", () =>
+  openMenu(
+    $("note-list"),
+    [notes.length ? { title: say("这篇论文的笔记", "Notes on this paper"), items: notes.map((n) => ({ value: String(n.id), label: n.title, on: n.id === note?.id })) } : { note: say("还没有笔记。", "No notes yet.") }],
+    (id) => run(() => openNote(Number(id))),
+  ),
+);
 $("new-note").addEventListener("click", () =>
   run(async () => {
     await openNote(null);
@@ -509,15 +740,16 @@ const events = {
   },
   async paper(data) {
     await saveNote();
+    closeMenu();
     paper = data.paper;
-    document.querySelector(".paper").textContent = paper?.title || "";
-    document.querySelector(".paper").title = paper?.title || "";
     attached = [];
-    drawAttached();
-    setBusy(false);
+    selected = data.selection || null;
     context = null;
     note = null;
+    setBusy(false);
+    drawAttached();
     if (!paper) return;
+    run(showPlace);
     await Promise.all([loadChats(), loadNotes(), loadModels()]);
   },
   show: ({ tab: name }) => {
@@ -525,14 +757,24 @@ const events = {
     (name === "chat" ? $("question") : $("editor")).focus();
   },
   models: loadModels,
-  quote: ({ text, page }) => {
-    attached.push({ text, page });
+  // What is selected in the paper right now, or null.
+  selection: (data) => {
+    selected = data;
     drawAttached();
+    checkSend();
+  },
+  // Chosen with the button below a selection. It stays when something else is selected.
+  quote: ({ text, page }) => {
+    if (selected?.text === text) selected = null;
+    if (!attached.some((a) => a.text === text)) attached.push({ text, page });
+    drawAttached();
+    checkSend();
     events.show({ tab: "chat" });
   },
   image: ({ url }) => {
     attached.push({ image: url });
     drawAttached();
+    checkSend();
     events.show({ tab: "chat" });
   },
   excerpt: ({ text, page }) => {
@@ -552,7 +794,7 @@ const events = {
   "chat.delta": onDelta,
   "chat.done": onDone,
 };
-window.receive = (type, data) => run(() => events[type](data ? JSON.parse(data) : {}));
+window.receive = (type, data) => run(() => events[type](JSON.parse(data)));
 setBusy(false);
 showTab("chat");
 window.ready = true;

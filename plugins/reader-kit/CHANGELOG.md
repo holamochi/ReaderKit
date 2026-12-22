@@ -6,7 +6,9 @@ Translation and chat:
 
 - Translate papers paragraph by paragraph in Reading Mode, with a glossary, working citations, superscripts, a check of the numbers and tools for each paragraph.
 - Ask about a paper in a sidebar. Answers name the pages. Selected text and images can be part of the question.
+- The open paper is attached by itself and a selected passage appears in the question box. Attach other papers to compare them. Your highlights go along.
 - Choose the model, how long it thinks and how much of the paper goes along. Set the language, the length and other wishes for the answers. Each answer shows what it was made with.
+- Answers can contain drawings, which can be added to a note.
 - Use DeepSeek, Qwen, Zhipu GLM, SiliconFlow, Kimi, OpenAI, Claude, OpenRouter, another service with the OpenAI format, Ollama, or Claude Code and Codex on the same computer.
 
 Notes and reading:

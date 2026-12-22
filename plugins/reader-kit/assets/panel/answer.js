@@ -1,3 +1,10 @@
+// A drawing is shown as an image. There it can neither run scripts nor load anything.
+function drawingHTML(svg, complete) {
+  if (!complete) return '<figure class="drawing waiting"></figure>';
+  const named = /^\s*<svg[^>]*\sxmlns=/i.test(svg) ? svg : svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  return `<figure class="drawing"><img alt="" src="data:image/svg+xml,${encodeURIComponent(named.trim()).replace(/'/g, "%27")}"></figure>`;
+}
+
 // The Markdown of an answer to HTML. Everything is escaped first, only what is
 // recognised here becomes a tag again.
 function renderAnswer(markdown) {
@@ -44,7 +51,11 @@ function renderAnswer(markdown) {
     if (fence) {
       const code = [];
       for (i++; i < lines.length && !lines[i].trim().startsWith(fence[1]); i++) code.push(lines[i]);
-      i++;
+      const complete = i++ < lines.length;
+      if (/^\s*<svg[\s>]/i.test(code.join("\n"))) {
+        html.push(drawingHTML(code.join("\n"), complete));
+        continue;
+      }
       html.push(`<pre><code>${escapeHTML(code.join("\n"))}</code></pre>`);
       continue;
     }

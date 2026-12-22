@@ -26,6 +26,14 @@ test("pages become links", () => {
   assert.equal(html("see [p. 3] and [p. 4-5]"), '<p>see <a href="#page=3">p. 3</a> and <a href="#page=4">p. 4-5</a></p>');
 });
 
+test("a drawing becomes an image, never part of the page", () => {
+  const svg = '```svg\n<svg viewBox="0 0 9 9"><script>alert(1)</script><text>\'a\'</text></svg>';
+  assert.equal(html("a\n\n" + svg), '<p>a</p><figure class="drawing waiting"></figure>');
+  const done = html(svg + "\n```\nb");
+  assert.match(done, /^<figure class="drawing"><img alt="" src="data:image\/svg\+xml,%3Csvg%20xmlns%3D%22http[^"'<>]*"><\/figure><p>b<\/p>$/);
+  assert.match(html("```html\n<b>x</b>\n```"), /^<pre><code>&lt;b/);
+});
+
 test("an answer cannot bring its own HTML", () => {
   const out = html('<img src=x onerror=alert(1)> [a](javascript:alert(1)) <script>1</script> [b](https://x.org/"onclick="1)');
   assert.ok(!/<img|<script|javascript:alert\(1\)"|"onclick/.test(out), out);
@@ -62,4 +70,17 @@ test("the reference that is meant is chosen from several", () => {
   assert.deepEqual(C.chooseEntry(entries, C.clues("as shown before (Kikuchi et al., ", "2016")), [entries[1]]);
   assert.equal(C.chooseEntry(entries, []).length, 3);
   assert.deepEqual(C.chooseEntry(["[12] A gull."], ["x"]), ["[12] A gull."]);
+});
+
+test("every part of a script that others use can be seen from outside", () => {
+  // Scripts are loaded into an object. Only functions and `var` end up on it.
+  const root = __dirname + "/../";
+  const source = (name) => fs.readFileSync(root + name, "utf8");
+  const visible = (file) => new Set(Array.from(source(`assets/${file}.js`).matchAll(/^(?:async )?(?:function\*?|var) (\w+)/gm), (m) => m[1]));
+  const uses = Array.from(source("bootstrap.js").matchAll(/\bassets\.(\w+)\.(\w+)/g), (m) => [m[1], m[2]]);
+  const names = { services: "services", store: "store", tools: "local", local: "local" };
+  for (const file of ["bootstrap.js", "assets/sidebar.js", "assets/translate.js", "assets/services.js", "assets/config.js"])
+    for (const [, name, part] of source(file).matchAll(/(?<![\w.$])(services|store|tools|local)\.(?!js\b)(\w+)/g)) uses.push([names[name], part]);
+  assert.ok(uses.length > 30);
+  for (const [file, part] of uses) assert.ok(visible(file).has(part), `${file}.js: ${part}`);
 });

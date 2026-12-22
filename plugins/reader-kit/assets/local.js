@@ -208,7 +208,10 @@ function toolState(id) {
 }
 
 // { path, version, signedIn } of an installed tool. Throws a ToolError "missing".
-const forgetTools = () => known.clear(); // after signing in, for example
+// After signing in, for example.
+function forgetTools() {
+  known.clear();
+}
 
 async function inspectTool(id) {
   const env = await environment();

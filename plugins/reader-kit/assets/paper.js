@@ -11,8 +11,8 @@ function tableText(node) {
 }
 
 // [{ page, text, reference }] in reading order. `page` counts from 0.
-function readParagraphs(structure, segments, { buildSegments, segmentText }, targets) {
-  const out = segments.map((s) => ({ order: s.id.split(".").map(Number), page: s.pages[0] ?? 0, text: segmentText(s, undefined, true), reference: s.reference }));
+function readParagraphs(structure, segments, { buildSegments, segmentText }, targets, gapsOf) {
+  const out = segments.map((s) => ({ order: s.id.split(".").map(Number), page: s.pages[0] ?? 0, text: segmentText(s, gapsOf, true), reference: s.reference, heading: structure.content[s.id.split(".")[0]]?.type === "heading" }));
   Array.from(structure.content || []).forEach((node, i) => {
     if (node.type !== "table" || node.flowClass === "excluded" || targets.texts.has(String(i))) return;
     const text = tableText(node);
@@ -67,8 +67,17 @@ function pageList(pages) {
   return runs.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(", ");
 }
 
-function createPapers({ plan, segments }) {
-  const cache = new Map(); // item id -> { paragraphs, isReviewCopy }
+function createPapers({ plan, segments, pageText, missingSpaces }) {
+  const cache = new Map(); // item id -> { paragraphs, isReviewCopy, spaced }
+
+  // Finds the spaces that the structure has lost, with the text layer of the open PDF.
+  async function findGaps(structure, base) {
+    const pages = new Set(Array.from(structure.content || [], (n) => n.anchor?.pageRects?.map((r) => r[0]) || []).flat());
+    const text = base && pages.size <= 80 && pageText(base);
+    if (!text) return undefined;
+    const refs = new Map(await Promise.all([...pages].map(async (i) => [i, await text.get(i).catch(() => null)])));
+    return (block) => block.pages.flatMap((i) => (refs.get(i)?.out.size ? missingSpaces(block.raw, refs.get(i)) : []));
+  }
 
   async function structureOf(item, view) {
     if (view?._structure) return view._structure;
@@ -76,17 +85,20 @@ function createPapers({ plan, segments }) {
     return reader ? reader.materialize() : null;
   }
 
-  async function load(item, view) {
-    if (cache.has(item.id)) return cache.get(item.id);
+  // `view` is the paper in Reading Mode and `base` in the PDF view, if it is open.
+  async function load(item, view, base) {
+    const known = cache.get(item.id);
+    if (known && (known.spaced || !base)) return known;
     const structure = item.isPDFAttachment() ? await structureOf(item, view).catch((e) => (Zotero.logError(e), null)) : null;
     let paper;
     if (structure) {
       const targets = plan(structure);
-      paper = { paragraphs: readParagraphs(structure, segments.buildSegments(structure, targets), segments, targets), isReviewCopy: targets.count > 0 };
+      const gapsOf = await findGaps(structure, base).catch((e) => (Zotero.logError(e), undefined));
+      paper = { paragraphs: readParagraphs(structure, segments.buildSegments(structure, targets), segments, targets, gapsOf), isReviewCopy: targets.count > 0, spaced: !!gapsOf };
     } else {
       // Books and web pages, or a PDF without structure: the text Zotero has indexed.
       const text = await item.attachmentText;
-      paper = { paragraphs: text ? [{ page: 0, text, reference: false }] : [], isReviewCopy: false };
+      paper = { paragraphs: text ? [{ page: 0, text, reference: false }] : [], isReviewCopy: false, spaced: true };
     }
     cache.set(item.id, paper);
     if (cache.size > 8) cache.delete(cache.keys().next().value);

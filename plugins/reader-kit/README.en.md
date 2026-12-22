@@ -38,15 +38,15 @@ For a program the settings show its version, its path and whether it is signed i
 
 Open it with the chat button in the toolbar. Drag its edge to change the width.
 
-**Chat.** Ask about the paper. Answers name the pages, and a click takes you there. Select text or enlarge an image and click **Ask AI** to take it into your question. A paper can have several chats, all stored on your computer.
+**Chat.** The paper you open is attached by itself, with its whole text. Answers name the pages, and a click takes you there.
 
-Below the question you choose:
+- **Select and ask.** A passage you select in the paper appears in the question box. Just type. To take several passages, click **Ask AI** in the popup to pin each one.
+- **Attachments.** Click the name of the paper to send only the pages nearby. The paper clip adds other papers, to compare them, or images, which you can also paste. **Ask AI** on an enlarged image attaches that image.
+- **Model and thinking** are chosen below the question. The models of Codex are read from the program itself, with your usual one first.
+- **Drawing.** Answers may include a sketch where it helps. It goes into your note with the answer.
+- **The gear** sets the language and length of the answers and wishes that go with every question, and shows which services are ready.
 
-- **Model.** All services that are set up. The models of Codex are read from the program itself, with your usual one first.
-- **Thinking.** Only the levels this model knows. More is slower.
-- **How much of the paper goes along.** All of it, the pages nearby, or only what you select. The pages and the length are shown.
-
-The gear sets the language and length of the answers and wishes that go with every question, and shows which services are ready. Below each answer you see the model, the pages and the time it took.
+Below each answer you see the model, the pages and the time it took. A paper can have several chats, all stored on your computer. **History** opens them.
 
 **Notes.** Type `# `, `- `, `1. ` or `> ` to format a line and `$formula$` for a formula. Select text for a toolbar, type `/` at the start of a line for more, or paste an image. Select text in the paper and click **Add to note** to quote it with its page, which leads back to the place. Notes are Zotero notes below the paper, so they are synced and found by search.
 
@@ -89,7 +89,7 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 
 ## Data and privacy
 
-- **What is sent.** Translation sends the title, the abstract and the paragraphs to translate. Chat sends the title, the authors, the text of the paper, your question and what you selected. Both go only to the service you chose.
+- **What is sent.** Translation sends the title, the abstract and the paragraphs to translate. Chat sends the attached papers (title, authors and text), your highlights and comments in the open one, what you selected and your question. A selection is not sent before you click Send. Both go only to the service you chose.
 - **Papers under review.** Papers with line numbers are usually confidential, so you are asked before their text is sent for the first time. With Ollama on your computer nothing leaves it, and you are not asked.
 - **Where it is kept.** Translations, glossaries, chats and reading places are in `reader-kit.sqlite` in the Zotero data directory, which is not part of Zotero sync. Notes are ordinary Zotero notes.
 - **Keys** are encrypted with the keychain of your system.
@@ -133,7 +133,7 @@ The example generator knows `inline` (every line numbered), `every5` (every fift
 ## Thanks
 
 - [Guzi Assistant](https://github.com/holamochi/Guzi-Assistant) and [Guzi Scholar](https://github.com/holamochi/Guzi-Scholar) (Apache-2.0): formats, undo and Markdown conversion of the note editor.
-- [Zusia](https://github.com/firekern/zusia) by Andrea Porcelli (MIT): how to find and start programs on this computer, and how to dock a column in the main window.
-- [KaTeX](https://katex.org) (MIT): formulas.
+- [Zusia](https://github.com/firekern/zusia) by Andrea Porcelli (MIT): how to find and start programs on this computer, how to dock a column in the main window, and the layout of the chat.
+- [KaTeX](https://katex.org) (MIT): formulas. [Phosphor Icons](https://phosphoricons.com) (MIT): icons of the sidebar.
 
 Their licences are in [assets/licenses/](assets/licenses/). The translation contains no code of [Bilingual Reader](https://github.com/quillamio/bilingual-reader) (AGPL-3.0). Using it taught us which problems a translation between paragraphs has to solve.

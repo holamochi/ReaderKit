@@ -214,7 +214,9 @@ const isOn = (name) => {
   return !!(options.enabled && options[name]);
 };
 
-const openSettings = () => Zotero.Utilities.Internal.openPreferences("reader-kit-pane");
+// A window that opens inside the answer to a promise blocks Zotero for good, so
+// it waits for a turn of its own.
+const openSettings = () => void Zotero.getMainWindow().setTimeout(() => Zotero.Utilities.Internal.openPreferences("reader-kit-pane"), 0);
 
 async function startup({ rootURI }) {
   active = true;
@@ -250,7 +252,7 @@ async function startup({ rootURI }) {
   });
   sidebar = assets.sidebar.createSidebar({
     rootURI,
-    papers: assets.paper.createPapers({ plan: cleanup.plan, segments }),
+    papers: assets.paper.createPapers({ plan: cleanup.plan, segments, pageText: spacing.pageText, missingSpaces: spacing.missingSpaces }),
     choosePages: assets.paper.choosePages,
     pageList: assets.paper.pageList,
     services,

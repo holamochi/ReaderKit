@@ -108,8 +108,8 @@ async function savePlace(paper, place) {
 
 // ---- chats ----
 async function listChats(paper) {
-  const rows = await (await open()).queryAsync("SELECT id, title FROM chats WHERE paper=? ORDER BY changed DESC", [paper]);
-  return Array.from(rows || [], ({ id, title }) => ({ id, title }));
+  const rows = await (await open()).queryAsync("SELECT id, title, changed FROM chats WHERE paper=? ORDER BY changed DESC", [paper]);
+  return Array.from(rows || [], ({ id, title, changed }) => ({ id, title, changed }));
 }
 
 async function createChat(paper, title) {

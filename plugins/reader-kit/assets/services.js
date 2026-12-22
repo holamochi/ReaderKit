@@ -203,7 +203,7 @@ async function streamText(service, { system, user, images = [], history = [] }, 
   const past = history.map((m) => ({ role: m.role, content: m.text }));
   // No sampling parameters: newer models reject them.
   const body = claude
-    ? { model: service.model, max_tokens: 32000, stream: true, system, messages: [...past, { role: "user", content: withImages(user, images, claude) }] }
+    ? { model: service.model, max_tokens: 32000, stream: true, system: system.length > 6000 ? [{ type: "text", text: system, cache_control: { type: "ephemeral" } }] : system, messages: [...past, { role: "user", content: withImages(user, images, claude) }] }
     : {
         model: service.model,
         stream: true,
