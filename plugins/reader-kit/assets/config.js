@@ -20,7 +20,7 @@ function createConfig({ branch, services, store }) {
     const saved = readAll()[id] || {};
     const base = saved.base || provider.base;
     const name = provider.name || base.replace(/^https?:\/\//, "").split("/")[0];
-    return { id, name, base, format: saved.format || provider.format || "openai", model: saved.model || "", models: saved.models || [], needsKey: !provider.local && !provider.tool && id !== "custom", tool: provider.tool, prefer: provider.prefer };
+    return { id, name, base, format: saved.format || provider.format || "openai", model: saved.model || "", models: saved.models || [], effort: saved.effort || "", needsKey: !provider.local && !provider.tool && id !== "custom", tool: provider.tool, prefer: provider.prefer };
   }
 
   function update(id, changes) {

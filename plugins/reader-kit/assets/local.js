@@ -3,9 +3,17 @@
 // Finding and starting them follows Zusia by Andrea Porcelli (MIT License, see
 // licenses/zusia.txt). They get a prompt and return text. They cannot use tools.
 var TOOLS = {
-  claude: { name: "Claude Code", company: "Anthropic", command: "claude", models: ["opus", "sonnet", "haiku"], signIn: "claude auth login", npm: ["node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"] },
-  codex: { name: "Codex", company: "OpenAI", command: "codex", models: [], signIn: "codex login", npm: ["node_modules", "@openai", "codex", "bin", "codex.js"] },
+  claude: { name: "Claude Code", company: "Anthropic", command: "claude", signIn: "claude auth login", npm: ["node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"] },
+  codex: { name: "Codex", company: "OpenAI", command: "codex", signIn: "codex login", npm: ["node_modules", "@openai", "codex", "bin", "codex.js"] },
 };
+// Claude Code takes short names for its newest models.
+const CLAUDE_MODELS = [
+  { id: "", name: "", note: "" },
+  { id: "opus", name: "Opus", note: "" },
+  { id: "sonnet", name: "Sonnet", note: "" },
+  { id: "haiku", name: "Haiku", note: "" },
+  { id: "fable", name: "Fable", note: "" },
+].map((m) => ({ ...m, efforts: ["low", "medium", "high", "xhigh", "max"], usualEffort: "" }));
 const { Subprocess } = ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
 
 class ToolError extends Error {
@@ -163,13 +171,45 @@ async function runCommand(path, args, env, { input = "", onLine, job = {}, limit
   }
 }
 
-const known = new Map(); // which tools were found
-async function hasTool(id) {
-  if (!known.get(id)) known.set(id, await findTool(id, await environment()).then(() => true, () => false));
-  return known.get(id);
+// [{ id, name, note, efforts, usualEffort }] of a tool, the user's own choice first.
+async function toolModels(id) {
+  if (id === "claude") return CLAUDE_MODELS;
+  const env = await environment();
+  const path = await findTool(id, env);
+  const { stdout } = await runCommand(path, ["debug", "models"], env, { limit: 10000 });
+  const { model } = await codexSettings(env);
+  return readCodexModels(stdout, model);
+}
+
+function readCodexModels(json, own) {
+  let list = [];
+  try {
+    list = JSON.parse(json).models || [];
+  } catch (e) {}
+  const models = list
+    .filter((m) => m.slug && (m.visibility === "list" || m.slug === own))
+    .sort((a, b) => (b.slug === own) - (a.slug === own) || (a.priority ?? 99) - (b.priority ?? 99))
+    .map((m) => ({ id: m.slug, name: m.display_name || m.slug, note: m.description || "", efforts: (m.supported_reasoning_levels || []).map((l) => l.effort).filter((e) => /^(low|medium|high|xhigh|max)$/.test(e)), usualEffort: m.default_reasoning_level || "", own: m.slug === own }));
+  // An older Codex cannot list its models. It still has a usual one.
+  return models.length ? models : [{ id: own, name: own, note: "", efforts: ["low", "medium", "high"], usualEffort: "", own: true }];
+}
+
+// inspectTool() and toolModels() together, remembered for a minute.
+const known = new Map();
+function toolState(id) {
+  const old = known.get(id);
+  if (old && Date.now() - old.at < 60000) return old.state;
+  const state = Promise.all([inspectTool(id), toolModels(id)]).then(
+    ([{ version, signedIn, path }, models]) => ({ installed: true, version, signedIn, path, models }),
+    () => ({ installed: false, version: "", signedIn: false, path: "", models: [] }),
+  );
+  known.set(id, { at: Date.now(), state });
+  return state;
 }
 
 // { path, version, signedIn } of an installed tool. Throws a ToolError "missing".
+const forgetTools = () => known.clear(); // after signing in, for example
+
 async function inspectTool(id) {
   const env = await environment();
   const path = await findTool(id, env);
@@ -184,7 +224,7 @@ async function inspectTool(id) {
   return { path, version: version.stdout.match(/\d+(?:\.\d+)+/)?.[0] || "", signedIn };
 }
 
-function claudeArguments(model, system) {
+function claudeArguments(model, system, effort) {
   return [
     "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
     // No tools, servers or saved sessions: the text of a paper must not start anything.
@@ -192,6 +232,7 @@ function claudeArguments(model, system) {
     // The user's settings stay, because the proxy or another provider can be in there.
     "--setting-sources=user", "--settings", JSON.stringify({ disableAllHooks: true }),
     ...(model ? ["--model", model] : []),
+    ...(effort ? ["--effort", effort] : []),
     "--system-prompt", system,
   ];
 }
@@ -200,14 +241,14 @@ function claudeArguments(model, system) {
 // text of a paper could ask it to. Without these parts every such call fails.
 const CODEX_OFF = ["shell_tool", "unified_exec", "code_mode_host", "apps", "plugins", "browser_use", "browser_use_external", "computer_use", "multi_agent", "image_generation", "hooks", "tool_suggest"];
 
-function codexArguments(model, images, { model: usual, provider }) {
+function codexArguments(model, images, { model: usual, provider }, effort) {
   return [
     "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
     // The user's settings bring servers with tools of their own. They are only
     // needed when they name another provider.
     ...(provider ? ["-c", "notify=[]"] : ["--ignore-user-config", "--ignore-rules"]),
     ...CODEX_OFF.flatMap((name) => ["--disable", name]),
-    "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="low"',
+    "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", `model_reasoning_effort="${effort || "low"}"`,
     ...(model || usual ? ["-m", model || usual] : []),
     ...images.map((path) => "--image=" + path),
     "-",
@@ -235,13 +276,20 @@ function readToolLine(id, line) {
     if (delta?.type === "text_delta") return { text: delta.text };
     if (e?.type === "result" && e.is_error) return { error: String(e.result || (e.errors || []).join(" ") || "error") };
     if (e?.type === "stream_event" && e.event?.delta?.stop_reason === "refusal") return { error: "refusal" };
+    if (e?.type === "system" && e.model) return { info: { model: e.model } };
+    if (e?.type === "result" && e.usage) return { info: usageOf(e.usage) };
     return {};
   }
   if (e?.type === "item.completed" && e.item?.type === "agent_message") return { text: e.item.text };
   if (e?.type === "turn.failed") return { error: String(e.error?.message || "failed") };
   if (e?.type === "error") return { error: String(e.message || "error") };
+  if (e?.type === "turn.completed" && e.usage) return { info: usageOf(e.usage) };
   return {};
 }
+
+const usageOf = (u) => ({ input: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), output: u.output_tokens || 0 });
+
+const codexSettings = async (env) => readCodexSettings(await IOUtils.readUTF8(join(env.CODEX_HOME || join(homeOf(env), ".codex"), "config.toml")).catch(() => ""));
 
 function toolProblem(message) {
   if (/not logged in|\/login|auth login|failed to authenticate|log ?in again|invalid api key|unauthori[sz]ed|401|authentication/i.test(message)) return "signin";
@@ -253,7 +301,7 @@ function toolProblem(message) {
 }
 
 // Sends a prompt and reports the answer as it arrives. `images` are data URLs.
-async function askTool({ tool: id, model }, { system, user, images = [] }, onText, job = {}) {
+async function askTool({ tool: id, model, effort }, { system, user, images = [] }, onText, job = {}) {
   const env = await environment();
   const path = await findTool(id, env);
   const files = [];
@@ -268,15 +316,12 @@ async function askTool({ tool: id, model }, { system, user, images = [] }, onTex
     const onLine = (line) => {
       const found = readToolLine(id, line);
       if (found.error) error = found.error;
+      if (found.info) job.info = { ...job.info, ...found.info };
       if (!found.text) return;
       answered = true;
       onText(found.text);
     };
-    let args = claudeArguments(model, system);
-    if (id === "codex") {
-      const file = join(env.CODEX_HOME || join(homeOf(env), ".codex"), "config.toml");
-      args = codexArguments(model, files, readCodexSettings(await IOUtils.readUTF8(file).catch(() => "")));
-    }
+    const args = id === "claude" ? claudeArguments(model, system, effort) : codexArguments(model, files, await codexSettings(env), effort);
     const input = id === "claude" ? user : system + "\n\nAnswer directly. Do not run commands and do not read files.\n\n---\n\n" + user;
     const { stderr, exitCode } = await runCommand(path, args, env, { input, onLine, job, limit: 180000 });
     if (error || (exitCode !== 0 && !answered)) {

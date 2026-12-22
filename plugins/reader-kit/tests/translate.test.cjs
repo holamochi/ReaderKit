@@ -3,7 +3,7 @@ const test = require("node:test"),
 const load = (name, names) =>
   new Function(require("node:fs").readFileSync(`${__dirname}/../assets/${name}.js`, "utf8") + `;return {${names}}`)();
 const S = load("segments", "buildSegments,segmentText,needsTranslation,commonWords,problemWith,lostNumbers");
-const N = load("services", "PROVIDERS,ServiceError,readBase,sseParser,readDelta,segmentParser,readError,writePrompt,NO_CHAT");
+const N = load("services", "PROVIDERS,ServiceError,readBase,sseParser,readDelta,segmentParser,readError,writePrompt,NO_CHAT,readInfo");
 
 const p = (text, more = {}) => ({ type: "paragraph", content: [].concat(text).map((t) => ({ text: t })), ...more });
 const none = () => ({ hidden: new Map(), texts: new Set(), joins: [] });
@@ -134,6 +134,13 @@ test("events of the Claude format", () => {
   assert.throws(() => read({ type: "error", error: { type: "overloaded_error", message: "x" } }), { kind: "rate" });
 });
 
+test("model and usage are read from both formats", () => {
+  const read = (e) => N.readInfo(JSON.stringify(e));
+  assert.deepEqual(read({ model: "gull", choices: [], usage: { prompt_tokens: 5, completion_tokens: 3 } }), { model: "gull", input: 5, output: 3 });
+  assert.deepEqual(read({ type: "message_start", message: { model: "river", usage: { input_tokens: 4, cache_read_input_tokens: 6, output_tokens: 1 } } }), { model: "river", input: 10, output: 1 });
+  assert.deepEqual(N.readInfo("[DONE]"), {});
+});
+
 test("errors are told apart", () => {
   const kind = (status, message = "") => N.readError(status, JSON.stringify({ error: { message } })).kind;
   assert.equal(kind(401), "key");
@@ -159,7 +166,7 @@ test("models that cannot translate are set apart", () => {
 });
 
 test("output of Claude Code and Codex", () => {
-  const L = new Function("ChromeUtils", require("node:fs").readFileSync(__dirname + "/../assets/local.js", "utf8") + ";return {readToolLine,toolProblem,claudeArguments,codexArguments,readCodexSettings}")({ importESModule: () => ({}) });
+  const L = new Function("ChromeUtils", require("node:fs").readFileSync(__dirname + "/../assets/local.js", "utf8") + ";return {readToolLine,toolProblem,claudeArguments,codexArguments,readCodexSettings,readCodexModels}")({ importESModule: () => ({}) });
   const read = (id, e) => L.readToolLine(id, JSON.stringify(e));
   assert.deepEqual(read("claude", { type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "河" } } }), { text: "河" });
   assert.deepEqual(read("claude", { type: "result", is_error: true, result: "Not logged in · Please run /login" }), { error: "Not logged in · Please run /login" });
@@ -171,6 +178,12 @@ test("output of Claude Code and Codex", () => {
   const own = L.readCodexSettings('model = "gull-2"\nnotify = ["x"]\n[mcp_servers.a]\nmodel_provider = "no"\n');
   assert.deepEqual(own, { model: "gull-2", provider: "" });
   const args = L.codexArguments("", [], own).join(" ");
+  assert.match(L.codexArguments("", [], own, "high").join(" "), /model_reasoning_effort="high"/);
+  const catalog = JSON.stringify({ models: [{ slug: "a", display_name: "A", visibility: "list", priority: 2, supported_reasoning_levels: [{ effort: "low" }, { effort: "ultra" }] }, { slug: "h", visibility: "hide" }, { slug: "gull-2", visibility: "hide", priority: 9 }, { slug: "b", visibility: "list", priority: 1 }] });
+  assert.deepEqual(L.readCodexModels(catalog, "gull-2").map((m) => m.id), ["gull-2", "b", "a"]);
+  assert.deepEqual(L.readCodexModels(catalog, "").at(-1).efforts, ["low"]);
+  assert.equal(L.readCodexModels("not json", "gull-2")[0].id, "gull-2");
+  assert.deepEqual(read("codex", { type: "turn.completed", usage: { input_tokens: 10, output_tokens: 2 } }), { info: { input: 10, output: 2 } });
   assert.match(args, /--ignore-user-config .*--disable shell_tool .*-m gull-2/);
   assert.doesNotMatch(L.codexArguments("", [], { model: "", provider: "river" }).join(" "), /ignore-user-config/);
 });

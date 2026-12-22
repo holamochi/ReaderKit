@@ -270,12 +270,15 @@ async function startup({ rootURI }) {
     providers: services.PROVIDERS,
     destination: services.destination,
     tools: assets.local.TOOLS,
-    inspectTool: assets.local.inspectTool,
+    toolState: assets.local.toolState,
     stream: services.streamText,
     languages: Object.keys(services.LANGUAGES),
     hasKey: store.hasKey,
     saveKey: store.saveKey,
-    modelsChanged: () => sidebar.modelsChanged(),
+    modelsChanged() {
+      assets.local.forgetTools();
+      sidebar.modelsChanged();
+    },
     explain: (e, name) => assets.translate.explain(e, name),
     plugins: assets.plugins.createPluginManager({ AddonManager, isOn, icon: rootURI + "assets/plugins.svg" }),
     findSpacingPlugin: () => AddonManager.getAddonByID(spacingPlugin),

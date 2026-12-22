@@ -82,6 +82,7 @@ window.ReaderKitSettings = {
 
     service.addEventListener("change", () => {
       config.set("service", service.value);
+      Zotero.ReaderKit.modelsChanged();
       this.showService().catch(Zotero.logError);
     });
     const save = (field, name) =>
@@ -97,7 +98,10 @@ window.ReaderKitSettings = {
       const own = e.target.value === "…";
       this.find("model-name").hidden = !own;
       if (own) this.find("model-name").focus();
-      else config.update(service.value, { model: e.target.value });
+      else {
+        config.update(service.value, { model: e.target.value });
+        Zotero.ReaderKit.modelsChanged();
+      }
       this.showResult("");
     });
     this.find("check").addEventListener("click", () => this.check());
@@ -126,7 +130,7 @@ window.ReaderKitSettings = {
 
   // What was found of Claude Code or Codex, and what is missing.
   async showTool(service) {
-    const { inspectTool, tools } = Zotero.ReaderKit;
+    const { toolState, tools } = Zotero.ReaderKit;
     const { signIn } = tools[service.tool];
     const status = this.find("tool");
     const tell = (text, state) => {
@@ -135,24 +139,28 @@ window.ReaderKitSettings = {
       status.dataset.state = state;
     };
     tell(this.say("正在查找…", "Looking…"), "");
-    try {
-      const { path, version, signedIn } = await inspectTool(service.tool);
+    const { installed, path, version, signedIn, models } = await toolState(service.tool);
+    if (installed) {
       const what = `${service.name} ${version}`.trim();
+      if (this.find("service").value === service.id) this.showModels(service, models);
       if (signedIn === false) tell(this.say(`${what} 已安装，但没有登录或登录已过期。请在终端运行 ${signIn}。位置：${path}`, `${what} is installed but not signed in. Run ${signIn} in a terminal. Path: ${path}`), "bad");
       else tell(this.say(`${what}，已登录。位置：${path}`, `${what}, signed in. Path: ${path}`), "good");
-    } catch (e) {
+    } else {
       tell(this.say(`没有找到 ${service.name}。安装后重新打开这个页面。`, `${service.name} was not found. Install it, then open this page again.`), "bad");
     }
   },
 
-  showModels(service) {
+  // The models of Claude Code and Codex come from the program itself.
+  showModels(service, toolModels) {
     const { option } = this;
     const list = this.find("model");
     const { model = "", models = [] } = service || {};
     const known = models.includes(model);
     if (service?.tool) {
-      const names = [...new Set(["", ...Zotero.ReaderKit.tools[service.tool].models, model])];
-      list.replaceChildren(...names.map((m) => option(m, m || this.say("用程序自己的设置", "As set in the program"))), option("…", this.say("手动填写…", "Type a name…")));
+      if (!toolModels) return void Zotero.ReaderKit.toolState(service.tool).then(({ models }) => this.find("service").value === service.id && this.showModels(service, models));
+      const found = toolModels.filter((m) => m.id);
+      if (model && !found.some((m) => m.id === model)) found.push({ id: model, name: model });
+      list.replaceChildren(option("", this.say("用程序自己的设置", "As set in the program")), ...found.map((m) => option(m.id, m.name)), option("…", this.say("手动填写…", "Type a name…")));
       list.value = model;
       this.find("model-name").hidden = true;
       return;

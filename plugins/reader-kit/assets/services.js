@@ -76,6 +76,21 @@ function readDelta(data) {
   return e.choices?.[0]?.delta?.content || "";
 }
 
+// The model that answers and what was used, as far as an event tells it.
+function readInfo(data) {
+  if (data === "[DONE]") return {};
+  const e = JSON.parse(data);
+  const info = {};
+  const model = e.message?.model || e.model;
+  const usage = e.message?.usage || e.usage;
+  if (model) info.model = model;
+  const input = usage?.prompt_tokens ?? (usage?.input_tokens !== undefined ? usage.input_tokens + (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0) : undefined);
+  const output = usage?.completion_tokens ?? usage?.output_tokens;
+  if (input) info.input = input;
+  if (output) info.output = output;
+  return info;
+}
+
 // <t id="3">…</t>. Reports a segment while it grows and once it is closed.
 function segmentParser({ progress, done }) {
   let buffer = "";
@@ -198,11 +213,15 @@ async function streamText(service, { system, user, images = [], history = [] }, 
           { role: "user", content: withImages(user, images, claude) },
         ],
       };
+  // Only when it was chosen, because not every model knows it.
+  if (service.effort && claude) body.output_config = { effort: service.effort };
+  else if (service.effort) body.reasoning_effort = service.effort;
   const options = { method: "POST", headers: headersOf(service, service.key), body: JSON.stringify(body) };
   return request(base + (claude ? "/v1/messages" : "/chat/completions"), options, job, async (response, alive) => {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     const push = sseParser((data) => {
+      job.info = { ...job.info, ...readInfo(data) };
       const text = readDelta(data);
       if (text) onText(text);
     });
@@ -220,8 +239,7 @@ const NO_CHAT = /embed|rerank|whisper|tts|asr|speech|audio|image|video|ocr|bge-|
 
 // All models of a service: [usable, other].
 async function listModels(service, job = {}) {
-  // "" stands for the model chosen in the tool itself.
-  if (service.tool) return [["", ...local.TOOLS[service.tool].models], []];
+  if (service.tool) return [(await local.toolModels(service.tool)).map((m) => m.id), []];
   const { base } = readBase(service.base);
   const url = base + (service.format === "claude" ? "/v1/models?limit=1000" : "/models");
   const list = await request(url, { headers: headersOf(service, service.key) }, job, (r) => r.json(), 20000);

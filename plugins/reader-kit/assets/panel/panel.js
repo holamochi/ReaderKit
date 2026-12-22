@@ -130,6 +130,7 @@ function drawMessage(message, index) {
   if (message.failed) body.textContent = message.text;
   else body.innerHTML = renderAnswer(message.text);
   el.append(body);
+  if (message.meta) el.append(drawMeta(message.meta));
   const tools = make("div", { className: "tools" });
   const add = (label, action) => {
     const button = make("button", { textContent: label });
@@ -154,6 +155,19 @@ function drawMessage(message, index) {
   if (index === chat.messages.length - 1) add(message.failed ? say("重试", "Retry") : say("重新回答", "Answer again"), () => answerAgain());
   el.append(tools);
   return el;
+}
+
+// What an answer was made with: model, thinking, pages, time and tokens.
+function drawMeta({ service, model, effort, pages, all, seconds, input, output, exact }) {
+  const k = (n) => (n < 1000 ? String(n) : zh && n >= 10000 ? (n / 10000).toFixed(1) + " 万" : (n / 1000).toFixed(1) + "k");
+  const parts = [
+    `${service} · ${model}`,
+    effort && say("思考", "thinking ") + effortName(effort),
+    all ? say("带了全文", "whole paper") : pages ? say(`带了第 ${pages} 页`, `pages ${pages}`) : say("只带了选中内容", "selection only"),
+    seconds && say(`${seconds} 秒`, `${seconds} s`),
+    input && say(`输入 ${k(input)}、输出 ${k(output)} tokens`, `${k(input)} in, ${k(output)} out`),
+  ];
+  return make("div", { className: "meta", textContent: parts.filter(Boolean).join(" · "), title: exact || "" });
 }
 
 // The HTML of an answer as blocks of a note.
@@ -194,7 +208,7 @@ async function send(text = $("question").value.trim(), more = {}) {
 // Sends a question. The plugin answers with events until "chat.done".
 async function ask(question, more = {}) {
   showNotice("");
-  const reply = await call("chat.send", { chat: chat.id, model: $("model").value, ...question, ...more });
+  const reply = await call("chat.send", { chat: chat.id, model: $("model").value, effort: $("effort").value, scope: $("scope").value, ...question, ...more });
   if (reply.problem === "service")
     return showNotice(say("还没有可用的模型服务。", "No model service is set up yet."), [[say("打开设置", "Open Settings"), () => call("settings")]]);
   if (reply.problem === "consent")
@@ -216,7 +230,6 @@ async function ask(question, more = {}) {
     $("chats").value = reply.chat;
     $("delete-chat").hidden = false;
   }
-  if (reply.partial) showNotice(reply.partial);
   waitForAnswer();
 }
 
@@ -243,21 +256,125 @@ function onDelta({ chat: id, text }) {
   }, 80);
 }
 
-function onDone({ chat: id, text, failed, problem }) {
+function onDone({ chat: id, text, meta, failed, problem }) {
   if (!answering || answering.chat !== id) return;
   answering = null;
   setBusy(false);
-  if (text) chat.messages.push({ role: "assistant", text });
+  if (text) chat.messages.push({ role: "assistant", text, meta });
   if (failed) chat.messages.push({ role: "assistant", text: failed, failed: true });
   drawLog();
   if (problem === "settings") showNotice(failed, [[say("打开设置", "Open Settings"), () => call("settings")]]);
 }
 
+// ---- model, thinking, scope ----
+let models = { groups: [], chosen: "" };
+const EFFORTS = { low: ["低", "low"], medium: ["中", "medium"], high: ["高", "high"], xhigh: ["很高", "very high"], max: ["最高", "highest"] };
+const effortName = (e) => (EFFORTS[e] ? say(...EFFORTS[e]) : e);
+const modelOf = (value) => models.groups.flatMap((g) => g.models).find((m) => m.value === value);
+const option = (value, textContent, more = {}) => make("option", { value, textContent, ...more });
+
 async function loadModels() {
-  const { list, chosen } = await call("models");
-  $("model").replaceChildren(...list.map((m) => make("option", { value: m.value, textContent: m.label })), make("option", { value: "settings", textContent: say("设置服务…", "Set up services…") }));
-  if (chosen) $("model").value = chosen;
+  if (!models.groups.length) $("model").replaceChildren(option("", say("正在读取模型…", "Reading models…")));
+  models = await call("models");
+  const missing = { signin: say("未登录", "not signed in"), key: say("没填密钥", "no key") };
+  $("model").replaceChildren(
+    ...models.groups.map((group) =>
+      make(
+        "optgroup",
+        { label: group.name + (missing[group.state] ? `（${missing[group.state]}）` : "") },
+        ...group.models.map((m) => option(m.value, m.name + (m.own ? say("（你的默认）", " (your usual one)") : ""), { disabled: group.state !== "ready", title: m.note })),
+      ),
+    ),
+    make("optgroup", { label: "—" }, option("settings", say("添加服务或密钥…", "Add a service or key…"))),
+  );
+  $("model").value = models.chosen;
+  showEfforts();
+  await showContext();
+  if (!$("settings").hidden) await showOptions();
 }
+
+function showEfforts() {
+  const model = modelOf($("model").value);
+  const usual = model?.usualEffort ? say(`默认（${effortName(model.usualEffort)}）`, `usual (${effortName(model.usualEffort)})`) : say("默认", "usual");
+  $("effort").replaceChildren(option("", say("思考：", "Thinking: ") + usual), ...(model?.efforts || []).map((e) => option(e, say("思考：", "Thinking: ") + effortName(e))));
+  $("effort").value = model?.efforts.includes(models.effort) ? models.effort : "";
+  $("model").title = [models.groups.find((g) => g.models.includes(model))?.name, model?.note].filter(Boolean).join(" · ");
+}
+
+let context = null;
+const size = (n) => (zh ? (n < 10000 ? `${n} 字符` : `${(n / 10000).toFixed(1)} 万字符`) : `${Math.round(n / 1000)}k characters`);
+async function showContext() {
+  const mine = paper;
+  const next = await call("context", { model: $("model").value });
+  if (mine !== paper) return;
+  context = next;
+  const { all, near, hasText } = context;
+  const list = hasText
+    ? [
+        option("all", all.partial ? say(`第 ${all.pages} 页，全文放不下（${size(all.characters)}）`, `Pages ${all.pages}, all that fits (${size(all.characters)})`) : say(`带上全文（${size(all.characters)}）`, `Whole paper (${size(all.characters)})`)),
+        option("near", say(`只带附近第 ${near.pages} 页（${size(near.characters)}）`, `Pages ${near.pages} nearby (${size(near.characters)})`)),
+      ]
+    : [];
+  $("scope").replaceChildren(...list, option("selection", say("只带选中的内容", "Only what I select")));
+  $("scope").value = hasText ? models.scope : "selection";
+  if (!$("scope").value) $("scope").value = "all";
+}
+
+// ---- wishes for the answers ----
+async function showOptions() {
+  const { chatLanguage, chatDetail, chatInstructions } = await call("options");
+  const choice = (label, name, value, list) => {
+    const select = make("select", {}, ...list.map(([v, text]) => option(v, text)));
+    select.value = value;
+    select.addEventListener("change", () => call("option", { name, value: select.value }));
+    return make("label", {}, label, select);
+  };
+  const wishes = make("textarea", { rows: 3, value: chatInstructions, placeholder: say("例如：我做生物方向，少用计算机术语；关键结论加粗。", "For example: I am a biologist, avoid computing jargon. Set key findings in bold.") });
+  wishes.addEventListener("change", () => call("option", { name: "chatInstructions", value: wishes.value.trim() }));
+  const state = { ready: say("可以使用", "ready"), key: say("还没填 API 密钥", "no API key yet") };
+  const services = models.groups.map((g) => {
+    const text = make("span", {}, make("strong", { textContent: g.name }), " " + (g.version || "") + " · ");
+    if (g.state === "signin") text.append(say("没有登录，请在终端运行 ", "not signed in. Run in a terminal: "), make("code", { textContent: g.hint }));
+    else text.append(state[g.state]);
+    return make("li", { className: g.state === "ready" ? "" : "off" }, text);
+  });
+  const manage = make("button", { type: "button", textContent: say("管理服务和密钥…", "Manage services and keys…") });
+  manage.addEventListener("click", () => call("settings"));
+  const target = context?.host ? (context.isLocal ? say("当前模型在这台电脑上运行，内容不会离开电脑。", "This model runs on your computer. Nothing leaves it.") : say(`提问时，你的问题和所选范围的论文内容会发送到 ${context.host}。`, `Your question and the chosen part of the paper go to ${context.host}.`)) : "";
+  $("settings").replaceChildren(
+    make("h2", { textContent: say("回答方式", "Answers") }),
+    choice(say("语言", "Language"), "chatLanguage", chatLanguage, [["", say("跟随提问", "As the question")], ["zh-CN", "简体中文"], ["en", "English"]]),
+    choice(say("详细程度", "Length"), "chatDetail", chatDetail, [["", say("按问题决定", "As needed")], ["short", say("简短", "Short")], ["long", say("详细", "Detailed")]]),
+    make("p", { textContent: say("额外要求（每次提问都会带上）", "Other wishes, sent with every question") }),
+    wishes,
+    make("h2", { textContent: say("服务", "Services") }),
+    make("ul", {}, ...services),
+    manage,
+    make("p", { textContent: target }),
+  );
+}
+
+$("options").title = say("回答方式和服务", "Answers and services");
+$("options").addEventListener("click", () =>
+  run(async () => {
+    $("settings").hidden = !$("settings").hidden;
+    $("options").classList.toggle("on", !$("settings").hidden);
+    if (!$("settings").hidden) await showOptions();
+  }),
+);
+$("effort").title = say("思考强度：越高越仔细，也越慢", "How long the model thinks. More is slower");
+$("scope").title = say("提问时带上论文的哪些内容", "Which part of the paper goes along");
+$("effort").addEventListener("change", (e) => {
+  models.effort = e.target.value;
+  call("effort", { value: e.target.value });
+});
+$("scope").addEventListener("change", (e) => {
+  models.scope = e.target.value;
+  call("scope", { value: e.target.value });
+});
+// The pages near the current one change while reading.
+$("scope").addEventListener("mousedown", () => run(showContext));
+$("question").addEventListener("focus", () => paper && run(showContext));
 
 const resize = () => {
   $("question").style.height = "";
@@ -287,10 +404,16 @@ $("delete-chat").addEventListener("click", () =>
 );
 $("model").addEventListener("change", (e) => {
   if (e.target.value === "settings") {
-    run(loadModels);
+    e.target.value = models.chosen;
     return void call("settings");
   }
+  models.chosen = e.target.value;
   call("model", { value: e.target.value });
+  showEfforts();
+  run(async () => {
+    await showContext();
+    if (!$("settings").hidden) await showOptions();
+  });
 });
 $("log").addEventListener("click", (e) => {
   const link = e.target.closest("a[href]");
@@ -392,6 +515,7 @@ const events = {
     attached = [];
     drawAttached();
     setBusy(false);
+    context = null;
     note = null;
     if (!paper) return;
     await Promise.all([loadChats(), loadNotes(), loadModels()]);

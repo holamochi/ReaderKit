@@ -40,6 +40,14 @@ Open it with the chat button in the toolbar. Drag its edge to change the width.
 
 **Chat.** Ask about the paper. Answers name the pages, and a click takes you there. Select text or enlarge an image and click **Ask AI** to take it into your question. A paper can have several chats, all stored on your computer.
 
+Below the question you choose:
+
+- **Model.** All services that are set up. The models of Codex are read from the program itself, with your usual one first.
+- **Thinking.** Only the levels this model knows. More is slower.
+- **How much of the paper goes along.** All of it, the pages nearby, or only what you select. The pages and the length are shown.
+
+The gear sets the language and length of the answers and wishes that go with every question, and shows which services are ready. Below each answer you see the model, the pages and the time it took.
+
 **Notes.** Type `# `, `- `, `1. ` or `> ` to format a line and `$formula$` for a formula. Select text for a toolbar, type `/` at the start of a line for more, or paste an image. Select text in the paper and click **Add to note** to quote it with its page, which leads back to the place. Notes are Zotero notes below the paper, so they are synced and found by search.
 
 ## Reading
@@ -93,7 +101,7 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 - The sidebar is available in tabs of the main window, not for papers in a window of their own.
 - Scanned PDFs have no text to translate or to ask about. PDFs with a garbled text layer cannot be translated either. The plugin tells you so.
 - Formulas on lines of their own are images and are not translated. Paragraphs translated after you used Find are only found once you reopen Reading Mode.
-- For a very long paper, chat takes the beginning and the pages around the current one first, then the rest in order, and tells you which pages were sent. Models on your computer have less room.
+- For a very long paper, chat takes the beginning and the pages around the current one first, then the rest in order, and shows which pages before you ask. Models on your computer have less room.
 - Now and then two short paragraphs may be joined by mistake. A sentence with a formula in it keeps its order.
 - The saved text of a highlight across a joined place can contain an empty line. If a figure, table or footnote stood in between, the highlight in the PDF covers that as well. Highlight both parts separately to avoid it.
 - Text shown in place of an image only has the formatting that Zotero recognised, so italics can be missing. A table with very narrow gaps and a number beside every row may still be shown as text.
