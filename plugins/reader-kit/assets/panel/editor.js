@@ -173,7 +173,9 @@ function createEditor(editor, { say, onChange, saveImage, loadImage, onLink }) {
     const before = range.cloneRange();
     before.selectNodeContents(block);
     before.setEnd(range.endContainer, range.endOffset);
-    const kind = markdownBlockRule(before.toString());
+    // Chinese input methods type these signs in full width.
+    const typed = before.toString().replace(/[＃》【】－＊]/g, (c) => ({ "＃": "#", "》": ">", "【": "[", "】": "]", "－": "-", "＊": "*" })[c]);
+    const kind = markdownBlockRule(typed);
     if (!kind) return false;
     convertBlock(kind, block, block.textContent.slice(before.toString().length).trim());
     return true;
@@ -348,7 +350,7 @@ function createEditor(editor, { say, onChange, saveImage, loadImage, onLink }) {
   });
   editor.addEventListener("beforeinput", (e) => {
     // Not in keydown: with an input method, the key of a space is not a space there.
-    if (e.inputType === "insertText" && e.data === " " && applyRule()) return e.preventDefault();
+    if (e.inputType === "insertText" && /^[ \u3000]$/.test(e.data) && applyRule()) return e.preventDefault();
     if (e.inputType !== "historyUndo" && e.inputType !== "historyRedo") return;
     e.preventDefault();
     if (stepHistory(history, editor, e.inputType === "historyUndo" ? -1 : 1)) onChange();
@@ -460,9 +462,17 @@ function createEditor(editor, { say, onChange, saveImage, loadImage, onLink }) {
     load,
     // The same note, changed elsewhere. The caret stays where it was.
     reload(html) {
-      const caret = document.activeElement === editor && caretOffsets(editor);
+      const selection = getSelection();
+      const inside = document.activeElement === editor && selection.rangeCount && editor.contains(selection.anchorNode);
+      // Which block and how far into it. Letters alone do not tell empty lines apart.
+      const index = inside ? Array.from(editor.children).findIndex((block) => block.contains(selection.anchorNode)) : -1;
+      const caret = index >= 0 && caretOffsets(editor.children[index]);
       load(html);
-      if (caret) restoreCaret(editor, caret);
+      const block = caret && editor.children[Math.min(index, editor.children.length - 1)];
+      if (!block) return;
+      if (block.textContent) restoreCaret(block, caret);
+      else placeCaret(block, false);
+      lastBlock = currentBlock(editor);
     },
     // The caret in the first line, not beside it.
     focus() {

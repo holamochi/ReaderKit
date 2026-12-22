@@ -38,7 +38,9 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   const answers = new Map(); // chat id -> { job, text }
   const buttons = new Map(); // reader -> toolbar button
   let observers = [];
-  let ownSave = 0; // id of a note that is being saved from here
+  const known = new Map(); // id of a note -> its text as the page knows it
+  // Zotero adds line breaks around the blocks of a note after saving it.
+  const textOf = (note) => note.getNote().replace(/\s*\n\s*/g, "").replace(/>\s+</g, "><").trim();
   let making = 0; // notes that are being made from here
 
   const run = async (action) => {
@@ -564,6 +566,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     const note = await Zotero.Items.getAsync(id);
     await note.loadDataType("note");
     dock.noteID = id;
+    known.set(id, textOf(note));
     return { id, html: note.getNote() };
   }
 
@@ -590,6 +593,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     } finally {
       making--;
     }
+    known.set(note.id, textOf(note));
     if (dock.item?.id === itemID) dock.noteID = note.id;
     return { id: note.id, title: noteTitle(note) };
   }
@@ -597,13 +601,10 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   async function saveNote({ id, html }) {
     const note = await Zotero.Items.getAsync(id);
     if (!note || note.deleted) return { gone: true };
-    ownSave = id;
-    try {
-      note.setNote(html);
-      await note.saveTx();
-    } finally {
-      ownSave = 0;
-    }
+    note.setNote(html);
+    // Zotero tells about this change as well, sometimes only later.
+    known.set(id, textOf(note));
+    await note.saveTx();
     return { title: noteTitle(note) };
   }
 
@@ -706,9 +707,12 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
         notify: async (event, type, ids) => {
           for (const dock of docks.values()) {
             if (!dock.reader || dock.box.hidden) continue;
-            if (event === "modify" && ids.includes(dock.noteID) && ownSave !== dock.noteID) {
+            if (event === "modify" && ids.includes(dock.noteID)) {
               const note = Zotero.Items.get(dock.noteID);
-              if (note && !note.deleted) send(dock, "noteChanged", { id: note.id, html: note.getNote() });
+              if (note && !note.deleted && textOf(note) !== known.get(note.id)) {
+                known.set(note.id, textOf(note));
+                send(dock, "noteChanged", { id: note.id, html: note.getNote() });
+              }
             }
             const isMine = ids.includes(dock.noteID);
             // A note that is gone for good can no longer be asked what it was.

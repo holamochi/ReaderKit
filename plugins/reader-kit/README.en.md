@@ -8,11 +8,33 @@
 
 In Zotero desktop choose **Tools → Plugins → gear icon → Install Plugin From File…** and select the downloaded `.xpi`. Then open a PDF and switch to Reading Mode.
 
-Every feature has its own switch in **Settings → Reader Kit**. Open papers update at once, and switching one off restores the page. The plugin does not change the PDF or your annotations. Only translation and chat go online, and only after you chose a service and clicked. Zotero visits GitHub to check for updates.
+Every feature has its own switch in **Settings → Reader Kit**. Open papers update at once, and switching one off restores the page. The plugin does not change the PDF or your annotations. Only translation and chat go online, and only after you clicked. Zotero visits GitHub to check for updates.
 
-## Model services
+## Translation
 
-Translation and chat share one setup. Choose a service in **Settings → Reader Kit** and click **Check**. If it works you see a translated sentence.
+1. Open a PDF and click the translate button in the reader toolbar. Translations appear below each paragraph and continue while you scroll.
+2. Click again to hide them. The small arrow next to the button translates the whole paper, stops, retries and opens the glossary.
+3. Rest the pointer on a translation to copy it, translate it again or fold it.
+
+Translation works without any setup. The small arrow lets you change the way at any time:
+
+| Translate with | What to expect |
+| --- | --- |
+| Google Translate (default) | Free, no key, a screen in two or three seconds. Needs a connection to Google |
+| Translate for Zotero | Offered if you have this plugin. Uses the service and key you chose there. Superscripts become plain text and the glossary has no effect |
+| A language model | Knows the context and gets more terms right. Uses the service you set up below |
+
+Google Translate is used through the public interface of its web page, which comes without any guarantee and may limit how much you send. The plugin protects citations, symbols and addresses from it and corrects a few usual mistakes.
+
+- **Clean text first.** What is sent has no line numbers, whole paragraphs and its spaces back. References and tables are not translated.
+- **Citations and superscripts stay.** Citations in a translation can be clicked and show their reference on hover.
+- **Glossary.** Write one “term = translation” per line, for this paper or for all. Only paragraphs with a changed term are translated again.
+- **Numbers are checked.** If a number of the original is missing, “123?” appears at the end of the paragraph. Other units and orders of magnitude are fine.
+- **Paid for once.** Translations stay on your computer and are shown again when you reopen the paper.
+
+## Language models
+
+Chat needs a language model, and translation can use it as well. Choose a service in **Settings → Reader Kit** and click **Check**. If it works you see a translated sentence. Skip this if you only want to translate.
 
 | Kind | Services | What you need |
 | --- | --- | --- |
@@ -21,18 +43,6 @@ Translation and chat share one setup. Choose a service in **Settings → Reader 
 | Models on your computer | Ollama | A model that can hold a conversation |
 
 For a program the settings show its version, its path and whether it is signed in, and which command to run if it is not. These programs only answer. The plugin switches off their commands, file access and web tools, so that the text of a paper cannot make them do anything else.
-
-## Translation
-
-1. Open a PDF and click the translate button in the reader toolbar. Translations appear below each paragraph and continue while you scroll.
-2. Click again to hide them. The small arrow next to the button translates the whole paper, stops, retries and opens the glossary.
-3. Rest the pointer on a translation to copy it, translate it again or fold it.
-
-- **Clean text first.** What is sent has no line numbers, whole paragraphs and its spaces back. References and tables are not translated.
-- **Citations and superscripts stay.** Citations in a translation can be clicked and show their reference on hover.
-- **Glossary.** Write one “term = translation” per line, for this paper or for all. Only paragraphs with a changed term are translated again.
-- **Numbers are checked.** If a number of the original is missing, “123?” appears at the end of the paragraph. Other units and orders of magnitude are fine.
-- **Paid for once.** Translations stay on your computer and are shown again when you reopen the paper.
 
 ## Sidebar
 
@@ -83,13 +93,17 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 | Pinch, `Ctrl` / `Cmd` and the wheel, or `+` `-` `0` | Zooms and resets |
 | Drag, or scroll with two fingers | Moves an enlarged image |
 
+## The cat
+
+A cat lives in the corner of the window. It reads along, turns pages while you wait for an answer or a translation, celebrates when it is there, and naps when nothing happens. Fast asleep it stops moving to save power. Click to pet it, drag it anywhere, double-click to send it back, right-click to ask or to hide it. The settings switch it off.
+
 ## Managing plugins
 
 **Tools → Manage Plugins…** lists all plugins. Switch them on and off, update or remove them, open their settings and see the errors they had since Zotero started. You are told about plugins that are known to do the same as Reader Kit, for example when two of them insert translations. Only the plugins on a short list are recognised, so this does not find every conflict.
 
 ## Data and privacy
 
-- **What is sent.** Translation sends the title, the abstract and the paragraphs to translate. Chat sends the attached papers (title, authors and text), your highlights and comments in the open one, what you selected and your question. A selection is not sent before you click Send. Both go only to the service you chose.
+- **What is sent.** Translation sends the title, the abstract and the paragraphs to translate. Chat sends the attached papers (title, authors and text), your highlights and comments in the open one, what you selected and your question. A selection is not sent before you click Send. Both go only to the service you chose, which is Google for translation at first.
 - **Papers under review.** Papers with line numbers are usually confidential, so you are asked before their text is sent for the first time. With Ollama on your computer nothing leaves it, and you are not asked.
 - **Where it is kept.** Translations, glossaries, chats and reading places are in `reader-kit.sqlite` in the Zotero data directory, which is not part of Zotero sync. Notes are ordinary Zotero notes.
 - **Keys** are encrypted with the keychain of your system.
@@ -123,7 +137,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | Part | Files |
 | --- | --- |
 | Reading Mode | `cleanup.js`, `spacing.js`, `zoom.js`, `citations.js`, `resume.js` |
-| Translation | `segments.js` makes clean paragraphs, `translate.js` runs and shows the translation |
+| Translation | `segments.js` makes clean paragraphs, `translate.js` runs and shows the translation, `translators.js` holds the ways that need no key |
 | Services | `services.js` for online services, `local.js` for programs, `config.js` for the setup, `store.js` for the database and keys |
 | Sidebar | `sidebar.js` and `paper.js` run in the plugin, `panel/` is a web page without any rights |
 | Settings and manager | `settings.*`, `manager.*`, `plugins.js` |
@@ -134,6 +148,7 @@ The example generator knows `inline` (every line numbered), `every5` (every fift
 
 - [Guzi Assistant](https://github.com/holamochi/Guzi-Assistant) and [Guzi Scholar](https://github.com/holamochi/Guzi-Scholar) (Apache-2.0): formats, undo and Markdown conversion of the note editor.
 - [Zusia](https://github.com/firekern/zusia) by Andrea Porcelli (MIT): how to find and start programs on this computer, how to dock a column in the main window, and the layout of the chat.
+- [ArcMD](https://github.com/Ciao1019/ArcMD) (MIT): when the cat does what follows its beaver. Pictures and code are our own.
 - [KaTeX](https://katex.org) (MIT): formulas. [Phosphor Icons](https://phosphoricons.com) (MIT): icons of the sidebar.
 
-Their licences are in [assets/licenses/](assets/licenses/). The translation contains no code of [Bilingual Reader](https://github.com/quillamio/bilingual-reader) (AGPL-3.0). Using it taught us which problems a translation between paragraphs has to solve.
+Their licences are in [assets/licenses/](assets/licenses/). Translate for Zotero is only called through its public interface if you have it, none of its code is here. The translation contains no code of [Bilingual Reader](https://github.com/quillamio/bilingual-reader) (AGPL-3.0). Using it taught us which problems a translation between paragraphs has to solve.

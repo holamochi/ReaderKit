@@ -4,6 +4,7 @@
 
 Translation and chat:
 
+- Translate without any setup. Google Translate needs no key, Translate for Zotero is used with its own settings if you have it, and a language model is an option.
 - Translate papers paragraph by paragraph in Reading Mode, with a glossary, working citations, superscripts, a check of the numbers and tools for each paragraph.
 - Ask about a paper in a sidebar. Answers name the pages. Selected text and images can be part of the question.
 - The open paper is attached by itself and a selected passage appears in the question box. Attach other papers to compare them. Your highlights go along.
@@ -17,6 +18,8 @@ Notes and reading:
 - Show the reference or the figure when the pointer rests on a citation.
 - Return to the place where a paper was closed in Reading Mode.
 - Restore missing spaces between words. This was the plugin Reader Word Spacing, which is no longer needed.
+
+A cat in the corner of the window reads along, reacts to answers and translations, and naps. It can be petted, moved and hidden.
 
 Managing:
 

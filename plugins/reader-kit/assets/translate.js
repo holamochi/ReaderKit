@@ -446,6 +446,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     }
 
     async pump() {
+      if (!this.active || !this.isOpen) this.settle();
       if (this.pumping || !this.active || !this.isOpen) return refresh(this.reader);
       this.pumping = true;
       try {
@@ -474,14 +475,18 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
         problem(e);
       } finally {
         this.pumping = false;
-        if (this.noticed && !this.jobs.size && Date.now() >= this.resumeAt) {
-          // Said once for each click, not again while more follows on scrolling.
-          this.noticed = false;
-          notice(this.announce && this.count.done ? "translated" : "translate-stopped");
-          this.announce = false;
-        }
+        if (Date.now() >= this.resumeAt) this.settle();
         refresh(this.reader);
       }
+    }
+
+    // Tells once for each click that the work is done, not again while more
+    // follows on scrolling.
+    settle() {
+      if (!this.noticed || this.jobs.size) return;
+      this.noticed = false;
+      notice(this.active && this.isOpen && this.announce && this.count.done ? "translated" : "translate-stopped");
+      this.announce = false;
     }
 
     async run(batch) {
