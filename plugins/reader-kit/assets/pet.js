@@ -16,6 +16,7 @@ const petCss = `#reader-kit-pet{position:fixed;z-index:50;width:calc(var(--px)*$
 #reader-kit-pet .bubble{position:absolute;bottom:calc(100% - var(--px));right:4px;width:max-content;max-width:210px;padding:5px 10px;border:2px solid #3a2a33;border-radius:9px;background:#fffaf2;color:#3a2a33;font:12px/1.45 system-ui,sans-serif;opacity:0;transform:translateY(4px);transition:opacity .16s,transform .16s}
 #reader-kit-pet.left .bubble{right:auto;left:4px}
 #reader-kit-pet .bubble.on{opacity:1;transform:none}
+#reader-kit-pet .bubble.on.offer{pointer-events:auto;cursor:pointer}
 #reader-kit-pet .bit{position:absolute;pointer-events:none;font:700 13px/1 ui-monospace,Menlo,monospace;color:#a9bedf;text-shadow:0 0 2px #0006}`;
 
 const POKES = [
@@ -69,6 +70,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
   const pets = new Map(); // main window -> pet
   const jobs = new Set(); // "ask" and "translate" while they run
   let pokes = 0;
+  let offer = ""; // a new version that can be installed
 
   const run = (action) => {
     try {
@@ -107,6 +109,11 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
     Object.assign(link, { rel: "stylesheet", href: rootURI + "assets/panel/cat.css" });
     const svg = cat.drawCat(["sit", "read", "walk", "sleep"], doc);
     const bubble = make("div", "bubble");
+    bubble.addEventListener("click", () => {
+      if (!bubble.classList.contains("offer")) return;
+      bubble.classList.remove("on", "offer");
+      openSettings("general");
+    });
     box.append(style, link, make("div", "shield"), svg, bubble);
     doc.documentElement.append(box);
     const pet = { win, box, svg, bubble, activeAt: Date.now(), restSince: Date.now(), acts: 0 };
@@ -235,6 +242,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
   function talk(pet, words, time = 2400) {
     if (!option("talks")) return;
     pet.win.clearTimeout(pet.quiet);
+    pet.bubble.classList.remove("offer");
     pet.bubble.textContent = words;
     pet.bubble.classList.add("on");
     pet.quiet = pet.win.setTimeout(() => pet.bubble.classList.remove("on"), time);
@@ -339,6 +347,10 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
       entry.addEventListener("command", () => run(action));
       menu.append(entry);
     };
+    if (offer) {
+      item(sayPet(`更新到 ${offer}…`, `Update to ${offer}…`), () => openSettings("general"));
+      menu.append(doc.createXULElement("menuseparator"));
+    }
     item(sayPet("摸摸小猫", "Pet the cat"), () => poke(pet));
     if (onPaper(pet) && isOn("chat")) item(sayPet("问问这篇论文", "Ask about this paper"), () => ask(pet.win));
     if (readPlace()) item(sayPet("回到角落", "Back to the corner"), () => goHome(pet));
@@ -366,6 +378,23 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
           if (!option("plays") && pet.act) rest(pet);
           if (!option("talks")) pet.bubble.classList.remove("on");
           tick(pet);
+        });
+    },
+    // "update": a version is there, "updated": it has been installed.
+    news(what, version) {
+      offer = what === "update" ? version : "";
+      for (const pet of pets.values())
+        run(() => {
+          pet.activeAt = Date.now();
+          tick(pet);
+          if (offer) {
+            talk(pet, sayPet(`Reader Kit ${version} 来啦，点这里看看。`, `Reader Kit ${version} is here. Click to see what is new.`), 14000);
+            pet.bubble.classList.toggle("offer", pet.bubble.classList.contains("on"));
+          } else {
+            pet.joyUntil = Date.now() + 2400;
+            talk(pet, sayPet(`已经更新到 ${version} 啦！`, `Updated to ${version}!`), 5000);
+            tick(pet);
+          }
         });
     },
     goHome() {

@@ -784,6 +784,7 @@ const events = {
     (name === "chat" ? $("question") : editor).focus();
   },
   models: loadModels,
+  save: () => saveNote(),
   // What is selected in the paper right now, or null.
   selection: (data) => {
     selected = data;

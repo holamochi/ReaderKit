@@ -409,3 +409,24 @@ output {
 .overlap .push {
   margin-inline-end: 6px;
 }
+.offer {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 12px 12px 0 0;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.offer strong {
+  font-size: 14px;
+}
+.offer small {
+  color: var(--dim);
+}
+.offer ul {
+  margin: 8px 0;
+  padding-inline-start: 18px;
+}
+.offer .actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}

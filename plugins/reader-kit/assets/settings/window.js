@@ -92,7 +92,11 @@ for (const [id, sign, name, build] of SECTIONS) {
 showSection(window.arguments?.[0]?.wrappedJSObject?.section || window.arguments?.[0]?.section);
 
 const watching = Kit.settings.map((name) => Zotero.Prefs.registerObserver(BRANCH + name, refresh, true));
-window.addEventListener("unload", () => watching.forEach((id) => Zotero.Prefs.unregisterObserver(id)));
+Kit.updates.watch(refresh);
+window.addEventListener("unload", () => {
+  watching.forEach((id) => Zotero.Prefs.unregisterObserver(id));
+  Kit.updates.unwatch(refresh);
+});
 // Someone may have signed in to a program meanwhile.
 window.addEventListener("focus", () => {
   Kit.toolsForgotten();

@@ -71,6 +71,7 @@ function generalSection() {
   });
   return [
     card(hello),
+    updatesCard(),
     title(say("总开关", "Main switch")),
     card(toggle("enabled", say("启用阅读工具箱", "Use Reader Kit"), say("关闭后，已打开的论文立即恢复原样。不会改动 PDF、批注和文献数据。", "Switching it off restores open papers at once. PDFs, annotations and your library are never changed."), { needs: ["always"] })),
     title(say("现在的状态", "Right now")),
@@ -79,6 +80,87 @@ function generalSection() {
     title(say("其他", "More")),
     card(row(say("恢复默认设置", "Reset settings"), say("只恢复开关和选项，不删除任何内容。", "Only switches and options, nothing is deleted."), reset, { needs: ["always"] })),
   ];
+}
+
+// The version, and what to do about a new one.
+function updatesCard() {
+  const { updates: updater } = Kit;
+  const { state } = updater;
+  const box = make("div", { className: "card updates" });
+  const errors = {
+    network: say("连不上更新服务器，请检查网络后再试。", "The update server cannot be reached. Check your connection and try again."),
+    signature: say("更新信息的签名不对，已经停下，没有安装任何东西。", "The update information has a wrong signature. Nothing was installed."),
+    content: say("更新信息不完整，稍后再试。", "The update information is incomplete. Try again later."),
+    package: say("下载的安装包和说明对不上，已经丢弃，没有安装。", "The downloaded package does not match its description. It was discarded."),
+    install: say("安装没有成功，现在的版本不受影响。", "The installation failed. Your present version is not affected."),
+  };
+  const newsOf = (notes) => {
+    const lines = notes?.[zh ? "zh" : "en"];
+    return Array.isArray(lines) && lines.length ? make("ul", {}, ...lines.map((line) => make("li", { textContent: String(line) }))) : "";
+  };
+  const heading = (words) => make("div", {}, make("strong", { textContent: words }));
+  const when = () => {
+    const seconds = pref.get("updateCheckedAt");
+    return seconds ? new Intl.DateTimeFormat(document.documentElement.lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(seconds * 1000) : "";
+  };
+
+  const slot = make("div");
+  const look = push(say("检查更新", "Check for updates"), () => updater.check());
+  const line = row(say(`版本 ${Kit.version}`, `Version ${Kit.version}`), " ", look, { needs: ["always"] });
+  const about = line.querySelector("small");
+  const mode = segments([["ask", say("提醒我", "Tell me")], ["auto", say("自动安装", "Install it")], ["off", say("不检查", "Do not check")]], () => pref.get("updateMode") || "ask", (value) => pref.set("updateMode", value));
+  box.append(slot, line, row(say("有新版本时", "When there is a new version"), "", mode, { needs: ["always"] }));
+
+  const drawOffer = ({ update, phase }) => {
+    const isSkipped = pref.get("updateSkipped") === update.version;
+    const isInstalling = phase === "installing";
+    const buttons = [push(isInstalling ? say("正在更新…", "Updating…") : say("更新", "Update"), () => updater.install(), "main")];
+    if (!isSkipped)
+      buttons.push(
+        push(say("以后再说", "Later"), () => {
+          updater.later();
+          toast(say("好，三天后再提醒你。", "You will be reminded in three days."));
+        }),
+        push(say("跳过这一版", "Skip this version"), () => updater.skip()),
+      );
+    for (const button of buttons) button.disabled = isInstalling;
+    const facts = [update.date, `${(update.size / 1e6).toFixed(1)} MB`, say(`现在是 ${Kit.version}`, `you have ${Kit.version}`)];
+    return make(
+      "div",
+      { className: "offer" },
+      heading(isSkipped ? say(`新版本 ${update.version}（你跳过了）`, `Version ${update.version} (skipped)`) : say(`有新版本 ${update.version}`, `Version ${update.version} is here`)),
+      make("small", { textContent: facts.filter(Boolean).join(" · ") }),
+      newsOf(update.notes),
+      make("div", { className: "actions" }, ...buttons),
+    );
+  };
+  const drawDone = () => {
+    let notes = null;
+    try {
+      notes = JSON.parse(pref.get("updatedNotes") || "null");
+    } catch (e) {}
+    if (!notes) return "";
+    const thanks = push(say("知道了", "Got it"), () => updater.thanks());
+    return make("div", { className: "offer" }, heading(say(`已经更新到 ${Kit.version}`, `Updated to ${Kit.version}`)), newsOf(notes), make("div", { className: "actions" }, thanks));
+  };
+  const draw = () => {
+    const { update, phase, error } = state;
+    redraw(slot, [update?.version, phase === "installing", pref.get("updateSkipped"), pref.get("updatedNotes")], () => [update ? drawOffer(state) : drawDone()]);
+    look.textContent = phase === "checking" ? say("正在检查…", "Checking…") : say("检查更新", "Check for updates");
+    look.disabled = !!phase;
+    about.dataset.state = error ? "bad" : "";
+    about.textContent = error
+      ? errors[error] || errors.install
+      : update
+        ? say(`上次检查：${when()}`, `Last check: ${when()}`)
+        : when()
+          ? say(`没有更新的版本。上次检查：${when()}`, `This is the newest version. Last check: ${when()}`)
+          : say("还没有检查过。", "Not checked yet.");
+    setBadge("general", updater.isWanted() ? 1 : 0);
+  };
+  updates.add(draw);
+  draw();
+  return box;
 }
 
 function cheer(cat) {
@@ -277,19 +359,24 @@ function modelSection() {
   // Programs that are ready on this computer, as long as nothing is chosen.
   const ready = card();
   const suggest = async () => {
-    const isOpen = !pref.get("service");
-    const lines = [];
-    for (const p of isOpen ? Kit.providers.filter((p) => p.tool) : []) {
+    const found = [];
+    for (const p of pref.get("service") ? [] : Kit.providers.filter((p) => p.tool)) {
       const { installed, signedIn, version } = await Kit.toolState(p.tool);
-      if (!installed || signedIn === false) continue;
-      const use = push(say("使用它", "Use it"), () => {
-        pref.set("service", p.id);
-        Kit.modelsChanged();
-      }, "main");
-      lines.push(row(say(`这台电脑上有 ${p.name}`, `${p.name} is on this computer`), say(`${version}，已登录，不用密钥就能用。`, `${version}, signed in, works without a key.`), use, { needs: ["always"] }));
+      if (installed && signedIn !== false) found.push({ id: p.id, name: p.name, version });
     }
-    ready.replaceChildren(...lines);
-    ready.hidden = !lines.length || !!pref.get("service");
+    ready.hidden = !found.length || !!pref.get("service");
+    redraw(ready, found, () => found.map(offer));
+  };
+  const offer = ({ id, name, version }) => {
+    const use = push(
+      say("使用它", "Use it"),
+      () => {
+        pref.set("service", id);
+        Kit.modelsChanged();
+      },
+      "main",
+    );
+    return row(say(`这台电脑上有 ${name}`, `${name} is on this computer`), say(`${version}，已登录，不用密钥就能用。`, `${version}, signed in, works without a key.`), use, { needs: ["always"] });
   };
   updates.add(() => run(suggest));
   run(suggest);

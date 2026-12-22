@@ -793,6 +793,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     addButton,
     parseTerms,
     writeTerms,
+    isBusy: () => [...sessions.values()].some((session) => session.jobs.size > 0),
     // The glossary for all papers was changed in the settings.
     async setSharedTerms(terms) {
       await store.saveTerms("", terms);

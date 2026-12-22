@@ -108,3 +108,33 @@ test("the cat does the most important thing", () => {
   const cat = new Function(read("cat.js") + ";return {CAT_POSES}")();
   for (const [pose] of Object.values(P.LOOKS)) if (pose) assert.ok(cat.CAT_POSES[pose]().includes("<path"), pose);
 });
+
+test("only a signed description of a newer version is accepted", async () => {
+  const crypto = require("node:crypto");
+  const { sign, verify } = await import("../../../scripts/sign-update.mjs");
+  const U = new Function(fs.readFileSync(__dirname + "/../assets/updates.js", "utf8") + ";return {readUpdate,isUseful,UPDATE_KEY,UPDATE_SOURCES}")();
+  const pair = () => {
+    const { privateKey, publicKey } = crypto.generateKeyPairSync("ed25519");
+    return [privateKey, publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("base64")];
+  };
+  const [secret, key] = pair();
+  const update = { id: "reader-kit@local", version: "0.3.0", min: "10.0.11", max: "10.0.*", size: 9, sha256: "a".repeat(64), links: ["https://example.org/a.xpi"], notes: { zh: ["新"] } };
+  const read = (feed) => U.readUpdate(typeof feed === "string" ? feed : JSON.stringify(feed), key, crypto.webcrypto.subtle);
+  const fails = (feed, kind) => assert.rejects(read(feed), { kind });
+  const feed = sign(update, secret);
+  assert.deepEqual(await read(feed), update);
+  assert.equal(verify(feed, key), true);
+  // Changed on the way, signed by someone else, or not signed at all.
+  await fails({ ...feed, payload: feed.payload.replace("0.3.0", "0.4.0") }, "signature");
+  await fails({ ...feed, signature: "AAAA" }, "signature");
+  await fails(sign(update, pair()[0]), "signature");
+  await fails({ payload: feed.payload }, "content");
+  await fails("<html>", "content");
+  for (const wrong of [{ id: "gull@local" }, { version: "9" }, { sha256: "x" }, { size: 9e9 }, { links: ["http://example.org/a.xpi"] }, { links: [] }]) await fails(sign({ ...update, ...wrong }, secret), "content");
+
+  const number = (v) => v.split(".").map((p) => (p === "*" ? 1e6 : Number(p)));
+  const compare = (a, b) => number(a).map((n, i) => n - (number(b)[i] ?? 0)).find((d) => d) || 0;
+  const useful = (version, zotero) => U.isUseful(update, { version, zotero }, compare);
+  assert.deepEqual([useful("0.2.0", "10.0.11"), useful("0.3.0", "10.0.11"), useful("0.4.0", "10.0.11"), useful("0.2.0", "10.0.10"), useful("0.2.0", "10.1.0")], [true, false, false, false, false]);
+  assert.ok(U.UPDATE_SOURCES.every((url) => url.startsWith("https://")));
+});

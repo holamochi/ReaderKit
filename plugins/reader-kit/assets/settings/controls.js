@@ -29,6 +29,15 @@ const run = (action) =>
 const updates = new Set();
 const refresh = () => updates.forEach((update) => update());
 
+// Replaces what is in a box only if it has changed. A button that is replaced
+// while the mouse is down on it, as the window comes to the front, gets no click.
+function redraw(box, state, build) {
+  const key = JSON.stringify(state);
+  if (box.dataset.shown === key) return;
+  box.dataset.shown = key;
+  box.replaceChildren(...build());
+}
+
 const card = (...rows) => make("div", { className: "card" }, ...rows.filter(Boolean));
 const title = (text) => make("h2", { textContent: text });
 const note = (text) => make("p", { className: "note", textContent: text });

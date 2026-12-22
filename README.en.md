@@ -59,7 +59,7 @@ Disable a plugin in the same window to restore the original view. For manual upd
 
 ## Privacy
 
-The plugins here process PDFs locally. Only translation and chat in Reader Kit go online: once you click, the text of the paper is sent to the service you chose (Google for translation at first). Your key is stored encrypted on your computer. Zotero contacts GitHub when it checks for plugin updates.
+The plugins here process PDFs locally. Only translation and chat in Reader Kit go online: once you click, the text of the paper is sent to the service you chose (Google for translation at first). Your key is stored encrypted on your computer. Zotero contacts GitHub when it checks for plugin updates. Reader Kit also asks `zotero.guzilab.com` for its own new versions, which you can switch off.
 
 ## Development
 

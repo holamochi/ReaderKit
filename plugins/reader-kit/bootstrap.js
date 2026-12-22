@@ -23,13 +23,13 @@ const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
 const APP_SHUTDOWN = 2;
 const SETTINGS = "chrome://reader-kit/content/settings/window.html";
 // Everything else that can be set. A reset clears these as well.
-const options = ["translateWith", "language", "translationSize", "sidebarWidth", "chatModel", "chatEffort", "chatScope", "chatLanguage", "chatDetail", "chatInstructions", "chatFollow", "chatDrawing", "petSize", "petCoat", "petPlays", "petTalks", "petSleep", "petPlace"];
+const options = ["translateWith", "language", "translationSize", "sidebarWidth", "chatModel", "chatEffort", "chatScope", "chatLanguage", "chatDetail", "chatInstructions", "chatFollow", "chatDrawing", "petSize", "petCoat", "petPlays", "petTalks", "petSleep", "petPlace", "updateMode"];
 const texts = "reader-kit.ftl";
 const readers = new Map();
 const views = new Map();
 const problems = new Map(); // feature -> its last error, for the settings page
 let assets = {}; // the scripts, loaded anew at every start
-let translator, sidebar, resume, pet, config, AddonManager;
+let translator, sidebar, resume, pet, updater, config, AddonManager;
 let chromePages = null;
 let hasSpacingPlugin = false;
 let observers = [];
@@ -245,7 +245,7 @@ async function startup({ rootURI, version }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "sidebar", "plugins", "citations", "resume", "pet"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   assets.cat = load("assets/panel/cat.js");
   const { cleanup, spacing, segments, services, store } = assets;
@@ -302,12 +302,26 @@ async function startup({ rootURI, version }) {
     problem: (e) => guard("pet", () => { throw e; }),
   });
   resume = assets.resume.createResume({ store, isOn, problem: (e) => guard("resume", () => { throw e; }) });
+  updater = assets.updates.createUpdater({
+    AddonManager,
+    version,
+    get: config.get,
+    set: config.set,
+    isBusy: () => sidebar.isBusy() || translator.isBusy(),
+    beforeInstall: () => sidebar.saveNotes(),
+    notice(what, number) {
+      pet.news(what, number);
+      sidebar.showNews(what === "update" ? number : "");
+    },
+    problem: (e) => guard("updates", () => { throw e; }),
+  });
+  updater.watch(() => sidebar.showNews(updater.isWanted() ? updater.state.update.version : ""));
   // For the settings window.
   Zotero.ReaderKit = {
     version,
     config,
     problems,
-    settings: [...features, ...options, "service", "services"],
+    settings: [...features, ...options, "service", "services", "updateSkipped", "updatedNotes"],
     openSettings,
     resetSettings() {
       for (const name of [...features, ...options]) Zotero.Prefs.clear(branch + name, true);
@@ -336,6 +350,7 @@ async function startup({ rootURI, version }) {
     clearTranslations: store.clearTranslations,
     pet: { restyle: () => pet.restyle(), goHome: () => pet.goHome() },
     petDefaults: assets.pet.PET_DEFAULTS,
+    updates: updater,
     plugins: assets.plugins.createPluginManager({ AddonManager, isOn, icon: rootURI + "assets/plugins.svg" }),
   };
   Zotero.PreferencePanes.register({
@@ -367,6 +382,7 @@ async function startup({ rootURI, version }) {
   if (!active) return;
   guard("chat", () => sidebar.startup());
   guard("pet", () => pet.refresh());
+  updater.start().catch((e) => guard("updates", () => { throw e; }));
   for (const reader of Zotero.Reader._readers) track(reader);
 }
 
@@ -387,6 +403,7 @@ function onMainWindowUnload({ window }) {
 function shutdown(data, reason) {
   active = false;
   AddonManager.removeAddonListener(addonListener);
+  guard("updates", () => updater?.stop());
   for (const observer of observers) Zotero.Prefs.unregisterObserver(observer);
   Zotero.Reader.unregisterEventListener("renderToolbar", onToolbar);
   Zotero.Reader.unregisterEventListener("renderTextSelectionPopup", onSelection);

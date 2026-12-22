@@ -8,7 +8,7 @@
 
 In Zotero desktop choose **Tools → Plugins → gear icon → Install Plugin From File…** and select the downloaded `.xpi`. Then open a PDF and switch to Reading Mode.
 
-All settings are in one window. Click the arrow beside the cat in the reader toolbar and choose **Settings…**, or use **Tools → Reader Kit Settings…**. Every feature has its own switch. Open papers update at once, and switching one off restores the page. The plugin does not change the PDF or your annotations. Only translation and chat go online, and only after you clicked. Zotero visits GitHub to check for updates.
+All settings are in one window. Click the arrow beside the cat in the reader toolbar and choose **Settings…**, or use **Tools → Reader Kit Settings…**. Every feature has its own switch. Open papers update at once, and switching one off restores the page. The plugin does not change the PDF or your annotations. Only translation and chat go online, and only after you clicked.
 
 ## Translation
 
@@ -97,6 +97,10 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 
 A cat lives in the corner of the window. It reads along, turns pages while you wait for an answer or a translation, celebrates when it is there, and naps when nothing happens. Fast asleep it stops moving to save power. Click to pet it, drag it anywhere, double-click to send it back, right-click to ask or to hide it. Its size, its coat, how lively and talkative it is and when it falls asleep can be set.
 
+## Updates
+
+When there is a new version the cat says so and a red dot appears on the cat in the toolbar. **Overview** in the settings window tells you what is new, and you choose **Update**, **Later** or **Skip this version**. You can also have updates installed for you or not check at all. Packages are signed, and one from elsewhere or with other contents is not installed.
+
 ## Managing plugins
 
 **Plugins** in the settings window lists all plugins. Switch them on and off, update or remove them, open their settings and see the errors they had since Zotero started. You are told about plugins that are known to do the same as Reader Kit, for example when two of them insert translations. Only the plugins on a short list are recognised, so this does not find every conflict.
@@ -107,6 +111,7 @@ A cat lives in the corner of the window. It reads along, turns pages while you w
 - **Papers under review.** Papers with line numbers are usually confidential, so you are asked before their text is sent for the first time. With Ollama on your computer nothing leaves it, and you are not asked.
 - **Where it is kept.** Translations, glossaries, chats and reading places are in `reader-kit.sqlite` in the Zotero data directory, which is not part of Zotero sync. Notes are ordinary Zotero notes.
 - **Keys** are encrypted with the keychain of your system.
+- **Checking for updates.** Once a day Reader Kit asks `zotero.guzilab.com` for a new version, or GitHub if that does not answer. The request says nothing about your papers, your account or what you do. The server only sees your IP address. You can switch this off in the settings.
 
 ## Limits
 
@@ -141,6 +146,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | Services | `services.js` for online services, `local.js` for programs, `config.js` for the setup, `store.js` for the database and keys |
 | Sidebar | `sidebar.js` and `paper.js` run in the plugin, `panel/` is a web page without any rights |
 | Settings and manager | `settings/` is the settings window, `plugins.js` manages plugins, `popup.js` shows the menus of the toolbar |
+| Updates | `updates.js` looks for, checks and installs them, [scripts/sign-update.mjs](../../scripts/sign-update.mjs) signs them |
 | The cat | `pet.js` decides what it does, `panel/cat.js` and `panel/cat.css` draw and move it |
 
 The example generator knows `inline` (every line numbered), `every5` (every fifth line), `samefont` (same font as the text), `stack` (one column of numbers), `bib` (references taken for a table, which should become separate lines of text) and `rows` (a real table with a number beside every row, which should stay an image). All their line numbers should be hidden. `table` (a table with a number column) and `refs` (numbered references) are controls and should not change.

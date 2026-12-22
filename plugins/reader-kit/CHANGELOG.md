@@ -23,6 +23,7 @@ A cat in the corner of the window reads along, reacts to answers and translation
 
 Managing:
 
+- Reader Kit tells you about a new version and what is in it, and you decide. Its packages are signed.
 - One window for all settings, opened from the cat in the reader toolbar, with a search. The cat can have another size, coat and other habits.
 - Manage all plugins of Zotero in one place, with updates, errors and hints about plugins that do the same.
 - Every feature runs on its own. If one fails, the others go on and the settings page shows the error.

@@ -47,6 +47,17 @@ python3 scripts/build.py
 
 每个插件清单的 `update_url` 应指向 `https://raw.githubusercontent.com/holamochi/awesome-zotero-plugin/main/updates/<slug>.json`。仓库的最新 Release 可能属于其他插件，因此每份清单里的安装包链接都指向具体版本。
 
+### Reader Kit 的更新提示
+
+Reader Kit 自己检查新版本，由用户决定是否安装。它读的是一份带签名的说明，先问 `zotero.guzilab.com`，连不上再读本仓库的 `updates/reader-kit.signed.json`。签名不对、安装包和说明不一致，都不会安装，所以存放这些文件的服务器不需要被信任。
+
+1. 在 `plugins/reader-kit/notes/<version>.json` 里用中英文各写几条更新内容，用户会在更新提示里看到。
+2. 打包之后运行 `node scripts/sign-update.mjs sign reader-kit`，再用 `node scripts/sign-update.mjs verify dist/reader-kit/update.json` 检查。签完名不能再重新打包。
+3. 先发布 GitHub Release，再上传 `reader-kit-<version>.xpi` 到服务器，确认两处都能下载、校验值一致。
+4. 最后才发布说明：把 `update.json` 放到服务器，并复制成 `updates/reader-kit.signed.json` 提交。它一上线，用户就会收到提示。
+
+私钥在维护者电脑的 `~/.config/reader-kit/update-key.pem`，不进仓库，也不放到服务器。丢了它就无法再给已安装的用户发更新，请另外保存一份。
+
 参考 [Zotero 插件更新清单](https://www.zotero.org/support/dev/zotero_7_for_developers#updaterdf_updatesjson) 和 [Zotero 10 兼容范围](https://www.zotero.org/support/dev/zotero_10_for_developers#updating_plugin_compatibility)。
 
 ## 提交问题与改动

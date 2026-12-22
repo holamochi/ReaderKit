@@ -41,6 +41,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   // Zotero adds line breaks around the blocks of a note after saving it.
   const textOf = (note) => note.getNote().replace(/\s*\n\s*/g, "").replace(/>\s+</g, "><").trim();
   let making = 0; // notes that are being made from here
+  let news = ""; // a version that can be installed
 
   const run = async (action) => {
     try {
@@ -660,6 +661,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     button.title = usesColumn ? say("对话和笔记", "Chat and notes") : say("Reader Kit 设置", "Reader Kit settings");
     button.classList.toggle("active", usesColumn && isOpen());
     button.parentElement.style.display = isOn("enabled") ? "" : "none";
+    button.classList.toggle("news", !!news);
   }
 
   function showMenu(reader, bar, more) {
@@ -670,9 +672,14 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
           run(action);
         });
       const line = () => panel.append(panel.ownerDocument.createElement("hr"));
+      if (news) {
+        add(say(`更新到 ${news}…`, `Update to ${news}…`), () => openSettings("general"));
+        line();
+      }
+      const start = panel.childNodes.length;
       if (isOn("chat")) add(say("对话", "Chat"), () => show(reader, "show", { tab: "chat" }));
       if (isOn("notes")) add(say("笔记", "Notes"), () => show(reader, "show", { tab: "notes" }));
-      if (panel.childNodes.length) line();
+      if (panel.childNodes.length > start) line();
       add(say("设置…", "Settings…"), () => openSettings());
       add(say("插件管理…", "Manage plugins…"), () => openSettings("plugins"));
       line();
@@ -710,6 +717,16 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     removeDock,
     askAboutImage: (reader, url) => show(reader, "image", { url }),
     canAsk: (reader) => !!reader.tabID && isOn("chat"),
+    isBusy: () => answers.size > 0,
+    // What is being typed goes into its note before the plugin is replaced.
+    async saveNotes() {
+      for (const dock of docks.values()) if (dock.reader && !Cu.isDeadWrapper(dock.win)) send(dock, "save");
+      await Zotero.Promise.delay(600);
+    },
+    showNews(version) {
+      news = version;
+      for (const [reader, button] of buttons) if (!Cu.isDeadWrapper(button)) drawButton(reader, button);
+    },
     // After a change in the settings.
     refresh() {
       for (const [reader, button] of [...buttons]) {

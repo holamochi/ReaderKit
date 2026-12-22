@@ -92,7 +92,8 @@ function createPluginManager({ AddonManager, isOn, icon }) {
     // Asks every plugin's update address. Returns { found, failed: [names] }.
     async checkUpdates() {
       const failed = [];
-      const all = (await AddonManager.getAddonsByTypes(["extension"])).filter((a) => !a.isSystem && !a.hidden);
+      // Reader Kit looks for its own updates, see updates.js.
+      const all = (await AddonManager.getAddonsByTypes(["extension"])).filter((a) => !a.isSystem && !a.hidden && a.id !== OWN);
       const check = (a) =>
         new Promise((resolve) => {
           const done = () => resolve();

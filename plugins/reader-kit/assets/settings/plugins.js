@@ -45,6 +45,7 @@ function pluginsSection() {
         ),
       );
     const actions = make("div", { className: "actions" });
+    if (p.own && Kit.updates.isWanted()) actions.append(push(say(`更新到 ${Kit.updates.state.update.version}…`, `Update to ${Kit.updates.state.update.version}…`), () => showSection("general"), "main"));
     if (p.update) actions.append(push(say(`更新到 ${p.update}`, `Update to ${p.update}`), () => work(line, () => api.update(p.id)), "main"));
     if (p.settings && !p.own) actions.append(push(say("设置…", "Settings…"), () => api.openSettings(p.id)));
     if (p.homepage) actions.append(push(say("主页", "Homepage"), () => Zotero.launchURL(p.homepage)));
@@ -81,7 +82,7 @@ function pluginsSection() {
     find.disabled = true;
     showState(say("正在检查…", "Checking…"));
     try {
-      const { found, failed } = await api.checkUpdates();
+      const [{ found, failed }] = await Promise.all([api.checkUpdates(), Kit.updates.check()]);
       const problem = failed.length ? say(`这些插件没有返回更新信息：${failed.join("、")}。`, `No update information from ${failed.join(", ")}.`) : "";
       showState((found ? say(`有 ${found} 个插件可以更新。`, `${found} plugins can be updated.`) : say("没有发现新版本。", "No newer versions found.")) + " " + problem, failed.length ? "bad" : "good");
       await draw();

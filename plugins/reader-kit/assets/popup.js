@@ -4,6 +4,8 @@
 var popupCss = `.reader-kit-bar{display:flex;align-items:center}
 .reader-kit-bar .more{width:14px}
 .reader-kit-bar .active{color:var(--accent-blue,#4072e5)}
+.reader-kit-bar .news{position:relative}
+.reader-kit-bar .news::after{position:absolute;top:3px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--accent-red,#db2c3a);content:""}
 .reader-kit-bar .count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--fill-secondary)}
 .reader-kit-pop{position:fixed;z-index:1000;min-width:180px;max-width:320px;padding:5px;border-radius:7px;background:var(--color-toolbar,Canvas);color:var(--fill-primary);box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 5px 18px rgba(0,0,0,.28);font-size:13px;line-height:1.45}
 .reader-kit-pop p{margin:6px 8px 8px}
