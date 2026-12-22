@@ -2,8 +2,22 @@
 
 ## 0.2.0 · Unreleased
 
-- Translate papers paragraph by paragraph in Reading Mode, with DeepSeek, Qwen, Zhipu GLM, SiliconFlow, Kimi, OpenAI, Claude, OpenRouter, Ollama or another service with the OpenAI format.
+Translation and chat:
+
+- Translate papers paragraph by paragraph in Reading Mode, with a glossary, working citations, superscripts, a check of the numbers and tools for each paragraph.
+- Ask about a paper in a sidebar. Answers name the pages. Selected text and images can be part of the question.
+- Use DeepSeek, Qwen, Zhipu GLM, SiliconFlow, Kimi, OpenAI, Claude, OpenRouter, another service with the OpenAI format, Ollama, or Claude Code and Codex on the same computer.
+
+Notes and reading:
+
+- Write notes beside the paper with Markdown shortcuts and formulas. They are Zotero notes. Quotes lead back to their place.
+- Show the reference or the figure when the pointer rests on a citation.
+- Return to the place where a paper was closed in Reading Mode.
 - Restore missing spaces between words. This was the plugin Reader Word Spacing, which is no longer needed.
+
+Managing:
+
+- Manage all plugins of Zotero in one place, with updates, errors and hints about plugins that do the same.
 - Every feature runs on its own. If one fails, the others go on and the settings page shows the error.
 
 ## 0.1.0 · 2026-12-22

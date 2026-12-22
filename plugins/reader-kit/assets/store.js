@@ -3,9 +3,13 @@
 // Nothing goes into the Zotero library or its sync.
 let db = null;
 let opening = null;
+let closed = false;
 
 function open() {
+  // Work that ends after the plugin was switched off must not open it again.
+  if (closed) return new Promise(() => {});
   opening ||= (async () => {
+    await Zotero.ReaderKitClosing;
     const connection = new Zotero.DBConnection(PathUtils.join(Zotero.DataDirectory.dir, "reader-kit.sqlite"));
     await connection.queryAsync(
       "CREATE TABLE IF NOT EXISTS translations (hash TEXT, language TEXT, engine TEXT, text TEXT, used INTEGER, PRIMARY KEY (hash, language, engine))",
@@ -26,6 +30,7 @@ function open() {
 }
 
 async function close() {
+  closed = true;
   const connection = await opening?.catch(() => null);
   opening = db = null;
   await connection?.closeDatabase(true);

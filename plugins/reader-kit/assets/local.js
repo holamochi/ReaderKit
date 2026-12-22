@@ -1,7 +1,7 @@
 "use strict";
 // Claude Code and Codex, as they are installed and signed in on this computer.
 // Finding and starting them follows Zusia by Andrea Porcelli (MIT License, see
-// THIRD_PARTY.md). They get a prompt and return text. They cannot use tools.
+// licenses/zusia.txt). They get a prompt and return text. They cannot use tools.
 var TOOLS = {
   claude: { name: "Claude Code", company: "Anthropic", command: "claude", models: ["opus", "sonnet", "haiku"], signIn: "claude auth login", npm: ["node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"] },
   codex: { name: "Codex", company: "OpenAI", command: "codex", models: [], signIn: "codex login", npm: ["node_modules", "@openai", "codex", "bin", "codex.js"] },
@@ -196,12 +196,31 @@ function claudeArguments(model, system) {
   ];
 }
 
-const codexArguments = (model, images) => [
-  "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "-c", "notify=[]", "-c", 'model_reasoning_effort="low"',
-  ...(model ? ["-m", model] : []),
-  ...images.map((path) => "--image=" + path),
-  "-",
-];
+// Codex can run commands and read files even in its read-only sandbox, and the
+// text of a paper could ask it to. Without these parts every such call fails.
+const CODEX_OFF = ["shell_tool", "unified_exec", "code_mode_host", "apps", "plugins", "browser_use", "browser_use_external", "computer_use", "multi_agent", "image_generation", "hooks", "tool_suggest"];
+
+function codexArguments(model, images, { model: usual, provider }) {
+  return [
+    "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
+    // The user's settings bring servers with tools of their own. They are only
+    // needed when they name another provider.
+    ...(provider ? ["-c", "notify=[]"] : ["--ignore-user-config", "--ignore-rules"]),
+    ...CODEX_OFF.flatMap((name) => ["--disable", name]),
+    "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="low"',
+    ...(model || usual ? ["-m", model || usual] : []),
+    ...images.map((path) => "--image=" + path),
+    "-",
+  ];
+}
+
+// The model and the provider that the user has set for Codex.
+function readCodexSettings(toml) {
+  const top = toml.split(/^\s*\[/m)[0];
+  const read = (name) => top.match(new RegExp(`^\\s*${name}\\s*=\\s*["']([^"']+)["']`, "m"))?.[1] || "";
+  const provider = read("model_provider");
+  return { model: read("model"), provider: provider === "openai" ? "" : provider };
+}
 
 // The text in one line of output, or an error message of the tool.
 function readToolLine(id, line) {
@@ -253,7 +272,11 @@ async function askTool({ tool: id, model }, { system, user, images = [] }, onTex
       answered = true;
       onText(found.text);
     };
-    const args = id === "claude" ? claudeArguments(model, system) : codexArguments(model, files);
+    let args = claudeArguments(model, system);
+    if (id === "codex") {
+      const file = join(env.CODEX_HOME || join(homeOf(env), ".codex"), "config.toml");
+      args = codexArguments(model, files, readCodexSettings(await IOUtils.readUTF8(file).catch(() => "")));
+    }
     const input = id === "claude" ? user : system + "\n\nAnswer directly. Do not run commands and do not read files.\n\n---\n\n" + user;
     const { stderr, exitCode } = await runCommand(path, args, env, { input, onLine, job, limit: 180000 });
     if (error || (exitCode !== 0 && !answered)) {

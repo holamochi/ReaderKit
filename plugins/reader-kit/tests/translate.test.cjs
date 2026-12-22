@@ -159,7 +159,7 @@ test("models that cannot translate are set apart", () => {
 });
 
 test("output of Claude Code and Codex", () => {
-  const L = new Function("ChromeUtils", require("node:fs").readFileSync(__dirname + "/../assets/local.js", "utf8") + ";return {readToolLine,toolProblem,claudeArguments}")({ importESModule: () => ({}) });
+  const L = new Function("ChromeUtils", require("node:fs").readFileSync(__dirname + "/../assets/local.js", "utf8") + ";return {readToolLine,toolProblem,claudeArguments,codexArguments,readCodexSettings}")({ importESModule: () => ({}) });
   const read = (id, e) => L.readToolLine(id, JSON.stringify(e));
   assert.deepEqual(read("claude", { type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "河" } } }), { text: "河" });
   assert.deepEqual(read("claude", { type: "result", is_error: true, result: "Not logged in · Please run /login" }), { error: "Not logged in · Please run /login" });
@@ -168,4 +168,9 @@ test("output of Claude Code and Codex", () => {
   assert.equal(L.toolProblem("Failed to authenticate: this login reached its time limit"), "signin");
   assert.equal(L.toolProblem("You have hit your usage limit"), "rate");
   assert.ok(L.claudeArguments("", "x").includes("--tools="));
+  const own = L.readCodexSettings('model = "gull-2"\nnotify = ["x"]\n[mcp_servers.a]\nmodel_provider = "no"\n');
+  assert.deepEqual(own, { model: "gull-2", provider: "" });
+  const args = L.codexArguments("", [], own).join(" ");
+  assert.match(args, /--ignore-user-config .*--disable shell_tool .*-m gull-2/);
+  assert.doesNotMatch(L.codexArguments("", [], { model: "", provider: "river" }).join(" "), /ignore-user-config/);
 });

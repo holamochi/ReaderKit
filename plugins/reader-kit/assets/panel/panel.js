@@ -340,7 +340,7 @@ async function openNote(id) {
 
 async function ensureNote() {
   if (note?.id) return;
-  const { id, title } = await call("note.new");
+  const { id, title } = await call("note.new", { paper: paper.id });
   note = { ...note, id };
   $("open-note").hidden = false;
   if (!$("note-list").value) $("note-list").replaceChildren();

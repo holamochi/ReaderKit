@@ -194,7 +194,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       "chat.send": () => ask(dock, data),
       "chat.stop": () => answers.get(data.chat)?.job.cancel?.(),
       "note.list": () => listNotes(dock),
-      "note.new": () => newNote(dock),
+      "note.new": () => newNote(dock, data.paper),
       "note.open": () => openNote(dock, data.id),
       "note.save": () => saveNote(data),
       "note.show": () => dock.win.ZoteroPane.openNote(data.id, { openInWindow: false }),
@@ -348,8 +348,11 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     return { id, html: note.getNote() };
   }
 
-  async function newNote(dock) {
-    const { paper } = dock;
+  // The page names the paper: a note that is saved while the tab changes must
+  // not end up below the next one.
+  async function newNote(dock, itemID) {
+    const item = await Zotero.Items.getAsync(itemID);
+    const paper = item.parentItem || item;
     if (!Zotero.Libraries.get(paper.libraryID).editable) throw new Error(say("这个文库是只读的。", "This library is read-only."));
     const note = new Zotero.Item("note");
     note.libraryID = paper.libraryID;
@@ -363,7 +366,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       paper.addRelatedItem(note);
       await paper.saveTx();
     }
-    dock.noteID = note.id;
+    if (dock.item?.id === itemID) dock.noteID = note.id;
     return { id: note.id, title: noteTitle(note) };
   }
 

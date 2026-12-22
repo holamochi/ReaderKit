@@ -19,6 +19,7 @@ const features = [
   "resume",
 ];
 const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
+const APP_SHUTDOWN = 2;
 const managerPane = "reader-kit-plugins";
 const texts = "reader-kit.ftl";
 const readers = new Map();
@@ -327,7 +328,10 @@ function onMainWindowUnload({ window }) {
   guard("chat", () => sidebar?.removeDock(window));
 }
 
-async function shutdown() {
+// Not async: Zotero removes everything that was registered for a plugin after
+// its shutdown has ended. If that took a while, an update would lose what its
+// new version has registered by then.
+function shutdown(data, reason) {
   active = false;
   AddonManager.removeAddonListener(addonListener);
   for (const observer of observers) Zotero.Prefs.unregisterObserver(observer);
@@ -340,7 +344,10 @@ async function shutdown() {
   guard("chat", () => sidebar.shutdown());
   for (const win of Zotero.getMainWindows()) win.document.querySelector(`link[href="${texts}"]`)?.remove();
   delete Zotero.ReaderKit;
-  await assets.store.close().catch(Zotero.logError);
+  // The next start waits for this before it opens the database, see store.js.
+  const closing = assets.store.close().catch(Zotero.logError);
+  Zotero.ReaderKitClosing = closing;
+  if (reason === APP_SHUTDOWN) return closing;
 }
 function install() {}
 function uninstall() {}

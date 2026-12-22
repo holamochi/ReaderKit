@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Reader Kit",
   "version": "0.2.0",
-  "description": "A better PDF Reading Mode: translation, clean text, captions beside figures and image zoom.",
+  "description": "Read papers with translation, chat, notes and a clean Reading Mode.",
   "author": "holamochi",
   "homepage_url": "https://github.com/holamochi/awesome-zotero-plugin/tree/main/plugins/reader-kit",
   "icons": {

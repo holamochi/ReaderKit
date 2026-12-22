@@ -21,7 +21,7 @@
 | 插件 | 解决什么问题 | 适用版本 | 下载 |
 | --- | --- | --- | --- |
 | [Reader Word Spacing](plugins/reader-word-spacing/) | 在 PDF 阅读模式里补回粘连英文单词之间的可见间距 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
-| <img src="plugins/reader-kit/assets/icon.svg" width="20" align="top" alt=""> [Reader Kit · 阅读工具箱](plugins/reader-kit/) | 让 PDF 阅读模式更好读：逐段对照翻译、隐藏审阅稿行号、接回断开的段落、补回空格、让图注回到图旁边、点击图片放大，每项都可单独开关 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 0.2.0](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) |
+| <img src="plugins/reader-kit/assets/icon.svg" width="20" align="top" alt=""> [Reader Kit · 阅读工具箱](plugins/reader-kit/) | 读论文的一体化插件：逐段对照翻译、针对论文提问、边读边记笔记、整理阅读模式的版面，并统一管理所有插件，每项都可单独开关 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 0.2.0](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) |
 
 ## 上游贡献
 
@@ -59,7 +59,7 @@ Reader Word Spacing 会对照原 PDF 的文字层，找到缺失的间距。下�
 
 ## 数据与隐私
 
-这里的插件都在本机处理 PDF。只有 Reader Kit 的翻译会联网：点翻译按钮后，论文文字会发送到你自己选择的服务，密钥加密保存在本机。Zotero 检查插件更新时会访问 GitHub。每个插件的使用范围和限制都写在各自的说明里。
+这里的插件都在本机处理 PDF。只有 Reader Kit 的翻译和对话会联网：点击之后，论文文字才会发送到你自己选择的服务，密钥加密保存在本机。Zotero 检查插件更新时会访问 GitHub。每个插件的使用范围和限制都写在各自的说明里。
 
 ## 参与开发
 
