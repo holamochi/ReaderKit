@@ -1,11 +1,12 @@
 "use strict";
 // Shows what a citation or a mention of a figure points to, beside the pointer.
-// Zotero has this in the PDF view but not in Reading Mode.
+// Zotero has this in the PDF view but not in Reading Mode. bootstrap.js adds
+// panel/motion.js as `motion`.
 const cardClass = "reader-kit-card";
-const cardCss = `.${cardClass}{position:absolute;z-index:6;box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:320px;overflow:auto;padding:10px 14px;border-radius:9px;background:var(--background-color,Canvas);color:inherit;box-shadow:0 0 0 .5px rgba(0,0,0,.35),0 6px 22px rgba(0,0,0,.3);font-size:14px;line-height:1.5;text-align:start}
+const cardCss = `.${cardClass}{position:absolute;z-index:6;box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:320px;overflow:auto;padding:11px 15px;border-radius:14px;background:var(--background-color,Canvas);color:inherit;box-shadow:0 0 0 .5px color-mix(in srgb,currentColor 32%,transparent),0 2px 6px rgba(0,0,0,.1),0 14px 38px rgba(0,0,0,.24);font-size:14px;line-height:1.5;text-align:start}
 .${cardClass} p{margin:0 0 .6em}
 .${cardClass} p:last-child{margin:0}
-.${cardClass} img{display:block;max-width:100%;max-height:220px;margin:0 auto 8px;background:#fff}`;
+.${cardClass} img{display:block;max-width:100%;max-height:220px;margin:0 auto 8px;border-radius:5px;background:#fff}`;
 
 const DELAY = 220; // ms before a card opens, so that it does not follow every movement
 
@@ -39,7 +40,7 @@ function applyCitations(view) {
   const close = () => {
     turn++;
     link = null;
-    card?.remove();
+    if (card) motion.leave(card);
     card = null;
   };
 
@@ -92,6 +93,8 @@ function applyCitations(view) {
     const below = box.bottom + 8 + card.offsetHeight < win.innerHeight || box.top < card.offsetHeight + 8;
     card.style.left = Math.max(16, Math.min(box.left - 20, win.innerWidth - card.offsetWidth - 16)) + win.scrollX + "px";
     card.style.top = (below ? box.bottom + 8 : box.top - card.offsetHeight - 8) + win.scrollY + "px";
+    // From the side of the citation.
+    motion.arrive(card, `translateY(${below ? -6 : 6}px)`, 260);
   }
 
   // Time to move from the citation to the card.
@@ -104,7 +107,7 @@ function applyCitations(view) {
   const onOver = (e) => {
     const a = e.target.closest?.("a.sdt-ref");
     if (a && a !== link) {
-      card?.remove();
+      if (card) motion.leave(card);
       card = null;
       open(a);
     } else if (!a && link) leave();
@@ -116,6 +119,7 @@ function applyCitations(view) {
   return () => {
     close();
     if (view._destroyed || !root.isConnected) return;
+    for (const el of doc.querySelectorAll("." + cardClass)) el.remove();
     doc.removeEventListener("mouseover", onOver);
     root.removeEventListener("click", onClick);
     style.remove();

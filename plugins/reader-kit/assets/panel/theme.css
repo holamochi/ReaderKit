@@ -1,14 +1,27 @@
-/* Colours and controls that the sidebar and the settings window share. */
+/* Colours, corners and controls that the sidebar and the settings window share.
+
+   Corners follow Apple's rule of shared centres: what lies inside something
+   round gets the radius of that less the space between them. So a box names its
+   --round and its --space, and what is inside calculates with them. Small
+   controls have one fixed radius, single words stand in capsules. */
 :root {
   color-scheme: light dark;
-  --line: light-dark(#0000001f, #ffffff24);
+  --card: 16px;
+  --control: 8px;
+  --capsule: 999px;
+  /* How things move, see motion.js. */
+  --spring: linear(0, 0.015 2.3%, 0.068 5.3%, 0.196 10.1%, 0.466 19.6%, 0.607 25.5%, 0.717 31.4%, 0.805 37.6%, 0.879 45.2%, 0.933 54.2%, 0.972 66.6%, 0.995 86.7%, 1);
+  --quick: 0.14s;
+  --line: light-dark(#0000001a, #ffffff1f);
   --soft: light-dark(#0000000d, #ffffff12);
   --dim: light-dark(#0000008c, #ffffff99);
   --accent: light-dark(#4072e5, #6d95f3);
   --ink: light-dark(#2f5fce, #a9c0f8);
   --cat: #f6a44b;
   --text: light-dark(#000000d9, #ffffffe5);
-  --raised: light-dark(#fff, #38383b);
+  --raised: light-dark(#fff, #48484c);
+  --material: light-dark(#fbfbfdeb, #333337eb);
+  --float: 0 0 0 0.5px light-dark(#0000002e, #000000b3), inset 0 0 0 0.5px light-dark(#ffffff99, #ffffff2b), 0 2px 6px #0000001a, 0 14px 38px #00000038;
   --glass: light-dark(#ffffffb8, #ffffff12);
   --mark-red: light-dark(#ffd9d2, #5d2a25);
   --mark-orange: light-dark(#ffe3c2, #5a3c17);
@@ -38,6 +51,14 @@ textarea {
 }
 button {
   cursor: default;
+  transition: background-color var(--quick), border-color var(--quick), color var(--quick), box-shadow var(--quick), opacity var(--quick), scale 0.3s var(--spring);
+}
+/* A press shows at once, letting go springs back. */
+button:active:enabled {
+  transition-duration: 0s;
+}
+:is(.tool, .push, .capsule):active:enabled {
+  scale: 0.95;
 }
 svg {
   flex: none;
@@ -56,7 +77,7 @@ svg {
   height: 26px;
   padding: 0 5px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--control);
   background: none;
   color: var(--dim);
   white-space: nowrap;
@@ -70,16 +91,37 @@ svg {
   background: var(--soft);
   color: var(--text);
 }
+.tool:active:enabled {
+  background: var(--line);
+}
 .tool .caret {
   width: 11px;
   height: 11px;
   margin-inline-start: -1px;
+  transition: rotate 0.3s var(--spring);
+}
+.tool.open .caret {
+  rotate: 180deg;
 }
 .tool.main,
 .tool.on {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 45%, transparent);
   color: var(--ink);
+}
+.tool:is(.main, .on):active:enabled {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.capsule {
+  border: 0.5px solid var(--line);
+  border-radius: var(--capsule);
+  background: none;
+}
+.capsule:hover {
+  background: var(--soft);
+}
+.capsule:active:enabled {
+  background: var(--line);
 }
 header .tool.main {
   padding: 0 9px 0 7px;
@@ -95,6 +137,11 @@ header .tool.main {
   min-width: 170px;
   max-width: min(330px, calc(100vw - 16px));
   overflow-y: auto;
+  scrollbar-width: thin;
+}
+/* A long list scrolls. Its lines never make room for each other. */
+.menu > * {
+  flex: none;
 }
 .menu h2 {
   display: flex;
@@ -109,7 +156,7 @@ header .tool.main {
 .menu h2:not(:first-child) {
   margin-top: 4px;
   padding-top: 9px;
-  border-top: 1px solid var(--line);
+  border-top: 0.5px solid var(--line);
 }
 .menu p {
   margin: 0;
@@ -123,6 +170,9 @@ code {
 .menu .row {
   display: flex;
   align-items: center;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
 }
 .menu .row > :first-child {
   display: flex;
@@ -155,41 +205,92 @@ code {
   color: var(--dim);
   font-size: 11px;
 }
-.segments {
+/* A row of choices. The light part below the chosen one is of its own, so that
+   it can glide to another, see glide() in motion.js. */
+.choices {
+  --round: 9px;
+  --space: 2px;
   display: flex;
-  padding: 2px;
-  border-radius: 8px;
+  padding: var(--space);
+  border-radius: var(--round);
   background: var(--soft);
+  isolation: isolate;
 }
-.segments button {
-  padding: 1px 9px;
+.choices button {
+  position: relative;
+  padding: 2px 11px;
   border: 0;
-  border-radius: 6px;
+  border-radius: calc(var(--round) - var(--space));
   background: none;
   color: var(--dim);
-  font-size: 12px;
 }
-.segments button[aria-pressed="true"] {
-  background: light-dark(#fff, #505050);
-  box-shadow: 0 1px 3px #0003;
+.choices button:hover {
   color: var(--text);
 }
+.choices button:active:enabled {
+  opacity: 0.6;
+}
+.choices button[aria-pressed="true"] {
+  color: var(--text);
+  opacity: 1;
+}
+.choices button[aria-pressed="true"]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 100%;
+  border-radius: inherit;
+  background: var(--raised);
+  box-shadow: 0 0 0 0.5px #0000000f, 0 1px 3px #00000029;
+  content: "";
+}
+.segments {
+  font-size: 12px;
+}
+/* What lies above the page: menus, bars and cards that go away again. The page
+   shines through a little, which shows that it is still there. */
 .floating {
+  --round: 12px;
+  --space: 5px;
   position: fixed;
   z-index: 10;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--raised);
-  box-shadow: 0 6px 22px #00000047;
+  padding: var(--space);
+  border-radius: var(--round);
+  background: var(--material);
+  box-shadow: var(--float);
+  backdrop-filter: blur(28px) saturate(1.7);
+  animation: float-in 0.2s var(--spring);
 }
-.floating button {
+@keyframes float-in {
+  from {
+    opacity: 0;
+  }
+}
+:where(.menu, #format, #slash) button {
   padding: 3px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: calc(var(--round) - var(--space));
   background: none;
 }
-.floating button:hover,
-.floating button.on {
+:where(.menu, #format, #slash) button:hover,
+:where(.menu, #format, #slash) button.on {
   background: var(--soft);
+}
+:where(.menu, #format, #slash) button:active:enabled {
+  background: var(--line);
+}
+/* The line that was reached with the keys looks like the one below the mouse. */
+.menu button:focus-visible {
+  outline: 0;
+  background: var(--soft);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --material: var(--raised);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.tool, .push, .capsule):active:enabled {
+    scale: none;
+  }
 }

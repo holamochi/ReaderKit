@@ -248,6 +248,8 @@ async function startup({ rootURI, version }) {
   const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   assets.cat = load("assets/panel/cat.js");
+  assets.motion = load("assets/panel/motion.js");
+  for (const name of ["popup", "zoom", "citations"]) assets[name].motion = assets.motion;
   const { cleanup, spacing, segments, services, store } = assets;
   services.local = assets.local;
   assets.translators.services = services;
@@ -285,15 +287,18 @@ async function startup({ rootURI, version }) {
     store,
     tools: assets.local,
     popup: assets.popup,
+    motion: assets.motion,
     openSettings,
     explain: assets.translate.explain,
     notice: (...what) => pet?.notice(...what),
+    moved: (win) => pet?.follow(win),
     isOn,
     problem: (e) => guard("chat", () => { throw e; }),
   });
   pet = assets.pet.createPet({
     rootURI,
     cat: assets.cat,
+    motion: assets.motion,
     isOn,
     get: config.get,
     set: config.set,
@@ -418,11 +423,12 @@ function shutdown(data, reason) {
   guard("translation", () => translator.shutdown());
   guard("chat", () => sidebar.shutdown());
   guard("pet", () => pet.shutdown());
-  // The next version brings its own styles into papers that stay open.
+  // The next version brings its own styles into papers that stay open. What is
+  // still fading out goes at once.
   for (const reader of Zotero.Reader._readers)
     guard("styles", () => {
       const win = reader._iframeWindow;
-      if (win && !Cu.isDeadWrapper(win)) for (const style of win.document.querySelectorAll('style[class^="reader-kit"]')) style.remove();
+      if (win && !Cu.isDeadWrapper(win)) for (const el of win.document.querySelectorAll('style[class^="reader-kit"],.reader-kit-pop,.reader-image-zoom')) el.remove();
     });
   for (const win of Zotero.getMainWindows()) win.document.querySelector(`link[href="${texts}"]`)?.remove();
   guard("settings", () => settingsWindow()?.close());

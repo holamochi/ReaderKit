@@ -148,6 +148,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | Settings and manager | `settings/` is the settings window, `plugins.js` manages plugins, `popup.js` shows the menus of the toolbar |
 | Updates | `updates.js` looks for, checks and installs them, [scripts/sign-update.mjs](../../scripts/sign-update.mjs) signs them |
 | The cat | `pet.js` decides what it does, `panel/cat.js` and `panel/cat.css` draw and move it |
+| Motion and looks | `panel/motion.js` brings things in and out, `panel/theme.css` has the shared colours, corners and controls. Their rules are at the top of the files |
 
 The example generator knows `inline` (every line numbered), `every5` (every fifth line), `samefont` (same font as the text), `stack` (one column of numbers), `bib` (references taken for a table, which should become separate lines of text) and `rows` (a real table with a number beside every row, which should stay an image). All their line numbers should be hidden. `table` (a table with a number column) and `refs` (numbered references) are controls and should not change.
 

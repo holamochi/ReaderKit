@@ -67,7 +67,9 @@ function pluginsSection() {
   async function draw() {
     const found = await api.list();
     overlaps.replaceChildren(...found.overlaps.map(drawOverlap));
-    list.replaceChildren(...found.plugins.map(drawPlugin));
+    const isFirst = !list.childElementCount;
+    resizeWith(list, () => list.replaceChildren(...found.plugins.map(drawPlugin)));
+    if (isFirst) for (const line of list.children) arrive(line);
     places.replaceChildren();
     if (found.places.length)
       places.append(

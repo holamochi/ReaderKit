@@ -14,6 +14,8 @@ const list = document.querySelector("nav");
 const search = document.querySelector("#find input");
 
 function showSection(id) {
+  const old = Array.from(content.children).findIndex((section) => !section.hidden);
+  const wasSearching = content.classList.contains("searching");
   search.value = "";
   content.classList.remove("searching");
   if (!SECTIONS.some(([name]) => name === id)) id = "general";
@@ -27,6 +29,11 @@ function showSection(id) {
     }
   }
   content.scrollTop = 0;
+  const now = SECTIONS.findIndex(([name]) => name === id);
+  document.title = say(`${SECTIONS[now][2]} · Reader Kit 设置`, `${SECTIONS[now][2]} · Reader Kit Settings`);
+  if (old === now && !wasSearching) return;
+  // A section further down in the list comes from below, one further up from above.
+  arrive(content.children[now], old < 0 || wasSearching ? "none" : `translateY(${now > old ? 12 : -12}px)`);
 }
 
 function setBadge(id, count) {
@@ -64,7 +71,6 @@ function find(words) {
 }
 
 document.documentElement.lang = say("zh-CN", "en");
-document.title = say("Reader Kit 设置", "Reader Kit Settings");
 {
   const cat = drawCat(["read"]);
   cat.addEventListener("click", () => cheer(cat));

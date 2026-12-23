@@ -14,8 +14,8 @@ function toast(words, state = "") {
   clearTimeout(toastTimer);
   $("toast").textContent = words;
   $("toast").dataset.state = state;
-  $("toast").hidden = false;
-  toastTimer = setTimeout(() => ($("toast").hidden = true), state === "bad" ? 6000 : 2200);
+  reveal($("toast"), true, "translateY(14px) scale(0.96)");
+  toastTimer = setTimeout(() => reveal($("toast"), false, "translateY(14px) scale(0.96)"), state === "bad" ? 6000 : 2200);
 }
 const run = (action) =>
   Promise.resolve()
@@ -33,9 +33,11 @@ const refresh = () => updates.forEach((update) => update());
 // while the mouse is down on it, as the window comes to the front, gets no click.
 function redraw(box, state, build) {
   const key = JSON.stringify(state);
+  const isFirst = box.dataset.shown === undefined;
   if (box.dataset.shown === key) return;
   box.dataset.shown = key;
-  box.replaceChildren(...build());
+  resizeWith(box, () => box.replaceChildren(...build()));
+  if (!isFirst) for (const el of box.children) arrive(el);
 }
 
 const card = (...rows) => make("div", { className: "card" }, ...rows.filter(Boolean));
@@ -99,7 +101,7 @@ function picker(entries, read, choose) {
 }
 
 function segments(entries, read, choose) {
-  const box = make("div", { className: "segments" });
+  const box = make("div", { className: "choices segments" });
   for (const [value, label] of entries) {
     const button = make("button", { type: "button", textContent: label });
     button.dataset.value = value;
@@ -112,7 +114,9 @@ function segments(entries, read, choose) {
     box.append(button);
   }
   const update = () => {
-    for (const button of box.children) button.setAttribute("aria-pressed", String(button.dataset.value === String(read())));
+    const [old, chosen] = [box.querySelector('[aria-pressed="true"]'), Array.from(box.children).find((b) => b.dataset.value === String(read()))];
+    for (const button of box.children) button.setAttribute("aria-pressed", String(button === chosen));
+    glide(old, chosen);
   };
   updates.add(update);
   update();

@@ -475,8 +475,8 @@ function createEditor(editor, { say, onChange, saveImage, loadImage, onLink }) {
       lastBlock = currentBlock(editor);
     },
     // The caret in the first line, not beside it.
-    focus() {
-      editor.focus();
+    focus(options) {
+      editor.focus(options);
       const { anchorNode } = getSelection();
       if (editor.firstElementChild && (!anchorNode || anchorNode === editor || !editor.contains(anchorNode))) placeCaret(editor.firstElementChild, false);
     },

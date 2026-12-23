@@ -324,12 +324,15 @@ function modelSection() {
 
   const update = async () => {
     const service = current();
-    for (const line of [...Object.values(lines), checking]) line.hidden = !service;
+    const isTool = !!service?.tool;
+    resizeWith(checking.parentElement || checking, () => {
+      for (const line of [...Object.values(lines), checking]) line.hidden = !service;
+      if (!service) return;
+      lines.base.hidden = lines.key.hidden = isTool;
+      lines.tool.hidden = !isTool;
+      lines.own.hidden = !own;
+    });
     if (!service) return void (privacy.textContent = say("选好服务后点“检测”，能用时会显示一句译文。", "Choose a service and click “Check”. If it works you see a translated sentence."));
-    const isTool = !!service.tool;
-    lines.base.hidden = lines.key.hidden = isTool;
-    lines.tool.hidden = !isTool;
-    lines.own.hidden = !own;
     if (document.activeElement !== base) base.value = service.base || "";
     if (document.activeElement !== model) model.value = service.model;
     try {

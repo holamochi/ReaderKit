@@ -10,12 +10,15 @@ const STILL_AFTER = 15000; // asleep for so long, it stops moving to save power
 const sayPet = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
 const petCss = `#reader-kit-pet{position:fixed;z-index:50;width:calc(var(--px)*${GRID.width});height:calc(var(--px)*${GRID.height});pointer-events:none;user-select:none;-moz-user-select:none}
-#reader-kit-pet .pixel-cat{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform-origin:50% 20%}
+#reader-kit-pet .pixel-cat{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform-origin:50% 20%;transition:transform .5s LIVELY}
+#reader-kit-pet.dragging .pixel-cat{transition-duration:.1s}
 #reader-kit-pet .pixel-cat path{pointer-events:auto;cursor:pointer}
 #reader-kit-pet.dragging .shield{position:fixed;inset:0;pointer-events:auto;cursor:grabbing}
-#reader-kit-pet .bubble{position:absolute;bottom:calc(100% - var(--px));right:4px;width:max-content;max-width:210px;padding:5px 10px;border:2px solid #3a2a33;border-radius:9px;background:#fffaf2;color:#3a2a33;font:12px/1.45 system-ui,sans-serif;opacity:0;transform:translateY(4px);transition:opacity .16s,transform .16s}
+#reader-kit-pet .bubble{position:absolute;bottom:calc(100% - var(--px));right:4px;width:max-content;max-width:210px;padding:5px 10px;border:2px solid #3a2a33;border-radius:12px;background:#fffaf2;color:#3a2a33;font:12px/1.45 system-ui,sans-serif;opacity:0;transform:translateY(6px) scale(.9);transform-origin:80% 100%;transition:opacity .16s,transform .16s}
+#reader-kit-pet.left .bubble{transform-origin:20% 100%}
 #reader-kit-pet.left .bubble{right:auto;left:4px}
-#reader-kit-pet .bubble.on{opacity:1;transform:none}
+#reader-kit-pet .bubble.on{opacity:1;transform:none;transition:opacity .16s,transform .45s LIVELY}
+@media (prefers-reduced-motion:reduce){#reader-kit-pet :is(.bubble,.pixel-cat){transform:none;transition:opacity .16s}}
 #reader-kit-pet .bubble.on.offer{pointer-events:auto;cursor:pointer}
 #reader-kit-pet .bit{position:absolute;pointer-events:none;font:700 13px/1 ui-monospace,Menlo,monospace;color:#a9bedf;text-shadow:0 0 2px #0006}`;
 
@@ -66,7 +69,7 @@ function placeOfPet({ width, height, taken = 0, place, size = PET_DEFAULTS.size 
   return { x: Math.round(left + within(place.x) * (most - left)), y: Math.round(top + within(place.y) * (bottom - top)) };
 }
 
-function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem }) {
+function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, problem }) {
   const pets = new Map(); // main window -> pet
   const jobs = new Set(); // "ask" and "translate" while they run
   let pokes = 0;
@@ -104,7 +107,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
     box.id = "reader-kit-pet";
     box.setAttribute("aria-hidden", "true");
     const style = make("style");
-    style.textContent = petCss;
+    style.textContent = petCss.replaceAll("LIVELY", motion.LIVELY);
     const link = make("link");
     Object.assign(link, { rel: "stylesheet", href: rootURI + "assets/panel/cat.css" });
     const svg = cat.drawCat(["sit", "read", "walk", "sleep"], doc);
@@ -129,7 +132,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
       tick(pet);
     };
     for (const type of ["keydown", "pointerdown", "wheel"]) win.addEventListener(type, pet.onActivity, { capture: true, passive: true });
-    pet.onResize = () => place(pet);
+    pet.onResize = () => place(pet, false);
     win.addEventListener("resize", pet.onResize);
     svg.addEventListener("pointerdown", (e) => run(() => press(pet, e)));
     svg.addEventListener("contextmenu", (e) => {
@@ -138,6 +141,8 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
     });
     place(pet);
     tick(pet);
+    // It looks up from below the edge of the window.
+    motion.arrive(box, "translateY(60px)", 600);
   }
 
   function dress(pet) {
@@ -145,7 +150,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
     pet.box.dataset.coat = option("coat");
   }
 
-  function remove(win) {
+  function remove(win, slowly = false) {
     const pet = pets.get(win);
     pets.delete(win);
     if (!pet || Cu.isDeadWrapper(win)) return;
@@ -153,18 +158,27 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
     win.clearTimeout(pet.quiet);
     for (const type of ["keydown", "pointerdown", "wheel"]) win.removeEventListener(type, pet.onActivity, true);
     win.removeEventListener("resize", pet.onResize);
-    pet.box.remove();
     pet.menu?.remove();
+    // Switched off it sinks away, but it does not outlive the plugin.
+    if (slowly) motion.leave(pet.box, "translateY(60px)", undefined, 260);
+    else pet.box.remove();
   }
 
-  // Beside the column with the chat, not on top of it.
-  function place(pet) {
+  // Beside the column with the chat, not on top of it. When that changes, it
+  // slides to its new place, together with the column.
+  function place(pet, slides = true) {
     if (pet.drag) return;
     const dock = pet.win.document.getElementById("reader-kit-dock");
-    const { x, y } = placeOfPet({ width: pet.win.innerWidth, height: pet.win.innerHeight, taken: dock && !dock.hidden ? dock.getBoundingClientRect().width : 0, place: readPlace(), size: size() });
+    const old = pet.box.style.left ? pet.box.getBoundingClientRect() : null;
+    const { x, y } = placeOfPet({ width: pet.win.innerWidth, height: pet.win.innerHeight, taken: dock?.dataset.open === "true" ? dock.getBoundingClientRect().width : 0, place: readPlace(), size: size() });
+    if (parseFloat(pet.box.style.left) === x && parseFloat(pet.box.style.top) === y) return;
     pet.box.style.left = x + "px";
     pet.box.style.top = y + "px";
     pet.box.classList.toggle("left", x < 130);
+    pet.glide?.cancel();
+    pet.glide = null;
+    if (!old || !slides || calm(pet)) return;
+    pet.glide = pet.box.animate([{ transform: `translate(${old.left - x}px,${old.top - y}px)` }, { transform: "none" }], { duration: motion.TIME.slide, easing: motion.SPRING });
   }
 
   const onPaper = (pet) => /^reader/.test(pet.win.Zotero_Tabs?.selectedType || "");
@@ -286,6 +300,13 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
     event.preventDefault();
     const { box, svg } = pet;
     const { width: ownWidth, height: ownHeight } = extent();
+    if (pet.glide) {
+      // Caught on its way.
+      const { left, top } = box.getBoundingClientRect();
+      pet.glide.cancel();
+      pet.glide = null;
+      Object.assign(box.style, { left: left + "px", top: top + "px" });
+    }
     const start = { x: event.clientX, y: event.clientY, left: parseFloat(box.style.left), top: parseFloat(box.style.top) };
     pet.drag = { moved: 0 };
     svg.setPointerCapture(event.pointerId);
@@ -367,7 +388,12 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
     // After a change in the settings.
     refresh() {
       const on = isOn("pet");
-      for (const win of Zotero.getMainWindows()) on ? add(win) : remove(win);
+      for (const win of Zotero.getMainWindows()) on ? add(win) : remove(win, true);
+    },
+    // The column beside it comes or goes.
+    follow(win) {
+      const pet = pets.get(win);
+      if (pet) run(() => place(pet));
     },
     // Another size, coat or habit.
     restyle() {
@@ -426,6 +452,7 @@ function createPet({ rootURI, cat, isOn, get, set, ask, openSettings, problem })
     },
     shutdown() {
       for (const win of [...pets.keys()]) remove(win);
+      for (const win of Zotero.getMainWindows()) for (const box of win.document.querySelectorAll("#reader-kit-pet")) box.remove();
     },
   };
 }

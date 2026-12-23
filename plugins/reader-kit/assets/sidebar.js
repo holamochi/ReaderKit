@@ -8,15 +8,20 @@ const HOST = "reader-kit";
 const resources = () => Services.io.getProtocolHandler("resource").QueryInterface(Ci.nsIResProtocolHandler);
 const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
-const dockCss = `#reader-kit-dock{position:relative;box-sizing:border-box;display:flex;flex:0 0 auto;min-height:0;border-inline-start:1px solid var(--fill-quinary,#0002);background:var(--material-sidepane,Canvas)}
+const dockCss = `#reader-kit-dock{position:relative;box-sizing:border-box;display:flex;flex:0 0 auto;min-height:0;border-inline-start:.5px solid light-dark(#0002,#fff3);background:light-dark(#fafafc,#272729)}
 #reader-kit-dock[hidden]{display:none}
+#reader-kit-dock.sliding{z-index:3;box-shadow:0 0 24px #0003}
 #reader-kit-dock iframe{flex:1;min-width:0;border:0}
 #reader-kit-dock .edge{position:absolute;inset-block:0;inset-inline-start:-3px;width:7px;cursor:ew-resize;z-index:2}
+#reader-kit-dock .edge::after{position:absolute;inset-block:0;left:3px;width:2px;margin-inline-start:-1px;background:var(--accent-blue,#4072e5);opacity:0;transition:opacity .2s;content:""}
+#reader-kit-dock .edge:hover::after{opacity:.55;transition-delay:.15s}
+#reader-kit-dock.resizing .edge::after{opacity:.9}
 #reader-kit-dock.resizing iframe{pointer-events:none}`;
 
 const barCss = `.reader-kit-ask{display:flex;gap:6px;padding:2px 0}
-.reader-kit-ask button{flex:1;padding:4px 8px;border:1px solid var(--fill-quinary,#0002);border-radius:5px;background:none;color:inherit;font:inherit;white-space:nowrap}
-.reader-kit-ask button:hover{background:var(--fill-quinary,#0001)}`;
+.reader-kit-ask button{flex:1;padding:4px 8px;border:.5px solid var(--fill-quarternary,#0003);border-radius:6px;background:none;color:inherit;font:inherit;white-space:nowrap;transition:background-color .14s}
+.reader-kit-ask button:hover{background:var(--fill-quinary,#0001)}
+.reader-kit-ask button:active{background:var(--fill-quarternary,#0002);transition-duration:0s}`;
 
 const SYSTEM = `You help a researcher read a paper. What is given of it is below.
 Base your answer on that and name the pages like [p. 3]. If the paper does not say something, say so. Mark clearly what comes from general knowledge instead.
@@ -32,7 +37,7 @@ const DETAIL = { short: "Answer in a few sentences.", long: "Explain in detail, 
 // How much of a paper fits, in characters. Models on this computer have less room.
 const LIMIT = { online: 260000, local: 24000 };
 
-function createSidebar({ rootURI, papers, choosePages, pageList, services, config, store, tools, popup, openSettings, explain, notice, isOn, problem }) {
+function createSidebar({ rootURI, papers, choosePages, pageList, services, config, store, tools, popup, motion, openSettings, explain, notice, moved, isOn, problem }) {
   const docks = new Map(); // main window -> dock
   const answers = new Map(); // chat id -> { job, text }
   const buttons = new Map(); // reader -> toolbar button
@@ -69,9 +74,15 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     edge.className = "edge";
     box.append(style, frame, edge);
     doc.getElementById("appcontent").after(box);
-    const dock = { win, box, frame, reader: null, ready: null };
+    // `shown` is what the reader wants, also while the column is still moving.
+    const dock = { win, box, frame, reader: null, ready: null, shown: false, slide: null };
+    box.hidden = true;
     docks.set(win, dock);
-    dock.onResize = (e) => e.target === win && layout(dock);
+    dock.onResize = (e) => {
+      if (e.target !== win) return;
+      dock.slide?.finish();
+      layout(dock);
+    };
     win.addEventListener("resize", dock.onResize);
     edge.addEventListener("pointerdown", (e) => startResize(dock, edge, e));
     edge.addEventListener("dblclick", () => {
@@ -86,6 +97,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     docks.delete(win);
     if (!dock || Cu.isDeadWrapper(win)) return;
     win.removeEventListener("resize", dock.onResize);
+    dock.slide?.finish();
     dock.box.remove();
   }
 
@@ -93,6 +105,126 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     const room = dock.win.innerWidth - WIDTH.reader;
     const wanted = config.get("sidebarWidth") || WIDTH.initial;
     dock.box.style.width = Math.max(WIDTH.min, Math.min(room, wanted)) + "px";
+  }
+
+  // ---- how it comes and goes ----
+  // The column slides over the paper and leaves the same way. The paper gets its
+  // new width only once: when the column has arrived, or before it leaves. Until
+  // then its parts are moved to where they will be, so that nothing jumps. A
+  // click on the way turns everything around from where it is.
+
+  // The pages on screen: the text of Reading Mode or the PDF.
+  function pagesOf(reader) {
+    const inner = reader._internalReader;
+    if (!inner || inner._state?.splitType === "vertical") return [];
+    return [inner._primarySDTView || inner._primaryView, inner._secondarySDTView || inner._secondaryView].flatMap((view) => {
+      const win = view?._iframeWindow;
+      const page = win?.document?.querySelector("#viewer > .page, #sdt-content");
+      return page ? [{ view, win, page, viewer: win.PDFViewerApplication?.pdfViewer }] : [];
+    });
+  }
+
+  // Hands the new width on, one after the other, from the window to the pages.
+  // Left alone, they would follow a frame later.
+  function passOn(dock, reader) {
+    const update = (doc) => doc?.documentElement?.getBoundingClientRect();
+    update(dock.win.document);
+    update(reader._iframeWindow?.document);
+    for (const { view, win, viewer } of pagesOf(reader)) {
+      // What Zotero itself does when it notices.
+      if (!viewer) view._resizeIframeImmediate?.();
+      update(win.document);
+      if (viewer && /^(auto|page-)/.test(viewer.currentScaleValue)) viewer.currentScaleValue = viewer.currentScaleValue;
+    }
+  }
+
+  // What moves with the column, each with the place and size it needs beside the
+  // open column while the paper still has all of the width. `width` is that of the
+  // column, which has to be closed.
+  function partsOf(reader, width, side) {
+    const parts = [];
+    const add = (el, x, scale = 1, origin = "") => el && (x || scale !== 1) && parts.push({ el, x, scale, origin });
+    const doc = reader._iframeWindow?.document;
+    // The middle of the toolbar goes half of the way, its end all of it.
+    add(doc?.querySelector(".toolbar .center"), (-side * width) / 2);
+    add(doc?.querySelector(".toolbar .end"), -side * width);
+    for (const { win, page, viewer } of pagesOf(reader)) {
+      const box = page.getBoundingClientRect();
+      const room = win.document.documentElement.clientWidth;
+      const free = room - box.width;
+      if (viewer && free < 60) {
+        // The PDF gets smaller, seen from the upper corner of the view.
+        const scale = Math.max(0.2, (box.width - width) / box.width);
+        const { x, y } = page.parentElement.getBoundingClientRect();
+        if (/^(auto|page-width)$/.test(viewer.currentScaleValue)) add(page.parentElement, (1 - scale) * (side > 0 ? box.x : room - box.x), scale, `${-x}px ${-y}px`);
+        continue;
+      }
+      // The page is centred. Without space beside it, it gets narrower at the end.
+      const x = -side * Math.min(width / 2, Math.max(0, free / 2));
+      // The highlights of Reading Mode lie in a layer of their own beside the text.
+      for (const el of viewer ? [page.parentElement] : page.parentElement.children) add(el, x);
+      // So do the buttons above a selection, which belong to a place in the text.
+      if (!parts.some(({ el }) => el.matches(".view-popup"))) for (const el of doc.querySelectorAll(".view-popup")) add(el, x);
+    }
+    return parts;
+  }
+
+  function slide(dock, on, reader) {
+    const { win, box } = dock;
+    const old = dock.slide?.reader === reader ? dock.slide : null;
+    if (!old) dock.slide?.finish();
+    const start = old ? old.stop() : on ? 0 : 1;
+    const end = on ? 1 : 0;
+    const width = parseFloat(box.style.width);
+    box.hidden = false;
+    const side = win.getComputedStyle(box).direction === "rtl" ? -1 : 1;
+    box.classList.add("sliding");
+    box.style.marginInlineStart = -width + "px";
+    // If Zotero has changed, the column still comes, only the paper jumps.
+    const parts = old?.parts || [];
+    if (!old)
+      run(() => {
+        passOn(dock, reader);
+        parts.push(...partsOf(reader, width, side));
+      });
+    const animations = [];
+    // `look` gives the style for a column that is open by a share of 0 to 1.
+    const move = (el, look) => animations.push(motion.animate(el, [look(start), look(end)], { duration: motion.TIME.slide, easing: motion.SPRING, fill: "both" }));
+    move(box, (open) => ({ translate: side * (1 - open) * width + "px" }));
+    // `translate` and `scale` leave a transform alone that Zotero has set.
+    for (const { el, x, scale, origin } of parts) run(() => move(el, (open) => ({ translate: open * x + "px", ...(origin ? { scale: String(1 + open * (scale - 1)), transformOrigin: origin } : {}) })));
+    const stop = () => {
+      const x = parseFloat(win.getComputedStyle(box).translate) || 0;
+      win.clearTimeout(timer);
+      dock.slide = null;
+      for (const animation of animations) if (!Cu.isDeadWrapper(animation)) animation.cancel();
+      return 1 - Math.abs(x) / width;
+    };
+    const finish = () => {
+      stop();
+      box.classList.remove("sliding");
+      box.style.marginInlineStart = "";
+      box.hidden = !on;
+      if (on) run(() => passOn(dock, reader));
+    };
+    // Not an event of the animation, because a covered window draws no frames.
+    const timer = win.setTimeout(finish, motion.TIME.slide);
+    dock.slide = { reader, parts, stop, finish };
+  }
+
+  // `moving` is the reader in which someone has opened or closed the column. When
+  // another tab is chosen, the column is simply there or not.
+  function setShown(dock, on, moving) {
+    dock.shown = on;
+    dock.box.dataset.open = String(on);
+    if (on) layout(dock);
+    if (moving && !motion.isCalm(dock.box)) slide(dock, on, moving);
+    else {
+      dock.slide?.finish();
+      dock.box.hidden = !on;
+      if (moving && on) motion.arrive(dock.box);
+    }
+    moved(dock.win);
   }
 
   function startResize(dock, edge, event) {
@@ -150,12 +282,13 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     if (page && dock.reader) page.wrappedJSObject.receive(type, JSON.stringify(data));
   }
 
-  // Follows the selected tab.
-  async function sync(dock) {
+  // Follows the selected tab. `moves` if the reader opens or closes the column.
+  async function sync(dock, moves = false) {
     const tabs = dock.win.Zotero_Tabs;
     const reader = /^reader/.test(tabs.selectedType) ? Zotero.Reader.getByTabID(tabs.selectedID) : null;
     const on = !!reader && isOpen() && (isOn("chat") || isOn("notes"));
-    dock.box.hidden = !on;
+    if (on !== dock.shown) setShown(dock, on, moves ? reader : null);
+    else if (dock.slide && dock.slide.reader !== reader) dock.slide.finish();
     for (const [r, button] of buttons) if (!Cu.isDeadWrapper(button)) button.classList.toggle("active", isOpen() && r === reader);
     if (!on) return;
     layout(dock);
@@ -175,17 +308,18 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
 
   // Opens the column for a reader and hands over to the page.
   async function show(reader, type, data) {
+    const isNew = !isOpen();
     config.set("sidebarOpen", true);
     const dock = [...docks.values()].find((d) => Zotero.Reader.getByTabID(d.win.Zotero_Tabs.selectedID) === reader);
     if (!dock) return;
-    await sync(dock);
+    await sync(dock, isNew);
     send(dock, type, data);
   }
 
   function toggle(reader) {
     if (!isOpen()) return show(reader, "show", { tab: config.get("sidebarTab") === "notes" ? "notes" : "chat" });
     config.set("sidebarOpen", false);
-    for (const dock of docks.values()) sync(dock);
+    for (const dock of docks.values()) sync(dock, true);
   }
 
   // ---- what is selected in the paper ----
@@ -205,7 +339,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   // Hands the selection to the page as soon as it changes. Nothing is sent to a
   // service before the reader asks a question.
   function follow(reader) {
-    const dock = [...docks.values()].find((d) => d.reader === reader && !d.box.hidden);
+    const dock = [...docks.values()].find((d) => d.reader === reader && d.shown);
     if (!dock || !isOn("chat")) return;
     const selection = config.get("chatFollow") === "off" ? null : selectionOf(reader);
     if ((dock.selection?.text || "") === (selection?.text || "")) return;
@@ -244,7 +378,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
 
   async function placeIn(dock) {
     // The page goes on asking while the column is hidden or its paper is closed.
-    if (dock.box.hidden || dock.reader._isUninitialized || !dock.reader._internalReader) return { section: "", page: 0, pages: 0 };
+    if (!dock.shown || dock.reader._isUninitialized || !dock.reader._internalReader) return { section: "", page: 0, pages: 0 };
     const view = viewOf(dock.reader);
     const at = view ? topBlock(view) : -1;
     const section = (await sections(dock)).findLast((s) => Number(s.path) <= at)?.text || "";
@@ -738,7 +872,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       for (const dock of docks.values()) {
         run(async () => {
           await sync(dock);
-          if (dock.reader && !dock.box.hidden) send(dock, "features", { chat: isOn("chat"), notes: isOn("notes") });
+          if (dock.reader && dock.shown) send(dock, "features", { chat: isOn("chat"), notes: isOn("notes") });
         });
       }
     },
@@ -758,7 +892,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       const onItem = {
         notify: async (event, type, ids) => {
           for (const dock of docks.values()) {
-            if (!dock.reader || dock.box.hidden) continue;
+            if (!dock.reader || !dock.shown) continue;
             if (event === "modify" && ids.includes(dock.noteID)) {
               const note = Zotero.Items.get(dock.noteID);
               if (note && !note.deleted && textOf(note) !== known.get(note.id)) {

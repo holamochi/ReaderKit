@@ -5,10 +5,15 @@ body {
 }
 body {
   display: flex;
+  overflow: hidden;
   flex-direction: column;
   background: light-dark(#fafafc, #272729);
   color: var(--text);
   font: 13px/1.55 system-ui, sans-serif;
+}
+/* The column is on its way while the page is still loading. */
+body > * {
+  animation: float-in 0.3s;
 }
 /* A soft light behind the page, as in Zusia. */
 body::before {
@@ -32,33 +37,17 @@ header,
 }
 .bar {
   padding-top: 2px;
-  border-bottom: 1px solid var(--line);
 }
 .cat {
   width: 22px;
   height: 22px;
   margin-inline-end: 4px;
 }
-nav {
-  display: flex;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--soft);
-}
-nav button {
-  padding: 2px 11px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--dim);
-}
-nav button.on {
-  background: var(--raised);
-  box-shadow: 0 1px 3px #00000026;
-  color: var(--text);
+nav button[aria-pressed="true"] {
   font-weight: 600;
 }
 main {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -80,25 +69,32 @@ header .tool {
 
 /* ---- the paper ---- */
 #place {
+  --round: var(--card);
+  --space: 8px;
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 2px 10px 4px;
-  padding: 9px 11px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
+  padding: var(--space);
+  padding-inline-end: 13px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--round);
   background: var(--glass);
   text-align: start;
 }
-#place:hover {
+#place:hover,
+#place.open {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+#place:active {
+  background: var(--soft);
 }
 #place .tile {
   display: grid;
   width: 32px;
   height: 32px;
   place-items: center;
-  border-radius: 9px;
+  border-radius: calc(var(--round) - var(--space));
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--ink);
 }
@@ -124,7 +120,7 @@ header .tool {
 #place b {
   display: block;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--capsule);
 }
 #place i {
   margin-top: 5px;
@@ -133,14 +129,17 @@ header .tool {
 #place b {
   width: 0;
   background: var(--accent);
-  transition: width 0.3s;
+  transition: width 0.5s var(--spring);
 }
 
 /* ---- conversation ---- */
+/* Words that scroll fade out below what stays in place, without a line. Only the
+   empty space at the ends is covered while nothing is scrolled. */
 #log {
   flex: 1;
   overflow-y: auto;
-  padding: 10px 14px;
+  padding: 12px 14px 16px;
+  mask-image: linear-gradient(transparent, #000 12px calc(100% - 16px), transparent);
 }
 .message {
   margin: 0 0 16px;
@@ -151,8 +150,9 @@ header .tool {
   max-width: 88%;
   margin-inline-start: auto;
   padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px 14px 4px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--card);
+  border-end-end-radius: 5px;
   background: color-mix(in srgb, var(--accent) 13%, var(--glass));
   white-space: pre-wrap;
 }
@@ -170,7 +170,7 @@ header .tool {
   max-width: 180px;
   max-height: 130px;
   margin-bottom: 5px;
-  border-radius: 7px;
+  border-radius: var(--control);
 }
 .message .meta {
   margin-top: 6px;
@@ -209,7 +209,7 @@ header .tool {
   display: block;
   max-width: 100%;
   margin: auto;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
 }
 .welcome {
@@ -248,30 +248,33 @@ header .tool {
   gap: 6px;
   padding: 4px 10px 8px;
   overflow-x: auto;
+  mask-image: linear-gradient(90deg, transparent, #000 10px calc(100% - 10px), transparent);
   scrollbar-width: none;
 }
 #prompts button {
   flex: 1 0 auto;
-  padding: 3px 11px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  padding: 3px 12px;
   background: var(--glass);
   font-size: 12px;
   white-space: nowrap;
 }
 #prompts button:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 }
 #composer {
+  --round: var(--card);
+  --space: 8px;
   margin: 0 10px 10px;
-  padding: 9px 9px 6px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
+  padding: var(--space);
+  border: 0.5px solid var(--line);
+  border-radius: var(--round);
   background: var(--glass);
-  box-shadow: 0 8px 24px -14px #0008;
+  box-shadow: 0 1px 3px #0000000d, 0 10px 28px -16px #0007;
+  transition: border-color var(--quick), box-shadow 0.25s;
 }
 #composer:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), 0 10px 28px -16px #0007;
 }
 #composer.drop {
   border-color: var(--accent);
@@ -294,8 +297,6 @@ header .tool {
   align-items: center;
   gap: 2px;
   margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
   font-size: 12px;
 }
 .controls #model {
@@ -322,6 +323,9 @@ header .tool {
   background: var(--accent);
   color: light-dark(#fff, #10182b);
 }
+#send:active:enabled {
+  scale: 0.9;
+}
 #send:disabled {
   background: var(--line);
   color: var(--dim);
@@ -334,19 +338,19 @@ header .tool {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  max-height: 150px;
-  margin-bottom: 7px;
+  max-height: 158px;
+  padding-bottom: 8px;
   overflow-y: auto;
 }
 #attached:empty {
-  display: none;
+  padding: 0;
 }
 .chip {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 0.5px solid var(--line);
+  border-radius: calc(var(--round) - var(--space));
   background: var(--soft);
   color: var(--dim);
   font-size: 12px;
@@ -356,15 +360,18 @@ header .tool {
   align-items: center;
   gap: 5px;
   min-width: 0;
-  padding: 2px 5px;
+  padding: 2px 6px;
   border: 0;
-  border-radius: 7px;
+  border-radius: inherit;
   background: none;
   color: inherit;
   text-align: start;
 }
 .chip > button:hover {
   color: var(--text);
+}
+.chip > button:active {
+  opacity: 0.55;
 }
 .chip svg {
   width: 14px;
@@ -419,7 +426,7 @@ header .tool {
   display: block;
   height: 54px;
   max-width: 120px;
-  border-radius: 7px;
+  border-radius: inherit;
   object-fit: cover;
 }
 .chip.image .remove {
@@ -434,27 +441,26 @@ header .tool {
 /* ---- menus, notices, settings ---- */
 #notice {
   margin: 0 10px 8px;
-  padding: 8px 11px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
+  padding: 10px 13px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--card);
   background: var(--glass);
 }
-#notice button,
-#settings .plain {
-  margin: 6px 6px 0 0;
-  padding: 3px 11px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: none;
+:is(#notice, #settings) .capsule {
+  margin: 7px 6px 0 0;
+  padding: 3px 12px;
 }
+/* It comes out of the button with the gear and goes back there. */
 #settings {
-  max-height: 62%;
-  margin: 0 10px 8px;
-  padding: 10px 12px 12px;
+  --round: var(--card);
+  position: absolute;
+  z-index: 9;
+  inset: 0 10px auto;
+  max-height: calc(100% - 12px);
+  padding: 12px 14px 14px;
   overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  background: var(--raised);
+  transform-origin: calc(100% - 38px) -12px;
+  animation: none;
 }
 #settings h2 {
   margin: 14px 0 5px;
@@ -472,10 +478,10 @@ header .tool {
 }
 #settings textarea {
   width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: none;
+  padding: 6px 9px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--control);
+  background: var(--soft);
   resize: vertical;
 }
 #settings p {
@@ -543,7 +549,7 @@ header .tool {
 :is(.answer, .note-body) pre {
   padding: 8px 10px;
   overflow-x: auto;
-  border-radius: 7px;
+  border-radius: var(--control);
   background: var(--soft);
   font: 12px/1.5 ui-monospace, Menlo, monospace;
 }
@@ -583,6 +589,7 @@ header .tool {
 #editor-wrap {
   flex: 1;
   overflow-y: auto;
+  mask-image: linear-gradient(transparent, #000 12px calc(100% - 16px), transparent);
 }
 .note-body {
   min-height: 100%;
@@ -606,7 +613,7 @@ header .tool {
 }
 .note-body img {
   max-width: 100%;
-  border-radius: 6px;
+  border-radius: var(--control);
 }
 .note-body .atom {
   border-radius: 3px;
@@ -646,8 +653,7 @@ header .tool {
 .note-color-gray { color: var(--gray); }
 #note-state {
   margin: 0;
-  padding: 4px 12px;
-  border-top: 1px solid var(--line);
+  padding: 2px 16px 8px;
   color: var(--dim);
   font-size: 11px;
 }
@@ -661,8 +667,9 @@ header .tool {
   display: flex;
   flex-basis: 100%;
   gap: 5px;
-  padding: 5px 6px 3px;
-  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding: 6px 6px 3px;
+  border-top: 0.5px solid var(--line);
 }
 #format .colors button {
   width: 20px;

@@ -148,6 +148,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | 设置和管理 | `settings/` 是设置窗口，`plugins.js` 管理插件，`popup.js` 是工具栏的弹出菜单 |
 | 更新 | `updates.js` 检查、验证和安装，签名用 [scripts/sign-update.mjs](../../scripts/sign-update.mjs) |
 | 小猫 | `pet.js` 决定做什么，`panel/cat.js` 和 `panel/cat.css` 画图和动画 |
+| 动效和外观 | `panel/motion.js` 是所有进出场动画，`panel/theme.css` 是共用的颜色、圆角和控件，规则写在文件开头 |
 
 样例生成器支持 `inline`（逐行编号）、`every5`（每 5 行编号）、`samefont`（与正文同字体）、`stack`（整列数字）、`bib`（被误认成表格的参考文献，应变成逐条的文字）和 `rows`（每行都有行号的真表格，应保持图片），行号都应被隐藏。`table`（表格序号列）和 `refs`（参考文献编号）是对照，应保持不变。
 

@@ -5,7 +5,7 @@ function closeMenu(refocus = false) {
   if (!menu) return;
   const { element, anchor } = menu;
   menu = null;
-  element.remove();
+  leave(element, "scale(0.97)");
   anchor.classList.remove("open");
   anchor.setAttribute("aria-expanded", "false");
   if (refocus) anchor.focus();
@@ -69,7 +69,11 @@ function openMenu(anchor, sections, pick, remove) {
   const above = at.top > innerHeight - at.bottom;
   element.style.maxHeight = Math.min(420, (above ? at.top : innerHeight - at.bottom) - 14) + "px";
   element.style.left = Math.max(8, Math.min(at.left, innerWidth - element.offsetWidth - 8)) + "px";
-  element.style[above ? "bottom" : "top"] = (above ? innerHeight - at.top : at.bottom) + 5 + "px";
+  element.style[above ? "bottom" : "top"] = (above ? innerHeight - at.top : at.bottom) + 6 + "px";
+  // It grows out of its button.
+  element.style.transformOrigin = `${at.left + at.width / 2 - element.offsetLeft}px ${above ? "100%" : "0"}`;
+  element.style.animation = "none";
+  arrive(element, "scale(0.92)", 260);
   (element.querySelector('[aria-checked="true"]') || element.querySelector("button"))?.focus({ preventScroll: false });
 }
 

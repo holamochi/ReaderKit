@@ -5,18 +5,26 @@ body {
 }
 body {
   display: flex;
-  background: light-dark(#f4f4f7, #242426);
+  background: light-dark(#f6f6f9, #222224);
   color: var(--text);
   font: 13px/1.5 system-ui, sans-serif;
 }
+body > * {
+  animation: float-in 0.4s;
+}
+/* The list lies above the window with the same space on every side. */
 aside {
+  --round: var(--card);
+  --space: 8px;
   display: flex;
-  flex: 0 0 206px;
+  flex: 0 0 208px;
   flex-direction: column;
   gap: 10px;
-  padding: 16px 12px;
-  border-inline-end: 1px solid var(--line);
-  background: light-dark(#ececf1, #2b2b2e);
+  margin: 10px 0 10px 10px;
+  padding: 14px var(--space) var(--space);
+  border-radius: var(--round);
+  background: light-dark(#ffffffb3, #2f2f33);
+  box-shadow: 0 0 0 0.5px light-dark(#0000001f, #ffffff1f), 0 6px 24px -10px #00000038;
 }
 #brand {
   display: flex;
@@ -42,12 +50,19 @@ input[type="password"],
 textarea {
   width: 100%;
   padding: 5px 9px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  outline-color: var(--accent);
+  border: 0.5px solid light-dark(#0000002e, #ffffff2e);
+  border-radius: var(--control);
+  outline: 0;
   background: light-dark(#fff, #1e1e20);
   color: inherit;
   font: inherit;
+}
+:is(input[type="text"], input[type="password"], textarea) {
+  transition: border-color var(--quick), box-shadow 0.2s;
+}
+:is(input[type="text"], input[type="password"], textarea):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 textarea {
   resize: vertical;
@@ -64,6 +79,8 @@ textarea {
 }
 #find input {
   padding-inline-start: 29px;
+  border-radius: var(--capsule);
+  background: light-dark(#0000000d, #ffffff14);
 }
 nav {
   display: flex;
@@ -76,12 +93,15 @@ nav button {
   gap: 9px;
   padding: 6px 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: calc(var(--round) - var(--space));
   background: none;
   text-align: start;
 }
 nav button:hover {
   background: var(--soft);
+}
+nav button:active:enabled {
+  background: var(--line);
 }
 nav button[aria-current="true"] {
   background: var(--accent);
@@ -90,7 +110,7 @@ nav button[aria-current="true"] {
 nav .badge {
   margin-inline-start: auto;
   padding: 0 6px;
-  border-radius: 9px;
+  border-radius: var(--capsule);
   background: var(--orange);
   color: #fff;
   font-size: 11px;
@@ -119,8 +139,9 @@ section h2 {
   font-weight: 600;
 }
 .card {
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  --round: 14px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--round);
   background: light-dark(#fff, #2e2e31);
 }
 .card + .card {
@@ -133,8 +154,21 @@ section h2 {
   min-height: 44px;
   padding: 9px 14px;
 }
-.row + .row {
-  border-top: 1px solid var(--line);
+/* The line between two rows begins where the words begin. */
+.card > * + :is(.row, .plugin, .sample) {
+  position: relative;
+}
+.card > * + :is(.row, .plugin, .sample)::before {
+  position: absolute;
+  inset: 0 0 auto 14px;
+  border-top: 0.5px solid var(--line);
+  content: "";
+}
+.card > :empty + .row::before {
+  content: none;
+}
+section > .row {
+  padding-inline: 4px;
 }
 .row.tall {
   flex-direction: column;
@@ -144,6 +178,7 @@ section h2 {
 .row .text {
   flex: 1;
   min-width: 0;
+  transition: opacity 0.2s;
 }
 .row .text > div {
   font-weight: 500;
@@ -179,52 +214,77 @@ button.link {
   background: none;
   color: var(--accent);
 }
+button.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+button.link:active {
+  opacity: 0.55;
+}
 .push {
   padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: light-dark(#fff, #3a3a3e);
+  border: 0;
+  border-radius: var(--control);
+  background: light-dark(#fff, #48484c);
+  box-shadow: 0 0 0 0.5px light-dark(#00000029, #ffffff1f), 0 1px 2px #0000001a;
   white-space: nowrap;
 }
 .push:hover {
-  border-color: var(--accent);
+  background: light-dark(#f4f4f7, #535358);
+}
+.push:active:enabled {
+  background: light-dark(#e6e6eb, #3a3a3e);
 }
 .push.main {
-  border-color: transparent;
   background: var(--accent);
+  box-shadow: 0 1px 2px #00000026;
   color: light-dark(#fff, #10182b);
+}
+.push.main:hover {
+  background: color-mix(in srgb, var(--accent) 90%, light-dark(#000, #fff));
+}
+.push.main:active:enabled {
+  background: color-mix(in srgb, var(--accent) 78%, light-dark(#000, #fff));
 }
 button:disabled {
   opacity: 0.45;
 }
+/* The knob is a capsule inside a capsule. It gets longer while it is held. */
 .switch {
+  --space: 2px;
   position: relative;
   flex: none;
-  width: 38px;
+  width: 42px;
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--capsule);
   background: light-dark(#0000002e, #ffffff33);
-  transition: background 0.15s;
+  transition: background-color 0.25s, opacity var(--quick);
 }
 .switch::after {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
+  top: var(--space);
+  left: var(--space);
+  width: 24px;
   height: 18px;
-  border-radius: 50%;
+  border-radius: var(--capsule);
   background: #fff;
-  box-shadow: 0 1px 2px #0005;
+  box-shadow: 0 0 0 0.5px #0000000a, 0 1px 3px #0000004d;
   content: "";
-  transition: left 0.15s;
+  transition: left 0.32s var(--spring), width 0.32s var(--spring);
+}
+.switch:active:enabled::after {
+  width: 28px;
 }
 .switch[aria-checked="true"] {
   background: var(--accent);
 }
 .switch[aria-checked="true"]::after {
-  left: 18px;
+  left: 16px;
+}
+.switch[aria-checked="true"]:active:enabled::after {
+  left: 12px;
 }
 .tool.pick {
   justify-content: space-between;
@@ -232,15 +292,19 @@ button:disabled {
   max-width: 100%;
   height: 28px;
   padding: 0 9px;
-  border: 1px solid var(--line);
-  background: light-dark(#fff, #3a3a3e);
+  background: light-dark(#fff, #48484c);
+  box-shadow: 0 0 0 0.5px light-dark(#00000029, #ffffff1f), 0 1px 2px #0000001a;
   color: var(--text);
+}
+.tool.pick:is(:hover, .open) {
+  background: light-dark(#f4f4f7, #535358);
+}
+.tool.pick:active:enabled {
+  background: light-dark(#e6e6eb, #3a3a3e);
+  scale: 0.98;
 }
 .control.wide .pick {
   width: 100%;
-}
-.segments button {
-  padding: 2px 11px;
 }
 input[type="range"] {
   width: 170px;
@@ -257,12 +321,16 @@ input[type="range"]::-moz-range-progress {
   background: var(--accent);
 }
 input[type="range"]::-moz-range-thumb {
-  width: 16px;
+  width: 20px;
   height: 16px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   background: #fff;
-  box-shadow: 0 1px 3px #0007;
+  box-shadow: 0 0 0 0.5px #0000001a, 0 1px 3px #00000059;
+  transition: scale 0.3s var(--spring);
+}
+input[type="range"]:active::-moz-range-thumb {
+  scale: 1.15;
 }
 output {
   min-width: 42px;
@@ -280,14 +348,16 @@ output {
 #toast {
   position: fixed;
   z-index: 20;
-  inset: auto auto 18px 50%;
+  inset: auto 40px 20px 258px;
+  width: fit-content;
   max-width: 70%;
-  padding: 7px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--raised);
-  box-shadow: 0 6px 22px #0005;
-  transform: translateX(-20%);
+  margin: 0 auto;
+  padding: 8px 16px;
+  border-radius: 18px;
+  background: var(--material);
+  box-shadow: var(--float);
+  backdrop-filter: blur(28px) saturate(1.7);
+  animation: none;
 }
 .hello {
   display: flex;
@@ -320,8 +390,7 @@ output {
   height: 236px;
   padding-bottom: 20px;
   overflow: hidden;
-  border-bottom: 1px solid var(--line);
-  border-radius: 12px 12px 0 0;
+  border-radius: var(--round) var(--round) 0 0;
   background: linear-gradient(light-dark(#e9effc, #2b3040) 0 calc(100% - 26px), light-dark(#dfe6d8, #353b33) calc(100% - 26px));
 }
 .stage .pixel-cat {
@@ -334,8 +403,14 @@ output {
 .coats button {
   padding: 4px 6px 2px;
   border: 2px solid transparent;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--soft);
+}
+.coats button:hover {
+  background: var(--line);
+}
+.coats button:active:enabled {
+  scale: 0.94;
 }
 .coats button[aria-pressed="true"] {
   border-color: var(--accent);
@@ -348,7 +423,6 @@ output {
 .sample {
   margin: 0;
   padding: 10px 14px 12px;
-  border-top: 1px solid var(--line);
   font-family: Georgia, "Songti SC", serif;
   font-size: 15px;
 }
@@ -365,13 +439,15 @@ output {
   align-items: start;
   gap: 12px;
   padding: 12px 14px;
-}
-.plugin + .plugin {
-  border-top: 1px solid var(--line);
+  transition: opacity 0.2s;
 }
 .plugin img {
   width: 26px;
   height: 26px;
+  border-radius: 6px;
+}
+.plugin > :is(img, .text) {
+  transition: opacity 0.2s;
 }
 .plugin.off > :is(img, .text) {
   opacity: 0.5;
@@ -398,9 +474,9 @@ output {
 }
 .overlap {
   margin-bottom: 12px;
-  padding: 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--orange) 45%, transparent);
-  border-radius: 12px;
+  padding: 11px 14px 12px;
+  border: 0.5px solid color-mix(in srgb, var(--orange) 55%, transparent);
+  border-radius: 14px;
   background: color-mix(in srgb, var(--orange) 10%, transparent);
 }
 .overlap p {
@@ -410,9 +486,8 @@ output {
   margin-inline-end: 6px;
 }
 .offer {
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--line);
-  border-radius: 12px 12px 0 0;
+  padding: 13px 16px 15px;
+  border-radius: var(--round) var(--round) 0 0;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 .offer strong {
@@ -428,5 +503,16 @@ output {
 .offer .actions {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 11px;
+}
+/* What the card is about stands out, so its buttons are capsules. */
+.offer .push {
+  padding: 5px 16px;
+  border-radius: var(--capsule);
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch::after,
+  input[type="range"]::-moz-range-thumb {
+    transition: none;
+  }
 }

@@ -10,9 +10,9 @@
   <body>
     <header>
       <img class="cat" src="../icon.svg" alt="" />
-      <nav>
-        <button data-tab="chat"></button>
-        <button data-tab="notes"></button>
+      <nav class="choices">
+        <button data-tab="chat" type="button"></button>
+        <button data-tab="notes" type="button"></button>
       </nav>
       <span class="space"></span>
       <button class="tool" id="history"></button>
@@ -26,7 +26,7 @@
         <span class="text"><strong></strong><small></small><i><b></b></i></span>
       </button>
       <div id="log"></div>
-      <section id="settings" hidden></section>
+      <section id="settings" class="floating" hidden></section>
       <div id="notice" hidden></div>
       <div id="prompts"></div>
       <form id="composer">
@@ -61,6 +61,7 @@
     <script src="editor.js"></script>
     <script src="icons.js"></script>
     <script src="dom.js"></script>
+    <script src="motion.js"></script>
     <script src="menu.js"></script>
     <script src="cat.js"></script>
     <script src="panel.js"></script>

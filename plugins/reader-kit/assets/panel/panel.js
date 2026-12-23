@@ -26,21 +26,31 @@ for (const button of document.querySelectorAll("nav button"))
     call("tab", { tab });
   });
 
+// The notes lie to the right of the chat, and come and go that way.
 function showTab(name) {
+  const isNew = $(name).hidden;
+  const buttons = document.querySelectorAll("nav button");
+  const [old, chosen] = [tab, name].map((id) => Array.from(buttons).find((b) => b.dataset.tab === id));
   tab = name;
-  for (const button of document.querySelectorAll("nav button")) button.classList.toggle("on", button.dataset.tab === tab);
+  for (const button of buttons) button.setAttribute("aria-pressed", String(button === chosen));
   $("chat").hidden = tab !== "chat";
   $("notes").hidden = tab !== "notes";
   for (const id of ["history", "new-chat", "options"]) $(id).hidden = tab !== "chat";
+  if (!isNew || old === chosen) return;
+  glide(old, chosen);
+  arrive($(name), `translateX(${name === "notes" ? 18 : -18}px)`);
+  if (name === "chat") for (const id of ["history", "new-chat", "options"]) arrive($(id));
 }
 
 function showNotice(text, buttons = []) {
-  $("notice").hidden = !text;
+  // The words stay until the notice is gone.
+  if (!text) return reveal($("notice"), false);
+  reveal($("notice"), true, "translateY(10px)");
   $("notice").replaceChildren(
-    text || "",
+    text,
     ...(buttons.length ? [make("br")] : []),
     ...buttons.map(([label, action]) => {
-      const button = make("button", { textContent: label, type: "button" });
+      const button = make("button", { className: "capsule", textContent: label, type: "button" });
       button.addEventListener("click", () => {
         showNotice("");
         run(action);
@@ -95,6 +105,7 @@ async function openChat(id) {
   showNotice("");
   setBusy(false);
   drawLog();
+  arrive($("log"));
   // An answer goes on while another paper is on screen.
   if (running !== null) waitForAnswer(running);
 }
@@ -125,6 +136,7 @@ function waitForAnswer(text = "") {
   if (text) answering.element.firstChild.innerHTML = renderAnswer(text);
   answering.element.lastChild.classList.add("quick");
   $("log").append(answering.element);
+  arrive(answering.element, "translateY(10px)");
   $("log").scrollTop = $("log").scrollHeight;
   setBusy(true);
 }
@@ -171,7 +183,7 @@ function drawPrompts() {
       ];
   $("prompts").replaceChildren(
     ...list.map(([label, question]) => {
-      const button = make("button", { type: "button", textContent: label, title: question });
+      const button = make("button", { type: "button", className: "capsule", textContent: label, title: question });
       button.addEventListener("click", () => run(() => send(question)));
       return button;
     }),
@@ -205,6 +217,7 @@ function drawMessage(message, index) {
         await action();
         if (!button.isConnected) return;
         dress(button, "check", label);
+        arrive(button.firstChild, "scale(0.5)");
         setTimeout(() => dress(button, name, label), 1200);
       }),
     );
@@ -269,7 +282,10 @@ async function toPicture(src, { type, size = 1600, grow = false }) {
 }
 
 // ---- what goes along with a question ----
+let shown = new Set(); // the names of the chips that are there
 function drawAttached() {
+  const before = shown;
+  shown = new Set();
   const chip = (kind, content, remove) => {
     const close = make("button", { className: "remove", type: "button", title: say("移除", "Remove") }, icon("close"));
     close.addEventListener("click", () => {
@@ -278,7 +294,11 @@ function drawAttached() {
       checkSend();
       $("question").focus();
     });
-    return make("div", { className: "chip " + kind }, content, close);
+    const el = make("div", { className: "chip " + kind }, content, close);
+    const id = kind + (content.src || content.textContent);
+    shown.add(id);
+    if (!before.has(id)) arrive(el, "scale(0.94)");
+    return el;
   };
   const quote = ({ text, page }, remove) =>
     chip("quote", make("div", {}, icon("quote"), make("div", { className: "words" }, make("b", { textContent: (page ? pageName(page) : say("选中", "Selected")) + "　" }), text.slice(0, 300))), remove);
@@ -286,13 +306,14 @@ function drawAttached() {
     attached = attached.filter((a) => a !== item);
   };
   const other = (item) => chip("paper", make("button", { type: "button", title: item.title }, icon("paper"), make("span", { className: "name", textContent: item.title }), make("span", { className: "part", textContent: size(item.characters) })), drop(item));
-  $("attached").replaceChildren(
+  const chips = [
     ...(paper && context && models.scope !== "selection" ? [drawPaper(chip)] : []),
     ...attached.filter((a) => a.id).map(other),
     ...attached.filter((a) => a.image).map((a) => chip("image", make("img", { src: a.image, alt: "" }), drop(a))),
     ...attached.filter((a) => a.text).map((a) => quote(a, drop(a))),
     ...(selected ? [quote(selected, () => { selected = null; })] : []),
-  );
+  ];
+  resizeWith($("attached"), () => $("attached").replaceChildren(...chips));
   drawPrompts();
 }
 
@@ -393,8 +414,10 @@ for (const type of ["dragover", "dragleave", "drop"])
 
 // ---- asking ----
 function setBusy(on) {
+  const isNew = $("send").classList.contains("stop") !== on;
   $("send").classList.toggle("stop", on);
   $("send").replaceChildren(icon(on ? "stop" : "send"));
+  if (isNew) arrive($("send").firstChild, "scale(0.4)");
   $("send").title = on ? say("停止", "Stop") : say("发送", "Send");
   checkSend();
 }
@@ -431,6 +454,8 @@ async function ask(question, more = {}) {
   if (!more.again) chat.messages.push({ role: "user", ...question });
   chat.id = reply.chat;
   drawLog();
+  // The question comes up from where it was written.
+  if (!more.again) arrive($("log").lastChild, "translateY(28px) scale(0.98)");
   waitForAnswer();
 }
 
@@ -464,6 +489,7 @@ function onDone({ chat: id, text, meta, failed, problem }) {
   if (text) chat.messages.push({ role: "assistant", text, meta });
   if (failed) chat.messages.push({ role: "assistant", text: failed, failed: true });
   drawLog();
+  for (const el of $("log").lastChild.querySelectorAll(".meta, .tools")) arrive(el);
   if (problem === "settings") showNotice(failed, [[say("打开设置", "Open Settings"), () => call("settings", { section: "model" })]]);
 }
 
@@ -485,7 +511,7 @@ async function loadModels() {
   if (scope === "selection" && context) models.scope = scope;
   showModel();
   await showContext();
-  if (!$("settings").hidden) await showOptions();
+  if (isShown($("settings"))) await showOptions();
 }
 
 function showModel() {
@@ -519,7 +545,7 @@ $("model").addEventListener("click", () => {
     showModel();
     run(async () => {
       await showContext();
-      if (!$("settings").hidden) await showOptions();
+      if (isShown($("settings"))) await showOptions();
     });
   });
 });
@@ -559,13 +585,15 @@ async function showOptions() {
       button.dataset.value = value;
       button.addEventListener("click", () => {
         call("option", { name, value });
+        const old = buttons.find((b) => b.getAttribute("aria-pressed") === "true");
         mark(value);
+        glide(old, button);
       });
       return button;
     });
     const mark = (value) => buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === value)));
     mark(values[name]);
-    return make("div", { className: "choice" }, label, make("div", { className: "segments" }, ...buttons));
+    return make("div", { className: "choice" }, label, make("div", { className: "choices segments" }, ...buttons));
   };
   const wishes = make("textarea", { rows: 3, value: values.chatInstructions, placeholder: say("例如：我做生物方向，少用计算机术语；关键结论加粗。", "For example: I am a biologist, avoid computing jargon. Set key findings in bold.") });
   wishes.addEventListener("change", () => call("option", { name: "chatInstructions", value: wishes.value.trim() }));
@@ -576,9 +604,9 @@ async function showOptions() {
     else text.append(state[g.state]);
     return make("li", { className: g.state === "ready" ? "" : "off" }, text);
   });
-  const manage = make("button", { className: "plain", type: "button", textContent: say("管理服务和密钥…", "Manage services and keys…") });
+  const manage = make("button", { className: "capsule", type: "button", textContent: say("管理服务和密钥…", "Manage services and keys…") });
   manage.addEventListener("click", () => call("settings", { section: "model" }));
-  const everything = make("button", { className: "plain", type: "button", textContent: say("全部设置…", "All settings…") });
+  const everything = make("button", { className: "capsule", type: "button", textContent: say("全部设置…", "All settings…") });
   everything.addEventListener("click", () => call("settings", { section: "chat" }));
   const target = context?.host
     ? context.isLocal
@@ -599,13 +627,22 @@ async function showOptions() {
     make("p", { textContent: target }),
   );
 }
-$("options").addEventListener("click", () =>
-  run(async () => {
-    $("settings").hidden = !$("settings").hidden;
-    $("options").classList.toggle("on", !$("settings").hidden);
-    if (!$("settings").hidden) await showOptions();
-  }),
-);
+async function toggleOptions(on = !isShown($("settings"))) {
+  if (on === isShown($("settings"))) return;
+  $("options").classList.toggle("on", on);
+  $("options").setAttribute("aria-expanded", String(on));
+  // Leaving the box with the wishes saves them.
+  if (!on && $("settings").contains(document.activeElement)) document.activeElement.blur();
+  if (on) await showOptions();
+  reveal($("settings"), on, "scale(0.94)");
+}
+$("options").addEventListener("click", () => run(() => toggleOptions()));
+document.addEventListener("pointerdown", (e) => $("settings").contains(e.target) || $("options").contains(e.target) || run(() => toggleOptions(false)), true);
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !isShown($("settings"))) return;
+  e.preventDefault();
+  run(() => toggleOptions(false));
+});
 
 // ---- typing ----
 $("question").placeholder = say("问这篇论文…", "Ask about this paper…");
@@ -678,6 +715,7 @@ async function openNote(id) {
   $("open-note").hidden = !note.id;
   dirty = false;
   editor.load(fromZoteroNote(note.html));
+  arrive($("editor"));
   $("note-state").textContent = note.id ? say("已保存在 Zotero 里", "Saved in Zotero") : "";
 }
 
@@ -768,6 +806,7 @@ const events = {
     // Whatever happens to the note, the page must follow the paper.
     await saveNote().catch(report);
     closeMenu();
+    run(() => toggleOptions(false));
     paper = data.paper;
     attached = [];
     selected = data.selection || null;
@@ -781,7 +820,8 @@ const events = {
   },
   show: ({ tab: name }) => {
     showTab(name);
-    (name === "chat" ? $("question") : editor).focus();
+    // The column may still be on its way. Nothing is to be scrolled to it.
+    (name === "chat" ? $("question") : editor).focus({ preventScroll: true });
   },
   models: loadModels,
   save: () => saveNote(),

@@ -8,17 +8,21 @@ const toolsClass = "reader-kit-tools";
 // Outside #sdt-content the block stays invisible. Zotero copies a selection
 // across paragraphs out of there, so translations never end up in a highlight.
 const translateCss = (size) => `.${blockClass}{display:none}
-#sdt-content .${blockClass}{display:block;margin-block:-.45em 1.15em;padding-inline-start:.75em;border-inline-start:3px solid color-mix(in srgb,currentColor 22%,transparent);font-size:${size}em;font-weight:400;font-style:normal;line-height:1.75;text-align:start;opacity:.92}
+#sdt-content .${blockClass}{display:block;margin-block:-.45em 1.15em;padding-inline-start:.75em;border-inline-start:3px solid color-mix(in srgb,currentColor 22%,transparent);font-size:${size}em;font-weight:400;font-style:normal;line-height:1.75;text-align:start;opacity:.92;transition:opacity .3s}
 #sdt-content .reader-line-number-join+.${blockClass},#sdt-content li .${blockClass}{margin-block-start:.35em}
 #sdt-content.${offClass} .${blockClass}{display:none}
 #sdt-content .${blockClass}.waiting{opacity:.5}
 #sdt-content .${blockClass}.failed{font-size:.85em;opacity:.75}
 #sdt-content .${blockClass}.folded{max-height:1.75em;overflow:hidden;opacity:.5;cursor:pointer}
-.${blockClass} button{font:inherit;margin-inline-start:.6em;padding:0 .6em;border:1px solid currentColor;border-radius:5px;background:none;color:inherit;cursor:pointer}
+.${blockClass} button{font:inherit;margin-inline-start:.6em;padding:0 .75em;border:.5px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:99px;background:none;color:inherit;cursor:pointer;transition:background-color .14s}
+.${blockClass} button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.${blockClass} button:active{background:color-mix(in srgb,currentColor 20%,transparent);transition-duration:0s}
 .${blockClass} .check{margin-inline-start:.35em;padding:0 .3em;border-radius:4px;background:color-mix(in srgb,#e8a33d 35%,transparent);font-size:.8em;cursor:help}
-.${toolsClass}{position:absolute;z-index:5;display:flex;gap:1px;padding:2px;border-radius:7px;background:var(--background-color,Canvas);color:inherit;box-shadow:0 0 0 .5px rgba(0,0,0,.3),0 2px 8px rgba(0,0,0,.22);user-select:none}
-.${toolsClass} button{width:26px;height:24px;padding:0;border:0;border-radius:5px;background:none;color:inherit;font:15px/24px system-ui;opacity:.75;cursor:pointer}
-.${toolsClass} button:hover{background:color-mix(in srgb,currentColor 14%,transparent);opacity:1}`;
+.${toolsClass}{position:absolute;z-index:5;display:flex;gap:1px;padding:3px;border-radius:10px;background:var(--background-color,Canvas);color:inherit;box-shadow:0 0 0 .5px color-mix(in srgb,currentColor 30%,transparent),0 1px 3px rgba(0,0,0,.1),0 4px 14px rgba(0,0,0,.16);user-select:none;animation:reader-kit-in .16s ease-out}
+@keyframes reader-kit-in{from{opacity:0}}
+.${toolsClass} button{width:26px;height:24px;padding:0;border:0;border-radius:7px;background:none;color:inherit;font:15px/24px system-ui;opacity:.75;cursor:pointer;transition:background-color .14s,opacity .14s}
+.${toolsClass} button:hover{background:color-mix(in srgb,currentColor 12%,transparent);opacity:1}
+.${toolsClass} button:active{background:color-mix(in srgb,currentColor 26%,transparent);transition-duration:0s}`;
 
 const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
