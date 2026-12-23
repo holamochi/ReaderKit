@@ -1,0 +1,4 @@
+{
+  "payload": "{\"id\":\"reader-kit@local\",\"version\":\"0.2.0\",\"date\":\"2026-12-23\",\"min\":\"10.0.11\",\"max\":\"10.0.*\",\"size\":807716,\"sha256\":\"5d56cefa60711f9a0e161ad1bb21605f18376cbc307b74b8d757dbb104ace75f\",\"links\":[\"https://zotero.guzilab.com/reader-kit/reader-kit-0.2.0.xpi\",\"https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi\"],\"notes\":{\"zh\":[\"不用密钥就能翻译，译文出现在每段原文下面\",\"在论文旁边提问和记笔记，选中的文字会自动带入\",\"一只会看书的小猫，和一个放下所有设置的窗口\"],\"en\":[\"Translate without a key, with the translation below each paragraph\",\"Ask questions and take notes beside the paper, selected text comes along\",\"A cat that reads along, and one window for all settings\"]}}",
+  "signature": "cqDvQtjhD/n0WHZAACvjMnmJEGYELivZAwciQnThn1B+6+WJSymfWY6tX9hE8ieGarWklLOTSEaweNzh+jiYAg=="
+}

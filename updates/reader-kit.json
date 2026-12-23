@@ -1,0 +1,19 @@
+{
+  "addons": {
+    "reader-kit@local": {
+      "updates": [
+        {
+          "version": "0.2.0",
+          "update_link": "https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi",
+          "update_hash": "sha256:5d56cefa60711f9a0e161ad1bb21605f18376cbc307b74b8d757dbb104ace75f",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "10.0.11",
+              "strict_max_version": "10.0.*"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
