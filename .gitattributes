@@ -1,5 +1,4 @@
 * text=auto eol=lf
 *.png binary
+*.webp binary
 *.pdf binary
-# Preserve patch bytes, including the single space that prefixes blank context lines.
-upstream/**/*.patch -text whitespace=-blank-at-eol,-space-before-tab

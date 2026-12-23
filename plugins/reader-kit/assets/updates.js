@@ -5,7 +5,7 @@
 var UPDATE_KEY = "h0SwoTJfw938hRT0rtGPA6MVMIPzWCb3jzGncl3NWVg=";
 var UPDATE_SOURCES = [
   "https://zotero.guzilab.com/reader-kit/update.json",
-  "https://raw.githubusercontent.com/holamochi/awesome-zotero-plugin/main/updates/reader-kit.signed.json",
+  "https://raw.githubusercontent.com/holamochi/ReaderKit/main/updates/reader-kit.signed.json",
 ];
 const OWN_ID = "reader-kit@local";
 const SECURE = /^https:\/\//;

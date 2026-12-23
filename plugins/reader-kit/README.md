@@ -2,7 +2,7 @@
 
 **在 Zotero 里读论文，装这一个就够：逐段对照翻译、针对论文提问、边读边记笔记，并让阅读模式干净好读。**
 
-[官网](https://zotero.guzilab.com) · [下载安装包](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [返回插件目录](../../README.md)
+[官网](https://zotero.guzilab.com) · [下载安装包](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [仓库首页](../../README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.zh-CN.webp">
@@ -72,7 +72,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 ## 阅读
 
-- **补回缺失的空格**：对照 PDF 的文字层，把粘在一起的英文单词分开。只改变显示，复制和查找时仍可能遇到粘连。这项功能来自 [Reader Word Spacing](../reader-word-spacing/)，装了 Reader Kit 就不需要它了。
+- **补回缺失的空格**：对照 PDF 的文字层，把粘在一起的英文单词分开。只改变显示，复制和查找时仍可能遇到粘连。这项功能来自 Reader Word Spacing，装了 Reader Kit 就不需要它了。
 - **悬停查看引用**：鼠标停在正文的引用或「图 3」上，直接显示那条参考文献或那张图。
 - **回到上次读到的地方**：在阅读模式里关掉的论文，再次打开时回到同一位置。
 

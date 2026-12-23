@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO = "holamochi/awesome-zotero-plugin"
+REPO = "holamochi/ReaderKit"
 
 
 def sha256(path):

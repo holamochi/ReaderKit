@@ -34,7 +34,7 @@ class PluginBuildTests(unittest.TestCase):
             "id": addon_id,
             "strict_min_version": "10.0.11",
             "strict_max_version": "10.0.*",
-            "update_url": f"https://raw.githubusercontent.com/holamochi/awesome-zotero-plugin/main/updates/{slug}.json",
+            "update_url": f"https://raw.githubusercontent.com/holamochi/ReaderKit/main/updates/{slug}.json",
         }
         data = {"version": "1.2.3", "applications": {"zotero": app}}
         (self.root / "plugins" / slug / "manifest.json").write_text(json.dumps(data))

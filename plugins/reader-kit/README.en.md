@@ -2,7 +2,7 @@
 
 **One plugin for reading papers in Zotero: translations below each paragraph, questions about the paper, notes while you read, and a Reading Mode that is clean and easy to read.**
 
-[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
+[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.webp">
@@ -72,7 +72,7 @@ Below each answer you see the model, the pages and the time it took. A paper can
 
 ## Reading
 
-- **Restore missing spaces.** Separates English words that run together, using the text layer of the PDF. Only the display changes, so Copy and Find may still see joined words. This comes from [Reader Word Spacing](../reader-word-spacing/README.en.md), which you no longer need.
+- **Restore missing spaces.** Separates English words that run together, using the text layer of the PDF. Only the display changes, so Copy and Find may still see joined words. This comes from Reader Word Spacing, which you no longer need.
 - **Show references on hover.** Rest the pointer on a citation or on “Figure 3” to see the reference or the figure.
 - **Return to where you stopped.** A paper that you closed in Reading Mode opens there again, at the same place.
 

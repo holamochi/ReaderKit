@@ -4,7 +4,7 @@
   "version": "0.2.0",
   "description": "Read papers with translation, chat, notes and a clean Reading Mode.",
   "author": "holamochi",
-  "homepage_url": "https://github.com/holamochi/awesome-zotero-plugin/tree/main/plugins/reader-kit",
+  "homepage_url": "https://github.com/holamochi/ReaderKit/tree/main/plugins/reader-kit",
   "icons": {
     "48": "assets/icon.svg",
     "96": "assets/icon.svg"
@@ -12,7 +12,7 @@
   "applications": {
     "zotero": {
       "id": "reader-kit@local",
-      "update_url": "https://raw.githubusercontent.com/holamochi/awesome-zotero-plugin/main/updates/reader-kit.json",
+      "update_url": "https://raw.githubusercontent.com/holamochi/ReaderKit/main/updates/reader-kit.json",
       "strict_min_version": "10.0.11",
       "strict_max_version": "10.0.*"
     }

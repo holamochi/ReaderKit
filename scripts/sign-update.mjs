@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const KEY = process.env.READER_KIT_KEY || path.join(os.homedir(), ".config", "reader-kit", "update-key.pem");
-const REPOSITORY = "holamochi/awesome-zotero-plugin";
+const REPOSITORY = "holamochi/ReaderKit";
 const SERVER = "https://zotero.guzilab.com";
 
 const rawPublicKey = (key) => crypto.createPublicKey(key).export({ format: "der", type: "spki" }).subarray(-32).toString("base64");

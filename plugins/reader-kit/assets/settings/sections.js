@@ -1,5 +1,5 @@
 // What the settings window shows, section by section. plugins.js has the last one.
-const REPOSITORY = "https://github.com/holamochi/awesome-zotero-plugin";
+const REPOSITORY = "https://github.com/holamochi/ReaderKit";
 
 // ---- general ----
 function generalSection() {
