@@ -21,7 +21,7 @@ Notes and reading:
 
 A cat in the corner of the window reads along, reacts to answers and translations, and naps. It can be petted, moved and hidden.
 
-The sidebar, menus, images and settings move in and out smoothly, following Apple's guidelines. A click on the way turns them around, and with less motion set in the system they only fade.
+The sidebar, menus, images and settings move in and out smoothly, following Apple's guidelines. A click on the way turns them around, and with less motion set in the system they only fade. Everything has a light and a dark look and follows Zotero.
 
 Managing:
 

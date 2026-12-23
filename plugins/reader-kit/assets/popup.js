@@ -9,12 +9,12 @@ var popupCss = `.reader-kit-bar{display:flex;align-items:center}
 .reader-kit-bar .news{position:relative}
 .reader-kit-bar .news::after{position:absolute;top:3px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--accent-red,#db2c3a);box-shadow:0 0 0 1.5px var(--color-toolbar,Canvas);content:""}
 .reader-kit-bar .count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--fill-secondary)}
-.reader-kit-pop{position:fixed;z-index:1000;min-width:180px;max-width:320px;--round:12px;--space:5px;padding:var(--space);border-radius:var(--round);background:color-mix(in srgb,var(--color-toolbar,Canvas) 92%,transparent);backdrop-filter:blur(28px) saturate(1.7);color:var(--fill-primary);box-shadow:0 0 0 .5px rgba(0,0,0,.24),inset 0 0 0 .5px light-dark(rgba(255,255,255,.6),rgba(255,255,255,.17)),0 2px 6px rgba(0,0,0,.1),0 14px 38px rgba(0,0,0,.24);font-size:13px;line-height:1.45}
+.reader-kit-pop{position:fixed;z-index:1000;min-width:180px;max-width:320px;--round:12px;--space:5px;padding:var(--space);border-radius:var(--round);background:color-mix(in srgb,var(--color-toolbar,Canvas) 92%,transparent);backdrop-filter:blur(28px) saturate(1.7);color:var(--fill-primary);box-shadow:0 0 0 .5px light-dark(rgba(0,0,0,.24),rgba(0,0,0,.7)),inset 0 0 0 1px light-dark(rgba(255,255,255,.5),rgba(255,255,255,.14)),0 2px 6px rgba(0,0,0,.1),0 14px 38px rgba(0,0,0,.24);font-size:13px;line-height:1.45}
 @media (prefers-reduced-transparency:reduce){.reader-kit-pop{background:var(--color-toolbar,Canvas)}}
 .reader-kit-pop p{margin:6px 8px 8px}
 .reader-kit-pop hr{margin:5px 9px;border:0;border-top:.5px solid color-mix(in srgb,currentColor 24%,transparent)}
 .reader-kit-pop button{display:block;width:100%;padding:5px 9px;border:0;border-radius:calc(var(--round) - var(--space));background:none;color:inherit;font:inherit;text-align:start}
-.reader-kit-pop button:hover,.reader-kit-pop button:focus-visible{outline:0;background:var(--accent-blue,#4072e5);color:#fff}
+.reader-kit-pop button:hover,.reader-kit-pop button:focus-visible{outline:0;background:color-mix(in srgb,var(--accent-blue,#4072e5) 92%,#000);color:#fff}
 .reader-kit-pop button:active{background:color-mix(in srgb,var(--accent-blue,#4072e5) 80%,#000)}
 .reader-kit-pop.terms{width:300px}
 .reader-kit-pop.terms .scope{display:flex;margin:0 8px 8px;padding:2px;border-radius:9px;background:color-mix(in srgb,currentColor 9%,transparent)}
@@ -25,7 +25,7 @@ var popupCss = `.reader-kit-bar{display:flex;align-items:center}
 .reader-kit-pop.terms textarea:focus{border-color:var(--accent-blue,#4072e5);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-blue,#4072e5) 28%,transparent)}
 .reader-kit-pop .row{display:flex;gap:6px;justify-content:flex-end;padding:0 5px 4px}
 .reader-kit-pop .row button{width:auto;padding:4px 14px;border-radius:99px;background:color-mix(in srgb,currentColor 9%,transparent)}
-.reader-kit-pop .row button.main{background:var(--accent-blue,#4072e5);color:#fff}`;
+.reader-kit-pop .row button.main{background:color-mix(in srgb,var(--accent-blue,#4072e5) 92%,#000);color:#fff}`;
 
 function addPopupStyle(doc) {
   if (doc.querySelector("style.reader-kit-bar-style")) return;

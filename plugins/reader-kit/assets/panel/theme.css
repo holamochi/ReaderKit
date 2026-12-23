@@ -15,13 +15,13 @@
   --line: light-dark(#0000001a, #ffffff1f);
   --soft: light-dark(#0000000d, #ffffff12);
   --dim: light-dark(#0000008c, #ffffff99);
-  --accent: light-dark(#4072e5, #6d95f3);
+  --accent: light-dark(#3a6ae0, #6d95f3);
   --ink: light-dark(#2f5fce, #a9c0f8);
   --cat: #f6a44b;
   --text: light-dark(#000000d9, #ffffffe5);
   --raised: light-dark(#fff, #48484c);
   --material: light-dark(#fbfbfdeb, #333337eb);
-  --float: 0 0 0 0.5px light-dark(#0000002e, #000000b3), inset 0 0 0 0.5px light-dark(#ffffff99, #ffffff2b), 0 2px 6px #0000001a, 0 14px 38px #00000038;
+  --float: 0 0 0 0.5px light-dark(#0000002e, #000000b3), inset 0 0 0 1px light-dark(#ffffff80, #ffffff21), 0 2px 6px #0000001a, 0 14px 38px #00000038;
   --glass: light-dark(#ffffffb8, #ffffff12);
   --mark-red: light-dark(#ffd9d2, #5d2a25);
   --mark-orange: light-dark(#ffe3c2, #5a3c17);

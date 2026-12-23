@@ -827,7 +827,8 @@ const events = {
   save: () => saveNote(),
   // What is selected in the paper right now, or null.
   selection: (data) => {
-    selected = data;
+    // It may already be attached by the button below the selection.
+    selected = attached.some((a) => a.text && a.text === data?.text) ? null : data;
     drawAttached();
     checkSend();
   },

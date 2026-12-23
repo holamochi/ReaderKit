@@ -212,7 +212,7 @@ button.link {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--ink);
 }
 button.link:hover {
   text-decoration: underline;

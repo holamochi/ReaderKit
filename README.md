@@ -1,8 +1,8 @@
 <h1 align="center">Awesome Zotero Plugin</h1>
 
 <p align="center">
-  <b>把读论文时反复遇到的小麻烦，做成可以单独安装的 Zotero 插件。</b><br />
-  从 PDF 阅读模式里消失的英文空格开始。
+  <b>让 Zotero 读论文更省力的插件合集。</b><br />
+  译文写在原文下面，看不懂就问，边读边记，还有一只陪你看书的小猫。
 </p>
 
 <p align="center">
@@ -14,14 +14,21 @@
   <a href="README.en.md">English</a>
 </p>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="plugins/reader-kit/docs/reading-dark.zh-CN.webp">
+  <img alt="阅读模式里每段原文下面是中文译文，右侧是针对这篇论文的提问和回答，回答里标着页码" src="plugins/reader-kit/docs/reading.zh-CN.webp">
+</picture>
+
+<p align="center"><sub><a href="plugins/reader-kit/">Reader Kit</a>：不用密钥就能翻译，回答会标出页码。图中论文：<a href="https://hal.science/hal-05356724">Ratsimbazafindranahaka 等，2024</a>，CC BY 4.0。</sub></p>
+
 ## 插件目录
 
 每个插件都能独立安装、更新和停用。按需下载表格里的 `.xpi` 文件即可。
 
 | 插件 | 解决什么问题 | 适用版本 | 下载 |
 | --- | --- | --- | --- |
-| [Reader Word Spacing](plugins/reader-word-spacing/) | 在 PDF 阅读模式里补回粘连英文单词之间的可见间距 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
 | <img src="plugins/reader-kit/assets/icon.svg" width="20" align="top" alt=""> [Reader Kit · 阅读工具箱](plugins/reader-kit/) | 读论文的一体化插件：逐段对照翻译、针对论文提问、边读边记笔记、整理阅读模式的版面，并统一管理所有插件，每项都可单独开关 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 0.2.0](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) |
+| [Reader Word Spacing](plugins/reader-word-spacing/) | 只补回阅读模式里粘连英文单词之间的间距。Reader Kit 已经包含这项功能 | Zotero 桌面版 10.0.11 起，限 10.0.x | [下载 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
 
 ## 上游贡献
 
@@ -37,7 +44,7 @@
 
 读英文论文时，有些问题很小，却会在每一页反复出现。比如，原 PDF 里明明写的是 *the river until*，切到阅读模式，斜体单词前后的空格却消失了。把词间距调大，也只能拉开原本就有空格的地方。
 
-Reader Word Spacing 会对照原 PDF 的文字层，找到缺失的间距。下面两张图来自同一份[示例 PDF](plugins/reader-word-spacing/docs/example.pdf)，留意黄色高亮两侧的空隙。
+Reader Word Spacing 就是为这个问题写的，它会对照原 PDF 的文字层，找到缺失的间距。后来我们把翻译、提问、笔记和版面整理也做了进来，合成了 Reader Kit。下面两张图来自同一份[示例 PDF](plugins/reader-word-spacing/docs/example.pdf)，留意黄色高亮两侧的空隙。
 
 **关闭插件**
 
@@ -69,12 +76,12 @@ Reader Word Spacing 会对照原 PDF 的文字层，找到缺失的间距。下�
 
 ## Topic / Keywords
 
-Zotero 插件 · 论文阅读 · PDF 阅读模式 · 英文单词粘连 · 文献标注<br />
-Zotero plugins · PDF Reading Mode · word spacing · academic reading · PDF annotations
+Zotero 插件 · 论文阅读 · 对照翻译 · 论文问答 · 阅读笔记 · PDF 阅读模式<br />
+Zotero plugins · paper translation · chat with papers · notes · PDF Reading Mode · academic reading
 
 ## TL;DR
 
-> 这里收集我们自己开发的 Zotero 插件。遇到英文单词粘连，先试试 Reader Word Spacing。
+> 这里收集我们自己开发的 Zotero 插件。读论文装 Reader Kit 一个就够，只想修复英文单词粘连可以单独装 Reader Word Spacing。
 
 ## Link
 

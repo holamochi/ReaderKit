@@ -1,8 +1,8 @@
 <h1 align="center">Awesome Zotero Plugin</h1>
 
 <p align="center">
-  <b>Small, independently installable plugins for reading papers in Zotero.</b><br />
-  Starting with the spaces that disappear in PDF Reading Mode.
+  <b>Plugins that make reading papers in Zotero easier.</b><br />
+  Translations below each paragraph, answers with page numbers, notes beside the text, and a cat that reads along.
 </p>
 
 <p align="center">
@@ -14,14 +14,21 @@
   <a href="README.md">简体中文</a>
 </p>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="plugins/reader-kit/docs/reading-dark.webp">
+  <img alt="Reading Mode with a German translation below each paragraph and, on the right, a question about the paper with an answer that names the pages" src="plugins/reader-kit/docs/reading.webp">
+</picture>
+
+<p align="center"><sub><a href="plugins/reader-kit/README.en.md">Reader Kit</a> translates without a key and names the pages in its answers. The paper is <a href="https://hal.science/hal-05356724">Ratsimbazafindranahaka et al., 2024</a>, CC BY 4.0.</sub></p>
+
 ## Plugins
 
 Each plugin has its own download, version and update feed. Install only the ones you need.
 
 | Plugin | What it does | Compatibility | Download |
 | --- | --- | --- | --- |
-| [Reader Word Spacing](plugins/reader-word-spacing/README.en.md) | Restores visible gaps between English words in PDF Reading Mode | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
 | <img src="plugins/reader-kit/assets/icon.svg" width="20" align="top" alt=""> [Reader Kit](plugins/reader-kit/README.en.md) | All in one for reading papers: translations below each paragraph, questions about the paper, notes, a clean Reading Mode and a manager for all plugins. Every feature has its own switch | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 0.2.0](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) |
+| [Reader Word Spacing](plugins/reader-word-spacing/README.en.md) | Only restores visible gaps between English words in Reading Mode. Reader Kit does this as well | Zotero desktop 10.0.x, starting at 10.0.11 | [Download 1.0.1](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-word-spacing-v1.0.1/reader-word-spacing.xpi) |
 
 ## Upstream contributions
 
@@ -37,7 +44,7 @@ We also contribute fixes to other Zotero plugins. Follow the pull requests below
 
 Small distractions add up over a long paper. Take the words *the river until*. In the original PDF, the spaces are easy to see. Switch to Reading Mode and the italic word can run into its neighbors. Increasing word spacing only widens the spaces that survived extraction.
 
-Reader Word Spacing checks the original PDF text layer for evidence of missing gaps. Compare the highlighted words in these two views of the same [sample PDF](plugins/reader-word-spacing/docs/example.pdf).
+Reader Word Spacing was written for this. It checks the original PDF text layer for evidence of missing gaps. Translation, chat, notes and a cleaner layout came later, and together they became Reader Kit. Compare the highlighted words in these two views of the same [sample PDF](plugins/reader-word-spacing/docs/example.pdf).
 
 **Plugin off**
 
@@ -69,11 +76,11 @@ Read the [contribution guide](CONTRIBUTING.md) to build or add a plugin. [Report
 
 ## Topic / Keywords
 
-Zotero plugins · PDF Reading Mode · word spacing · academic reading · PDF annotations
+Zotero plugins · paper translation · chat with papers · notes · PDF Reading Mode · academic reading
 
 ## TL;DR
 
-> Download the plugin you need. Start with Reader Word Spacing if English words run together in PDF Reading Mode.
+> Reader Kit is all you need for reading papers. Take Reader Word Spacing if you only want to repair English words that run together.
 
 ## Link
 

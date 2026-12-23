@@ -4,11 +4,16 @@
 
 [下载安装包](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [返回插件目录](../../README.md)
 
-![设置页](docs/settings.zh-CN.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.zh-CN.webp">
+  <img alt="阅读模式里每段原文下面是中文译文，右侧是针对这篇论文的提问和回答，回答里标着页码" src="docs/reading.zh-CN.webp">
+</picture>
+
+<sub>译文来自 Google 翻译，回答来自 Codex。图中论文：Ratsimbazafindranahaka 等，[Behavioural context of call production in humpback whale calves](https://hal.science/hal-05356724)，2024，CC BY 4.0。</sub>
 
 在 Zotero 桌面版的「工具 → 插件 → 齿轮 → 从文件安装插件…」里选择下载的 `.xpi`，打开 PDF 并切换到阅读模式即可。
 
-所有设置都在一个窗口里：点阅读工具栏上小猫旁边的箭头，选「设置…」，也可以从「工具 → Reader Kit 设置…」打开。每个功能都能单独开关，已打开的论文会立即更新，关闭后恢复原样。插件不修改 PDF 和批注。只有翻译和对话会联网，而且要你点了按钮才会发送内容。
+所有设置都在一个窗口里：点阅读工具栏上小猫旁边的箭头，选「设置…」，也可以从「工具 → Reader Kit 设置…」打开。每个功能都能单独开关，已打开的论文会立即更新，关闭后恢复原样。界面跟随 Zotero 的浅色或深色外观。插件不修改 PDF 和批注。只有翻译和对话会联网，而且要你点了按钮才会发送内容。
 
 ## 段落翻译
 
@@ -60,6 +65,11 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 **笔记**：打 `# `、`- `、`1. `、`> ` 直接成型，`$公式$` 直接排版，选中文字浮出工具栏，行首打 `/` 选择格式，也可以粘贴图片。选中论文里的文字后点「摘到笔记」，会带上页码，点页码回到原处。笔记保存为 Zotero 笔记，挂在论文下面，可以同步和搜索。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/notes-dark.zh-CN.webp">
+  <img alt="从回答存进笔记的内容，页码可以点击" src="docs/notes.zh-CN.webp">
+</picture>
+
 ## 阅读
 
 - **补回缺失的空格**：对照 PDF 的文字层，把粘在一起的英文单词分开。只改变显示，复制和查找时仍可能遇到粘连。这项功能来自 [Reader Word Spacing](../reader-word-spacing/)，装了 Reader Kit 就不需要它了。
@@ -97,6 +107,11 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 窗口右下角住着一只小猫。它陪你看书，等回答和翻译时会翻书，完成了会庆祝，没事就打瞌睡，睡熟后停下动画，不耗电。点一下摸摸它，按住可以拖走，双击回到角落，右键可以提问或隐藏。大小、花色（橘、灰、黑、白）、爱不爱动、说不说话、多久睡觉，都能在设置里调。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.zh-CN.webp">
+  <img alt="设置窗口的小猫一栏，可以调大小和花色" src="docs/settings.zh-CN.webp">
+</picture>
+
 ## 更新
 
 有新版本时，小猫会说一声，工具栏的小猫图标上出现红点。设置窗口的「总览」里写着更新了什么，你可以选「更新」「以后再说」或「跳过这一版」，也可以改成自动安装或不检查。安装包带有签名，来源或内容不对就不会安装。
@@ -118,6 +133,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 - 支持桌面版 Zotero 10.0.11 及之后的 10.0.x 版本，依赖阅读器内部接口。在 macOS 的 10.0.11 上实测，Windows 和 Linux 没有测试过。
 - 阅读模式的功能只作用于 PDF。普通 PDF 视图、全文索引、左侧大纲和已经保存的批注文字不变，朗读仍可能读出行号。
 - 侧边栏只出现在主窗口的标签页里，单独窗口中打开的论文没有。
+- 分屏时，翻译按钮作用于最后点过的那一侧，可以一边看原文、一边看译文。
 - 扫描版 PDF 没有文字，不能翻译和提问。文字层是乱码的 PDF 也无法翻译，插件会直接提示。
 - 独立成行的公式是图片，不会翻译。查找之后才翻译的段落，要重新进入阅读模式才能被查到。
 - 论文很长时，对话先带开头、当前页附近，再依次补充，提问前就能看到会带哪几页。本机模型能带的内容更少。

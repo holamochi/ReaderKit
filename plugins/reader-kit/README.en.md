@@ -4,11 +4,16 @@
 
 [Download](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
 
-![Settings](docs/settings.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.webp">
+  <img alt="Reading Mode with a German translation below each paragraph and, on the right, a question about the paper with an answer that names the pages" src="docs/reading.webp">
+</picture>
+
+<sub>Translated by Google, answered by Codex. The paper is Ratsimbazafindranahaka et al., [Behavioural context of call production in humpback whale calves](https://hal.science/hal-05356724), 2024, CC BY 4.0.</sub>
 
 In Zotero desktop choose **Tools → Plugins → gear icon → Install Plugin From File…** and select the downloaded `.xpi`. Then open a PDF and switch to Reading Mode.
 
-All settings are in one window. Click the arrow beside the cat in the reader toolbar and choose **Settings…**, or use **Tools → Reader Kit Settings…**. Every feature has its own switch. Open papers update at once, and switching one off restores the page. The plugin does not change the PDF or your annotations. Only translation and chat go online, and only after you clicked.
+All settings are in one window. Click the arrow beside the cat in the reader toolbar and choose **Settings…**, or use **Tools → Reader Kit Settings…**. Every feature has its own switch. Open papers update at once, and switching one off restores the page. Everything follows the light or dark look of Zotero. The plugin does not change the PDF or your annotations. Only translation and chat go online, and only after you clicked.
 
 ## Translation
 
@@ -60,6 +65,11 @@ Below each answer you see the model, the pages and the time it took. A paper can
 
 **Notes.** Type `# `, `- `, `1. ` or `> ` to format a line and `$formula$` for a formula. Select text for a toolbar, type `/` at the start of a line for more, or paste an image. Select text in the paper and click **Add to note** to quote it with its page, which leads back to the place. Notes are Zotero notes below the paper, so they are synced and found by search.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/notes-dark.webp">
+  <img alt="An answer that was added to a note. Its page numbers can be clicked" src="docs/notes.webp">
+</picture>
+
 ## Reading
 
 - **Restore missing spaces.** Separates English words that run together, using the text layer of the PDF. Only the display changes, so Copy and Find may still see joined words. This comes from [Reader Word Spacing](../reader-word-spacing/README.en.md), which you no longer need.
@@ -97,6 +107,11 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 
 A cat lives in the corner of the window. It reads along, turns pages while you wait for an answer or a translation, celebrates when it is there, and naps when nothing happens. Fast asleep it stops moving to save power. Click to pet it, drag it anywhere, double-click to send it back, right-click to ask or to hide it. Its size, its coat, how lively and talkative it is and when it falls asleep can be set.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.webp">
+  <img alt="The settings window with the size and the coat of the cat" src="docs/settings.webp">
+</picture>
+
 ## Updates
 
 When there is a new version the cat says so and a red dot appears on the cat in the toolbar. **Overview** in the settings window tells you what is new, and you choose **Update**, **Later** or **Skip this version**. You can also have updates installed for you or not check at all. Packages are signed, and one from elsewhere or with other contents is not installed.
@@ -118,6 +133,7 @@ When there is a new version the cat says so and a red dot appears on the cat in 
 - Zotero desktop 10.0.x starting at 10.0.11. It relies on internal reader interfaces. Tested on macOS with 10.0.11, not on Windows or Linux.
 - The Reading Mode features work in PDF files only. The normal PDF view, the full-text index, the outline in the sidebar and the text of saved annotations stay as they are. Read Aloud may still read line numbers.
 - The sidebar is available in tabs of the main window, not for papers in a window of their own.
+- With two views side by side, the translate button works on the one you clicked last. So you can keep the original on one side and the translation on the other.
 - Scanned PDFs have no text to translate or to ask about. PDFs with a garbled text layer cannot be translated either. The plugin tells you so.
 - Formulas on lines of their own are images and are not translated. Paragraphs translated after you used Find are only found once you reopen Reading Mode.
 - For a very long paper, chat takes the beginning and the pages around the current one first, then the rest in order, and shows which pages before you ask. Models on your computer have less room.

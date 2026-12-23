@@ -19,7 +19,7 @@ const dockCss = `#reader-kit-dock{position:relative;box-sizing:border-box;displa
 #reader-kit-dock.resizing iframe{pointer-events:none}`;
 
 const barCss = `.reader-kit-ask{display:flex;gap:6px;padding:2px 0}
-.reader-kit-ask button{flex:1;padding:4px 8px;border:.5px solid var(--fill-quarternary,#0003);border-radius:6px;background:none;color:inherit;font:inherit;white-space:nowrap;transition:background-color .14s}
+.reader-kit-ask button{flex:1;padding:4px 8px;border:.5px solid var(--fill-quarternary,#0003);border-radius:6px;background:none;color:inherit;font:inherit;text-align:center;white-space:nowrap;transition:background-color .14s}
 .reader-kit-ask button:hover{background:var(--fill-quinary,#0001)}
 .reader-kit-ask button:active{background:var(--fill-quarternary,#0002);transition-duration:0s}`;
 
