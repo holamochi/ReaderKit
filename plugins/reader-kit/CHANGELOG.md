@@ -1,6 +1,6 @@
 # Reader Kit
 
-## 0.2.0 · Unreleased
+## 0.2.0 · 2026-12-23
 
 Translation and chat:
 

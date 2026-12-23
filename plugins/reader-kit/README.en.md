@@ -2,7 +2,7 @@
 
 **One plugin for reading papers in Zotero: translations below each paragraph, questions about the paper, notes while you read, and a Reading Mode that is clean and easy to read.**
 
-[Download](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
+[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/awesome-zotero-plugin/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [All plugins](../../README.en.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.webp">
