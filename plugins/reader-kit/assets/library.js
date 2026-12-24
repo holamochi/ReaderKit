@@ -744,7 +744,8 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
         dataKey: "readerKitStatus",
         label: say("状态", "Status"),
         width: "84",
-        minWidth: 34,
+        minWidth: 72,
+        staticWidth: true,
         // The number sorts it, the name is shown.
         dataProvider: (item) => {
           const values = read(item);
@@ -767,7 +768,8 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
         dataKey: "readerKitRating",
         label: say("评级", "Rating"),
         width: "94",
-        minWidth: 20,
+        minWidth: 72,
+        staticWidth: true,
         dataProvider: (item) => String(read(item)?.rating || ""),
         renderCell: (i, data, column, first, doc) => {
           const el = cell(doc, column);
