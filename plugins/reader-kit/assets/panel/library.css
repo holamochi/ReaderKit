@@ -813,7 +813,7 @@ h2 + .place {
 }
 
 /* What is chosen or was just done, above the end of the page. */
-#pill {
+.pill {
   position: absolute;
   z-index: 4;
   inset: auto 12px 12px;
@@ -826,19 +826,19 @@ h2 + .place {
   box-shadow: var(--float);
   backdrop-filter: blur(28px) saturate(1.7);
 }
-#pill span {
+.pill span {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#pill.plain {
+.pill.plain {
   padding: 9px 14px;
 }
-#pill.plain span {
+.pill.plain span {
   white-space: normal;
 }
-#pill .push {
+.pill .push {
   border-radius: var(--capsule);
 }
 @media (prefers-reduced-motion: reduce) {

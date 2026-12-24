@@ -85,6 +85,8 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 **笔记**：打 `# `、`- `、`1. `、`> ` 直接成型，`$公式$` 直接排版，选中文字浮出工具栏，行首打 `/` 选择格式，也可以粘贴图片。选中论文里的文字后点「摘到笔记」，会带上页码，点页码回到原处。笔记保存为 Zotero 笔记，挂在论文下面，可以同步和搜索。
 
+点笔记右上角的 `···` 可以**导入和导出 Markdown**。导入时每个文件成为一条新笔记，不会改动已有的笔记，旁边的图片会一起存进 Zotero，Obsidian 的 `![[图片]]` 和 `==高亮==` 也认得。网上的图片不会下载，只留下链接，文件开头 `---` 之间的属性只取标题。导出时图片放在同名的 `.assets` 文件夹里，引用和高亮变成能跳回 Zotero 的链接，颜色和下划线写成 HTML，合并过的表格单元格会拆开。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/notes-dark.zh-CN.webp">
   <img alt="从回答存进笔记的内容，页码可以点击" src="docs/notes.zh-CN.webp">
@@ -196,7 +198,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 - [谷子助手](https://github.com/holamochi/Guzi-Assistant)和[谷子学术](https://github.com/holamochi/Guzi-Scholar)（Apache-2.0）：笔记编辑器的格式命令、撤销和 Markdown 转换来自这里，文献面板的结构参考了谷子学术的文献详情。
 - [Zusia](https://github.com/firekern/zusia)（MIT，Andrea Porcelli）：查找和启动本机程序、在主窗口停靠侧边栏的做法，以及对话页面的布局都参考了它。
 - [ArcMD](https://github.com/Ciao1019/ArcMD)（MIT）：小猫什么时候做什么，参考了它的小海狸。形象和代码是自己画、自己写的。
-- [KaTeX](https://katex.org)（MIT）：公式排版。[Phosphor Icons](https://phosphoricons.com)（MIT）：侧边栏的图标。
+- [KaTeX](https://katex.org)（MIT）：公式排版。[Marked](https://github.com/markedjs/marked)（MIT）：读取导入的 Markdown 文件。[Phosphor Icons](https://phosphoricons.com)（MIT）：侧边栏的图标。
 
 阅读状态的写法和 [Zotero Reading List](https://github.com/Dominic-DallOsto/zotero-reading-list)（GPL-3.0）一致，方便两边通用，这里没有它的代码。
 

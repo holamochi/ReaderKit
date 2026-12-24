@@ -85,6 +85,8 @@ Below each answer you see the model, the pages and the time it took. A paper can
 
 **Notes.** Type `# `, `- `, `1. ` or `> ` to format a line and `$formula$` for a formula. Select text for a toolbar, type `/` at the start of a line for more, or paste an image. Select text in the paper and click **Add to note** to quote it with its page, which leads back to the place. Notes are Zotero notes below the paper, so they are synced and found by search.
 
+Click `···` at the top right of a note to **import and export Markdown**. Each imported file becomes a new note and leaves the others alone. Images beside the file are stored in Zotero, and `![[image]]` and `==highlights==` from Obsidian are understood. Images on the web are not loaded, their links stay. Of the properties between `---` at the top of a file only the title is used. An export puts images into a folder with the name of the file and `.assets`. Citations and highlights become links back to Zotero, colours and underlines are written as HTML, and merged table cells are split.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/notes-dark.webp">
   <img alt="An answer that was added to a note. Its page numbers can be clicked" src="docs/notes.webp">
@@ -196,6 +198,6 @@ The example generator knows `inline` (every line numbered), `every5` (every fift
 - [Guzi Assistant](https://github.com/holamochi/Guzi-Assistant) and [Guzi Scholar](https://github.com/holamochi/Guzi-Scholar) (Apache-2.0): formats, undo and Markdown conversion of the note editor. The page about a paper follows the details in Guzi Scholar.
 - [Zusia](https://github.com/firekern/zusia) by Andrea Porcelli (MIT): how to find and start programs on this computer, how to dock a column in the main window, and the layout of the chat.
 - [ArcMD](https://github.com/Ciao1019/ArcMD) (MIT): when the cat does what follows its beaver. Pictures and code are our own.
-- [KaTeX](https://katex.org) (MIT): formulas. [Phosphor Icons](https://phosphoricons.com) (MIT): icons of the sidebar.
+- [KaTeX](https://katex.org) (MIT): formulas. [Marked](https://github.com/markedjs/marked) (MIT): reads imported Markdown files. [Phosphor Icons](https://phosphoricons.com) (MIT): icons of the sidebar.
 
 Their licences are in [assets/licenses/](assets/licenses/). Translate for Zotero is only called through its public interface if you have it, none of its code is here. The translation contains no code of [Bilingual Reader](https://github.com/quillamio/bilingual-reader) (AGPL-3.0). Using it taught us which problems a translation between paragraphs has to solve.

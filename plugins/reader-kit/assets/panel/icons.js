@@ -36,6 +36,8 @@ const LINES = {
   plus: "M40 128h176M128 40v176",
   grip: "M96 64v.1M160 64v.1M96 128v.1M160 128v.1M96 192v.1M160 192v.1",
   more: "M64 128v.1M128 128v.1M192 128v.1",
+  bring: "M128 36v116M84 108l44 44 44-44M40 148v52a8 8 0 0 0 8 8h160a8 8 0 0 0 8-8v-52",
+  take: "M128 152V36M84 80l44-44 44 44M40 148v52a8 8 0 0 0 8 8h160a8 8 0 0 0 8-8v-52",
   file: "M152 32v56h56M200 224H56a8 8 0 0 1-8-8V40a8 8 0 0 1 8-8h96l56 56v128a8 8 0 0 1-8 8z",
   folder: "M32 200V64a8 8 0 0 1 8-8h52a8 8 0 0 1 5.700 2.300L128 88h88a8 8 0 0 1 8 8v104a8 8 0 0 1-8 8H40a8 8 0 0 1-8-8z",
   folders: "M64 80V64a8 8 0 0 1 8-8h42l24 24h78a8 8 0 0 1 8 8v80a8 8 0 0 1-8 8h-24M32 200V104a8 8 0 0 1 8-8h42l24 24h78a8 8 0 0 1 8 8v72a8 8 0 0 1-8 8H40a8 8 0 0 1-8-8z",
@@ -52,7 +54,7 @@ function icon(name) {
   path.setAttribute("d", ICONS[name] || LINES[name]);
   if (LINES[name]) {
     path.setAttribute("class", "drawn");
-    path.style.strokeWidth = DOTS.has(name) ? 22 : 16;
+    path.style.strokeWidth = name === "more" ? 28 : DOTS.has(name) ? 22 : 16;
   }
   svg.append(path);
   return svg;

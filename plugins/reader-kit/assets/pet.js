@@ -4,7 +4,7 @@
 // or strolls now and then, and falls asleep when nothing goes on.
 const GRID = { width: 22, height: 20 }; // pixels of the picture
 // What can be set. `size` is that of one pixel, `sleep` in seconds, 0 for never.
-var PET_DEFAULTS = { size: 4, coat: "orange", plays: true, talks: true, sleep: 100 };
+var PET_DEFAULTS = { size: 3, coat: "orange", plays: true, talks: true, sleep: 100 };
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 const STILL_AFTER = 15000; // asleep for so long, it stops moving to save power
 const sayPet = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);

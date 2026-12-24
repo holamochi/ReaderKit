@@ -8,7 +8,7 @@ const call = (type, data = {}) =>
     window.hostCall(type, JSON.stringify(data), (error, answer) => (error ? reject(new Error(error)) : resolve(answer ? JSON.parse(answer) : null))),
   );
 // Shows what went wrong where the user is looking.
-const report = (e) => (tab === "overview" || tab === "paper" ? libraryPage.say : showNotice)(String(e.message || e));
+const report = (e) => (tab === "notes" ? tellNote : tab === "chat" ? showNotice : libraryPage.say)(String(e.message || e));
 const run = (action) => Promise.resolve().then(action).catch(report);
 
 let paper = null; // { id, title }
@@ -62,8 +62,10 @@ const libraryPage = createLibraryPage({
 // page. It has to know how high the things reach that can be clicked there.
 let floor = 0;
 function tellFloor() {
-  const height = tab === "chat" ? $("chat").clientHeight - $("prompts").offsetTop : tab !== "notes" && isShown($("pill")) ? $("pill").offsetHeight + 14 : 0;
-  if (height === floor) return;
+  const line = $(tab === "notes" ? "note-pill" : "pill");
+  const height = tab === "chat" ? $("chat").clientHeight - $("prompts").offsetTop : isShown(line) ? line.offsetHeight + 14 : 0;
+  // The page can be measured before the plugin listens.
+  if (height === floor || !window.hostCall) return;
   floor = height;
   call("floor", { height });
 }
@@ -852,6 +854,65 @@ $("new-note").addEventListener("click", () =>
   }),
 );
 $("open-note").addEventListener("click", () => run(() => saveNote().then(() => call("note.show", { id: note.id }))));
+
+// ---- notes as files ----
+dress($("note-files"), "more", "", { title: say("导入和导出", "Import and export") });
+let told = 0;
+function hushNote() {
+  clearTimeout(told);
+  reveal($("note-pill"), false, "translateY(14px) scale(0.97)");
+  tellFloor();
+}
+// What became of the files, for a while, with one thing to do about it.
+function tellNote(words, label, action) {
+  const line = $("note-pill");
+  clearTimeout(told);
+  line.replaceChildren(make("span", { textContent: words, title: words }));
+  line.classList.toggle("plain", !label);
+  if (label) line.append(makePush(label, () => (hushNote(), action())));
+  reveal(line, true, "translateY(14px) scale(0.97)");
+  tellFloor();
+  told = setTimeout(hushNote, 5000 + words.length * 60);
+}
+
+// Every file becomes a note of its own. Nothing that is there is changed.
+async function importNotes() {
+  const target = paper;
+  await saveNote();
+  const files = await call("note.import");
+  const made = [];
+  const lost = [];
+  try {
+    for (const { file, name, text } of files) {
+      const { id } = await call("note.new", { paper: target.id });
+      made.push(id);
+      const picture = async (src) => (await (src.startsWith("data:") ? call("note.image.save", { id, url: src }) : call("note.import.image", { id, file, src })))?.key;
+      const next = await markdownToNote(text, name, picture);
+      lost.push(...next.lost);
+      await call("note.save", { id, html: next.html });
+    }
+  } finally {
+    if (made.length && paper === target) await loadNotes(made[0]);
+  }
+  if (!made.length || paper !== target) return;
+  const words = made.length > 1 ? say(`已导入 ${made.length} 条笔记`, `Imported ${made.length} notes`) : say("已导入", "Imported");
+  tellNote(lost.length ? words + say(`，有 ${lost.length} 张图片没有找到：${lost.join("、")}`, `, ${lost.length} ${lost.length > 1 ? "images were" : "image was"} not found: ${lost.join(", ")}`) : words);
+}
+
+async function exportNote() {
+  await saveNote();
+  const { text, images } = noteToMarkdown($("editor"));
+  const saved = await call("note.export", { id: note.id, text, images });
+  if (!saved) return;
+  const words = say(`已导出「${saved.name}」`, `Exported “${saved.name}”`);
+  tellNote(saved.lost ? words + say(`，有 ${saved.lost} 张图片不在这台电脑上`, `, ${saved.lost} ${saved.lost > 1 ? "images are" : "image is"} not on this computer`) : words, say("显示文件", "Show file"), () => call("note.export.show"));
+}
+
+$("note-files").addEventListener("click", () => {
+  const items = [{ value: "bring", icon: "bring", label: say("导入 Markdown…", "Import Markdown…"), about: say("每个文件成为一条新笔记", "Each file becomes a new note") }];
+  if (note && !$("editor").classList.contains("empty")) items.push({ value: "take", icon: "take", label: say("导出为 Markdown…", "Export as Markdown…"), about: say("图片放在旁边的文件夹里", "Images go to a folder beside it") });
+  openMenu($("note-files"), [{ items }], (value) => run(value === "bring" ? importNotes : exportNote));
+});
 window.addEventListener("blur", () => run(saveNote));
 
 // ---- from the plugin ----
@@ -859,6 +920,7 @@ const events = {
   features: ({ chat, notes, library, pet = 0 }) => {
     // The last lines can be scrolled out from under the cat.
     document.documentElement.style.setProperty("--cat-room", pet + "px");
+    tellFloor();
     const isOn = { overview: library && place === "library", paper: library, chat, notes };
     for (const name of TABS) tabButton(name).hidden = !isOn[name];
     if (!isOn[tab]) showTab(TABS.find((name) => name !== "overview" && isOn[name]) || tab);

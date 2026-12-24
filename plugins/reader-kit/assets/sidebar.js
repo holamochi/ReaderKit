@@ -42,7 +42,7 @@ const DETAIL = { short: "Answer in a few sentences.", long: "Explain in detail, 
 // How much of a paper fits, in characters. Models on this computer have less room.
 const LIMIT = { online: 260000, local: 24000 };
 
-function createSidebar({ rootURI, papers, library, choosePages, pageList, services, config, store, tools, popup, motion, openSettings, explain, notice, moved, petRoom, rest, isOn, problem }) {
+function createSidebar({ rootURI, papers, library, choosePages, pageList, services, config, store, tools, noteFiles, popup, motion, openSettings, explain, notice, moved, petRoom, rest, isOn, problem }) {
   const docks = new Map(); // main window -> dock
   const answers = new Map(); // chat id -> { job, text }
   const buttons = new Map(); // reader -> toolbar button
@@ -648,6 +648,10 @@ function createSidebar({ rootURI, papers, library, choosePages, pageList, servic
       "note.show": () => dock.win.ZoteroPane.openNote(data.id, { openInWindow: false }),
       "note.image": () => noteImage(data),
       "note.image.save": () => saveImage(data),
+      "note.import": () => noteFiles.open(dock.win),
+      "note.import.image": () => importImage(dock, data),
+      "note.export": () => exportNote(dock, data),
+      "note.export.show": () => noteFiles.show(),
     };
     if (!Object.hasOwn(handlers, type)) throw new Error("Unknown request " + type);
     return handlers[type](data);
@@ -930,6 +934,25 @@ function createSidebar({ rootURI, papers, library, choosePages, pageList, servic
     const blob = new (Zotero.getMainWindow().Blob)([bytes], { type });
     const image = await Zotero.Attachments.importEmbeddedImage({ blob, parentItemID: id });
     return { key: image.key };
+  }
+
+  async function importImage(dock, { id, file, src }) {
+    const blob = await noteFiles.image(dock.win, file, src);
+    if (!blob) return null;
+    const image = await Zotero.Attachments.importEmbeddedImage({ blob, parentItemID: id });
+    return { key: image.key };
+  }
+
+  async function exportNote(dock, { id, text, images }) {
+    const note = await Zotero.Items.getAsync(id);
+    const files = new Map();
+    for (const key of images) {
+      const image = await Zotero.Items.getByLibraryAndKeyAsync(note.libraryID, key);
+      // Zotero may have left the file on its server until somebody looks at it.
+      if (image && !(await image.fileExists())) await Zotero.Sync.Runner.downloadFile(image).catch(() => {});
+      files.set(key, (image && (await image.getFilePathAsync())) || "");
+    }
+    return noteFiles.save(dock.win, { title: note.getNoteTitle(), text, images: files });
   }
 
   // ---- reader ----

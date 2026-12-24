@@ -86,7 +86,7 @@ test("every part of a script that others use can be seen from outside", () => {
 });
 
 test("the cat does the most important thing", () => {
-  const P = new Function(fs.readFileSync(__dirname + "/../assets/pet.js", "utf8") + ";return {moodOf,placeOfPet,LOOKS,GRID}")();
+  const P = new Function(fs.readFileSync(__dirname + "/../assets/pet.js", "utf8") + ";return {moodOf,placeOfPet,LOOKS,GRID,PET_DEFAULTS}")();
   const now = 1e9;
   const mood = (state) => P.moodOf({ activeAt: now, sleepAfter: 100000, ...state }, now);
   assert.equal(mood({}), "sit");
@@ -100,15 +100,16 @@ test("the cat does the most important thing", () => {
   assert.equal(mood({ activeAt: 0, sleepAfter: 0 }), "sit");
   assert.equal(mood({ dragged: true, happyUntil: now + 1 }), "carried");
   // In the corner whether the column is open or not, inside every window, back where it was put.
+  const usual = P.PET_DEFAULTS.size;
   const corner = P.placeOfPet({ width: 1400, height: 900 });
-  assert.deepEqual(corner, { x: 1400 - 4 * P.GRID.width - 14, y: 900 - 4 * P.GRID.height - 16 });
+  assert.deepEqual(corner, { x: 1400 - usual * P.GRID.width - 14, y: 900 - usual * P.GRID.height - 16 });
   assert.deepEqual(P.placeOfPet({ width: 1400, height: 900, panel: 380 }), corner);
   // On top of the buttons at the foot of the column, but only above the column.
-  assert.deepEqual(P.placeOfPet({ width: 1400, height: 900, panel: 380, floor: 140 }), { x: corner.x, y: 900 - 4 * P.GRID.height - 140 });
+  assert.deepEqual(P.placeOfPet({ width: 1400, height: 900, panel: 380, floor: 140 }), { x: corner.x, y: 900 - usual * P.GRID.height - 140 });
   assert.equal(P.placeOfPet({ width: 1400, height: 900, panel: 380, floor: 140, place: { x: 0.2, y: 1 } }).y, corner.y);
   assert.equal(P.placeOfPet({ width: 1400, height: 900, floor: 140 }).y, corner.y);
-  assert.deepEqual(P.placeOfPet({ width: 200, height: 120, place: { x: 5, y: "?" } }), { x: 200 - 4 * P.GRID.width - 10, y: 70 });
-  assert.equal(P.placeOfPet({ width: 1400, height: 900, size: 8 }).x, corner.x - 4 * P.GRID.width);
+  assert.deepEqual(P.placeOfPet({ width: 200, height: 120, place: { x: 5, y: "?" } }), { x: 200 - usual * P.GRID.width - 10, y: 70 });
+  assert.equal(P.placeOfPet({ width: 1400, height: 900, size: 8 }).x, corner.x - (8 - usual) * P.GRID.width);
   const cat = new Function(read("cat.js") + ";return {CAT_POSES}")();
   for (const [pose] of Object.values(P.LOOKS)) if (pose) assert.ok(cat.CAT_POSES[pose]().includes("<path"), pose);
 });
