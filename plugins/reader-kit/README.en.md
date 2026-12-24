@@ -1,6 +1,6 @@
 # <img src="assets/icon.svg" width="28" align="top" alt=""> Reader Kit
 
-**One plugin for reading papers in Zotero: translations below each paragraph, questions about the paper, notes while you read, and a Reading Mode that is clean and easy to read.**
+**One plugin for reading papers in Zotero: an overview of what you have read, translations below each paragraph, questions about the paper, notes while you read, and a Reading Mode that is clean and easy to read.**
 
 [Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
 
@@ -13,7 +13,7 @@
 
 In Zotero desktop choose **Tools → Plugins → gear icon → Install Plugin From File…** and select the downloaded `.xpi`. Then open a PDF and switch to Reading Mode.
 
-All settings are in one window. Click the arrow beside the cat in the reader toolbar and choose **Settings…**, or use **Tools → Reader Kit Settings…**. Every feature has its own switch. Open papers update at once, and switching one off restores the page. Everything follows the light or dark look of Zotero. The plugin does not change the PDF or your annotations. Only translation and chat go online, and only after you clicked.
+All settings are in one window. Click the arrow beside the cat in the reader toolbar and choose **Settings…**, or use **Tools → Reader Kit Settings…**. Every feature has its own switch. Open papers update at once, and switching one off restores the page. Everything follows the light or dark look of Zotero. The plugin does not change the PDF or your annotations. Only translation, chat and looking up an institution go online, and only after you clicked.
 
 ## Translation
 
@@ -37,6 +37,25 @@ Google Translate is used through the public interface of its web page, which com
 - **Numbers are checked.** If a number of the original is missing, “123?” appears at the end of the paragraph. Other units and orders of magnitude are fine.
 - **Paid for once.** Translations stay on your computer and are shown again when you reopen the paper.
 
+## The library panel
+
+Click the cat at the top right of the library. The panel lies on Zotero's item pane, which is there again after another click.
+
+**With nothing selected** it shows how much is read. The cat sits where the read papers end. Click a status, a rating or a tag to narrow down the list of Zotero. Choices can be combined, and the words in the search field count as well.
+
+**Collections within collections.** The overview shows the path to the open collection, and each step leads back up. Below are the subcollections with their progress. **Include below** decides whether the numbers and the list contain what is further down. It is the same switch as **Show Items from Subcollections** in Zotero's menu.
+
+**With one paper selected** you see where to continue, its status, rating, tags and your remark, then authors, institution, venue, year, DOI and collections. Click a value to change it in place. The abstract can be translated. The file can be renamed with Zotero's rule, with undo.
+
+**With several papers selected** you change status, rating and tags of all of them, with undo, or ask about them in one chat.
+
+- **Your own arrangement.** The sliders icon lets you sort and hide everything, and add properties with one choice, several choices, stars or words.
+- **Unread needs no mark.** A paper without a status is unread. After ten seconds in the reader it counts as being read, unless you switch that off. Finished is up to you.
+- **Two columns** in the list show the status and the rating. They can be sorted and hidden.
+- **Institution.** Zotero has no field for it. **Look up** asks [OpenAlex](https://openalex.org) with the DOI, then searches the first page of the PDF.
+
+Status, rating and your own properties are lines in the field Extra, for example `rk.rating: 4/5`. Zotero syncs them, Reader Kit shows them on your other computers, and they stay when you remove the plugin. The status is written as `Read_Status`, as [Zotero Reading List](https://github.com/Dominic-DallOsto/zotero-reading-list) does. The order and the colours are kept on this computer only.
+
 ## Language models
 
 Chat needs a language model, and translation can use it as well. Choose a service under **Language model** in the settings window and click **Check**. Codex or Claude Code are offered at once if you are signed in to them on this computer. If it works you see a translated sentence. Skip this if you only want to translate.
@@ -51,7 +70,7 @@ For a program the settings show its version, its path and whether it is signed i
 
 ## Sidebar
 
-Open it with the cat in the toolbar. Drag its edge to change the width.
+Open it with the cat in the reader toolbar. Drag its edge to change the width. It has pages for the paper, chat and notes, and so has the panel in the library.
 
 **Chat.** The paper you open is attached by itself, with its whole text. Answers name the pages, and a click takes you there.
 
@@ -124,7 +143,8 @@ When there is a new version the cat says so and a red dot appears on the cat in 
 
 - **What is sent.** Translation sends the title, the abstract and the paragraphs to translate. Chat sends the attached papers (title, authors and text), your highlights and comments in the open one, what you selected and your question. A selection is not sent before you click Send. Both go only to the service you chose, which is Google for translation at first.
 - **Papers under review.** Papers with line numbers are usually confidential, so you are asked before their text is sent for the first time. With Ollama on your computer nothing leaves it, and you are not asked.
-- **Where it is kept.** Translations, glossaries, chats and reading places are in `reader-kit.sqlite` in the Zotero data directory, which is not part of Zotero sync. Notes are ordinary Zotero notes.
+- **Institutions.** **Look up** sends the DOI of the paper to openalex.org.
+- **Where it is kept.** Translations, glossaries, chats and reading places are in `reader-kit.sqlite` in the Zotero data directory, which is not part of Zotero sync. Notes are ordinary Zotero notes. What you set in the library panel is in the field Extra of the entries, is synced, and appears in the note of a BibTeX export.
 - **Keys** are encrypted with the keychain of your system.
 - **Checking for updates.** Once a day Reader Kit asks `zotero.guzilab.com` for a new version, or GitHub if that does not answer. The request says nothing about your papers, your account or what you do. The server only sees your IP address. You can switch this off in the settings.
 
@@ -132,6 +152,7 @@ When there is a new version the cat says so and a red dot appears on the cat in 
 
 - Zotero desktop 10.0.x starting at 10.0.11. It relies on internal reader interfaces. Tested on macOS with 10.0.11, not on Windows or Linux.
 - The Reading Mode features work in PDF files only. The normal PDF view, the full-text index, the outline in the sidebar and the text of saved annotations stay as they are. Read Aloud may still read line numbers.
+- The library panel steps aside in the trash, in duplicates and in feeds, and when a note is selected, so that Zotero's own pane can be used. A PDF without an entry can only have tags until its metadata is retrieved.
 - The sidebar is available in tabs of the main window, not for papers in a window of their own.
 - With two views side by side, the translate button works on the one you clicked last. So you can keep the original on one side and the translation on the other.
 - Scanned PDFs have no text to translate or to ask about. PDFs with a garbled text layer cannot be translated either. The plugin tells you so.
@@ -160,6 +181,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | Reading Mode | `cleanup.js`, `spacing.js`, `zoom.js`, `citations.js`, `resume.js` |
 | Translation | `segments.js` makes clean paragraphs, `translate.js` runs and shows the translation, `translators.js` holds the ways that need no key |
 | Services | `services.js` for online services, `local.js` for programs, `config.js` for the setup, `store.js` for the database and keys |
+| Library panel | `marks.js` reads and writes the field Extra and counts, `library.js` connects the library and the list of Zotero, `panel/library.js` draws the pages |
 | Sidebar | `sidebar.js` and `paper.js` run in the plugin, `panel/` is a web page without any rights |
 | Settings and manager | `settings/` is the settings window, `plugins.js` manages plugins, `popup.js` shows the menus of the toolbar |
 | Updates | `updates.js` looks for, checks and installs them, [scripts/sign-update.mjs](../../scripts/sign-update.mjs) signs them |
@@ -170,7 +192,7 @@ The example generator knows `inline` (every line numbered), `every5` (every fift
 
 ## Thanks
 
-- [Guzi Assistant](https://github.com/holamochi/Guzi-Assistant) and [Guzi Scholar](https://github.com/holamochi/Guzi-Scholar) (Apache-2.0): formats, undo and Markdown conversion of the note editor.
+- [Guzi Assistant](https://github.com/holamochi/Guzi-Assistant) and [Guzi Scholar](https://github.com/holamochi/Guzi-Scholar) (Apache-2.0): formats, undo and Markdown conversion of the note editor. The page about a paper follows the details in Guzi Scholar.
 - [Zusia](https://github.com/firekern/zusia) by Andrea Porcelli (MIT): how to find and start programs on this computer, how to dock a column in the main window, and the layout of the chat.
 - [ArcMD](https://github.com/Ciao1019/ArcMD) (MIT): when the cat does what follows its beaver. Pictures and code are our own.
 - [KaTeX](https://katex.org) (MIT): formulas. [Phosphor Icons](https://phosphoricons.com) (MIT): icons of the sidebar.

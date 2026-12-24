@@ -49,7 +49,13 @@ function createResume({ store, isOn, problem }) {
       }
       let last = null;
       let waiting = false;
-      const save = () => last && store.savePlace(key, last).catch(problem);
+      const pageOf = (path) => view._structure?.content?.[Number(path)]?.anchor?.pageRects?.[0]?.[0];
+      const save = () => {
+        if (!last) return;
+        store.savePlace(key, last).catch(problem);
+        const page = pageOf(last.path);
+        if (Number.isInteger(page)) store.saveProgress(key, { page, pages: reader._internalReader?._state?.primaryViewStats?.pagesCount || 0 }).catch(problem);
+      };
       const onScroll = async () => {
         if (waiting) return;
         waiting = true;

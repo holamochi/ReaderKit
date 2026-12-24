@@ -403,6 +403,35 @@ function modelSection() {
   ];
 }
 
+// ---- the library panel ----
+function librarySection() {
+  const on = { needs: ["library"] };
+  const change = (name) => (value) => {
+    pref.set(name, value === "on");
+    Kit.libraryChanged();
+  };
+  const read = (name) => () => (pref.get(name) === false ? "off" : "on");
+  const choices = [["on", say("开", "On")], ["off", say("关", "Off")]];
+  const reset = push(say("恢复默认排列", "Usual arrangement"), () => {
+    if (!sure(say("恢复默认排列", "Usual arrangement"), say("顺序和显示哪些内容会回到最初的样子。写在文献里的内容不会丢。", "The order and what is shown go back to how they were. What is noted in your papers stays."))) return;
+    pref.set("libraryPanel", "");
+    Kit.libraryChanged();
+    toast(say("已经恢复", "Done"));
+  });
+  return [
+    title(say("面板", "Panel")),
+    card(
+      toggle("library", say("文献面板", "Library panel"), say("在文库页点右上角的小猫打开，盖在 Zotero 的信息栏上，再点一下收起。", "Click the cat at the top right of the library. The panel covers Zotero's item pane until you click again.")),
+      row(say("列表里的状态和评级", "Status and rating in the list"), say("多出两列，也可以右键列标题单独隐藏。", "Two more columns. Right-click a column heading to hide one."), segments(choices, read("libraryColumns"), change("libraryColumns")), on),
+      row(say("打开论文后标为在读", "Mark opened papers as being read"), say("打开 10 秒以上，而且还没有标过状态。", "After ten seconds, if no status was set before."), segments(choices, read("autoReading"), change("autoReading")), on),
+      row(say("显示哪些内容", "What is shown"), say("在面板里点滑杆图标就能排序、隐藏和新建。", "Use the sliders icon in the panel to sort, hide and add."), reset, on),
+    ),
+    title(say("数据在哪里", "Where it is kept")),
+    note(say("状态、评级和你新建的内容写在每篇文献的“其他”字段里，一行一个，会随 Zotero 同步，卸载插件也还在。标签就是 Zotero 的标签。导出 BibTeX 时，“其他”字段会出现在备注里。", "Status, rating and your own properties are lines in the field Extra of each entry. They are synced by Zotero and stay without this plugin. Tags are the tags of Zotero. A BibTeX export puts the field Extra into its note.")),
+    note(say("“查一下”第一单位时，会把这篇论文的 DOI 发给 openalex.org，没有结果就在本机的 PDF 首页里找。", "Looking up an institution sends the DOI of the paper to openalex.org. Without a result, the first page of the PDF is searched on this computer.")),
+  ];
+}
+
 // ---- chat and notes ----
 function chatSection() {
   const read = (name) => () => pref.get(name) || "";

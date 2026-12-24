@@ -21,6 +21,7 @@ function open() {
     await connection.queryAsync("CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY, paper TEXT, title TEXT, changed INTEGER)");
     await connection.queryAsync("CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, chat INTEGER, role TEXT, text TEXT, extra TEXT)");
     await connection.queryAsync("CREATE TABLE IF NOT EXISTS places (paper TEXT PRIMARY KEY, path TEXT, top INTEGER)");
+    await connection.queryAsync("CREATE TABLE IF NOT EXISTS progress (paper TEXT PRIMARY KEY, page INTEGER, pages INTEGER)");
     await connection.queryAsync("CREATE INDEX IF NOT EXISTS messages_chat ON messages (chat)");
     db = connection;
     return connection;
@@ -112,6 +113,16 @@ async function savePlace(paper, place) {
   const connection = await open();
   if (place) await connection.queryAsync("REPLACE INTO places VALUES (?,?,?)", [paper, place.path, place.offset]);
   else await connection.queryAsync("DELETE FROM places WHERE paper=?", [paper]);
+}
+
+// The page at that place and how many there are, counted from 0.
+async function readProgress(paper) {
+  const row = await (await open()).rowQueryAsync("SELECT page, pages FROM progress WHERE paper=?", [paper]);
+  return row ? { page: row.page, pages: row.pages } : null;
+}
+
+async function saveProgress(paper, { page, pages }) {
+  await (await open()).queryAsync("REPLACE INTO progress VALUES (?,?,?)", [paper, page, pages]);
 }
 
 // ---- chats ----

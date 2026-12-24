@@ -56,14 +56,45 @@ main {
 header .tool {
   flex: none;
 }
-@container head (max-width: 330px) {
+/* What has a picture gives up its words first. In the library there is one tab more. */
+@container head (max-width: 390px) {
   #history span {
     display: none;
   }
 }
-@container head (max-width: 420px) {
-  :lang(en) > * > #history span {
+@container head (max-width: 345px) {
+  #new-chat span {
     display: none;
+  }
+}
+@container head (max-width: 440px) {
+  :lang(en) > * > #history span,
+  [data-place="library"] > * > * > #history span {
+    display: none;
+  }
+}
+@container head (max-width: 400px) {
+  :lang(en) > * > #new-chat span,
+  [data-place="library"] > * > * > #new-chat span {
+    display: none;
+  }
+}
+@container head (max-width: 390px) {
+  #tabs button:not([data-tab="overview"]) {
+    padding-inline: 8px;
+  }
+  :lang(en) > * > .cat {
+    display: none;
+  }
+}
+@container head (max-width: 335px) {
+  .cat {
+    display: none;
+  }
+}
+@container head (max-width: 300px) {
+  #tabs button:not([data-tab="overview"]) {
+    padding-inline: 5px;
   }
 }
 

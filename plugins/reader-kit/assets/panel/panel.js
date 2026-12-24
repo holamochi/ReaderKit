@@ -13,33 +13,78 @@ const run = (action) => Promise.resolve().then(action).catch(report);
 
 let paper = null; // { id, title }
 let tab = "chat";
+let place = "reader"; // or "library"
+let kept = "paper"; // the tab to go back to when something is chosen in the library
+let unread = false; // the chats and notes of this paper are read when they are looked at
 
 // ---- frame ----
 document.documentElement.lang = say("zh-CN", "en");
-document.querySelector('[data-tab="chat"]').textContent = say("对话", "Chat");
-document.querySelector('[data-tab="notes"]').textContent = say("笔记", "Notes");
+const TABS = ["overview", "paper", "chat", "notes"];
+const tabButton = (name) => document.querySelector(`[data-tab="${name}"]`);
+tabButton("overview").append(icon("shelf"), make("i", { className: "mark" }));
+tabButton("overview").title = say("总览", "Overview");
+tabButton("overview").setAttribute("aria-label", say("总览", "Overview"));
+tabButton("paper").textContent = say("文献", "Paper");
+tabButton("chat").textContent = say("对话", "Chat");
+tabButton("notes").textContent = say("笔记", "Notes");
 dress($("close"), "close", "", { title: say("关闭侧边栏", "Close the sidebar") });
 $("close").addEventListener("click", () => call("close"));
-for (const button of document.querySelectorAll("nav button"))
-  button.addEventListener("click", () => {
-    showTab(button.dataset.tab);
+for (const name of TABS)
+  tabButton(name).addEventListener("click", () => {
+    if (name !== "overview") kept = name;
+    showTab(name);
     call("tab", { tab });
   });
+dress($("arrange"), "sliders", "", { title: say("自定义面板", "Arrange the panel") });
+$("arrange").addEventListener("click", () => run(() => libraryPage.show(libraryPage.isArranging() ? tab : "arrange")));
+const libraryPage = createLibraryPage({
+  sheet: $("sheet"),
+  bar: $("pill"),
+  scopes: $("scopes"),
+  arrange: $("arrange"),
+  badge: (isOn) => tabButton("overview").classList.toggle("filtered", isOn),
+  tell: {
+    inReader: () => place === "reader",
+    canAsk: () => !tabButton("chat").hidden,
+    // The chosen papers in one chat, the first as the one that is asked about.
+    async together() {
+      const { paper: first, others } = await call("papers.together");
+      tabButton("chat").classList.remove("away");
+      showTab("chat");
+      run(() => events.paper({ paper: first, selection: null, others }));
+      $("question").focus({ preventScroll: true });
+    },
+  },
+});
 
-// The notes lie to the right of the chat, and come and go that way.
+// The tabs lie side by side, and come and go that way.
 function showTab(name) {
-  const isNew = $(name).hidden;
-  const buttons = document.querySelectorAll("nav button");
-  const [old, chosen] = [tab, name].map((id) => Array.from(buttons).find((b) => b.dataset.tab === id));
+  const part = name === "overview" || name === "paper" ? "library" : name;
+  const isNew = $(part).hidden;
+  const [old, chosen] = [tabButton(tab), tabButton(name)];
+  const way = Math.sign(TABS.indexOf(name) - TABS.indexOf(tab));
   tab = name;
-  for (const button of buttons) button.setAttribute("aria-pressed", String(button === chosen));
-  $("chat").hidden = tab !== "chat";
-  $("notes").hidden = tab !== "notes";
+  for (const id of TABS) tabButton(id).setAttribute("aria-pressed", String(id === tab));
+  for (const id of ["library", "chat", "notes"]) $(id).hidden = part !== id;
   for (const id of ["history", "new-chat", "options"]) $(id).hidden = tab !== "chat";
-  if (!isNew || old === chosen) return;
+  $("arrange").hidden = part !== "library";
+  if (part === "library") run(() => libraryPage.show(name));
+  else {
+    libraryPage.hide();
+    if (unread) run(readPaper);
+  }
+  if (old === chosen) return;
   glide(old, chosen);
-  arrive($(name), `translateX(${name === "notes" ? 18 : -18}px)`);
+  if (!isNew) return;
+  arrive($(part), `translateX(${way * 18}px)`);
   if (name === "chat") for (const id of ["history", "new-chat", "options"]) arrive($(id));
+}
+
+// The chats and notes of the paper, and what a question would send.
+async function readPaper() {
+  unread = false;
+  run(showPlace);
+  await Promise.all([loadChats(), loadNotes(), loadModels()]);
 }
 
 function showNotice(text, buttons = []) {
@@ -797,11 +842,28 @@ window.addEventListener("blur", () => run(saveNote));
 
 // ---- from the plugin ----
 const events = {
-  features: ({ chat, notes }) => {
-    document.querySelector('[data-tab="chat"]').hidden = !chat;
-    document.querySelector('[data-tab="notes"]').hidden = !notes;
-    if (!(tab === "chat" ? chat : notes)) showTab(chat ? "chat" : "notes");
+  features: ({ chat, notes, library }) => {
+    const isOn = { overview: library && place === "library", paper: library, chat, notes };
+    for (const name of TABS) tabButton(name).hidden = !isOn[name];
+    if (!isOn[tab]) showTab(TABS.find((name) => name !== "overview" && isOn[name]) || tab);
   },
+  // Where the page is and how many papers are chosen there.
+  scene({ place: next, count }) {
+    const isOther = next !== place;
+    place = next;
+    const none = place === "library" && !count;
+    tabButton("overview").hidden = place !== "library";
+    $("tabs").hidden = none;
+    $("scopes").hidden = !none;
+    document.documentElement.dataset.place = place;
+    if (none) return showTab("overview");
+    // Several papers have no chats and notes of their own.
+    for (const name of ["chat", "notes"]) tabButton(name).classList.toggle("away", count > 1);
+    if (place === "library" && isOther) kept = "paper";
+    if (place === "library") showTab(count > 1 || tabButton(kept).hidden ? "paper" : kept);
+    else showTab(tab === "overview" ? "paper" : tab);
+  },
+  "library.changed": () => libraryPage.refresh(),
   async paper(data) {
     // Whatever happens to the note, the page must follow the paper.
     await saveNote().catch(report);
@@ -815,11 +877,21 @@ const events = {
     setBusy(false);
     drawAttached();
     if (!paper) return;
-    run(showPlace);
-    await Promise.all([loadChats(), loadNotes(), loadModels()]);
+    for (const id of data.others || [])
+      run(async () => {
+        const mine = paper;
+        const other = await call("papers.read", { id });
+        if (mine !== paper) return;
+        attached.push(other);
+        drawAttached();
+      });
+    // In the library papers go by quickly, and most are not asked about.
+    unread = place === "library" && tab !== "chat" && tab !== "notes";
+    if (!unread) await readPaper();
   },
   show: ({ tab: name }) => {
     showTab(name);
+    if (name === "paper") return;
     // The column may still be on its way. Nothing is to be scrolled to it.
     (name === "chat" ? $("question") : editor).focus({ preventScroll: true });
   },
@@ -872,5 +944,5 @@ const events = {
 };
 window.receive = (type, data) => run(() => events[type](JSON.parse(data)));
 setBusy(false);
-showTab("chat");
+$("chat").hidden = false;
 window.ready = true;

@@ -1,5 +1,20 @@
 # Reader Kit
 
+## 0.3.0
+
+The library:
+
+- A panel for the library, opened with the cat at the top right. It lies on Zotero's item pane, which is there again after another click.
+- See how much of a library or a collection is read. A click on a status, a rating or a tag narrows down the list of Zotero, together with the search field.
+- Collections within collections: the path to the open one, the ones below it with their progress, and a switch that includes them.
+- Give papers a status, stars, tags and remarks, one at a time or many at once, with undo. Change authors, venue, year and DOI in place.
+- Make your own properties: one choice, several choices, stars or words. Sort and hide everything in the panel.
+- Look up the first author's institution, translate the abstract, rename the file with Zotero's rule, find a missing full text.
+- Two columns with the status and the rating.
+- What you note is kept in the entries and synced by Zotero. The status is written as Zotero Reading List does.
+
+The sidebar has a page about the paper as well, and chat and notes work in the library without opening a paper.
+
 ## 0.2.0 · 2026-12-23
 
 Translation and chat:

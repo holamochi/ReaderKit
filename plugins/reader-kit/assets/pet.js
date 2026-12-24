@@ -10,6 +10,7 @@ const STILL_AFTER = 15000; // asleep for so long, it stops moving to save power
 const sayPet = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
 const petCss = `#reader-kit-pet{position:fixed;z-index:50;width:calc(var(--px)*${GRID.width});height:calc(var(--px)*${GRID.height});pointer-events:none;user-select:none;-moz-user-select:none}
+#reader-kit-pet[hidden]{display:none}
 #reader-kit-pet .pixel-cat{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform-origin:50% 20%;transition:transform .5s LIVELY}
 #reader-kit-pet.dragging .pixel-cat{transition-duration:.1s}
 #reader-kit-pet .pixel-cat path{pointer-events:auto;cursor:pointer}
@@ -394,6 +395,16 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
     follow(win) {
       const pet = pets.get(win);
       if (pet) run(() => place(pet));
+    },
+    // Away while there is a cat on the page of the column.
+    rest(win, on) {
+      const pet = pets.get(win);
+      if (!pet || pet.away === on || (!on && !pet.away)) return;
+      pet.away = on;
+      run(() => {
+        if (!on) place(pet, false);
+        motion.reveal(pet.box, !on, "translateY(60px)");
+      });
     },
     // Another size, coat or habit.
     restyle() {

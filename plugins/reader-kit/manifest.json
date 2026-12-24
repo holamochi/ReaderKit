@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Reader Kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Read papers with translation, chat, notes and a clean Reading Mode.",
   "author": "holamochi",
   "homepage_url": "https://github.com/holamochi/ReaderKit/tree/main/plugins/reader-kit",

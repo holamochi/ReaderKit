@@ -29,13 +29,31 @@ const ICONS = {
   stop: "M72,64H184a8,8,0,0,1,8,8V184a8,8,0,0,1-8,8H72a8,8,0,0,1-8-8V72A8,8,0,0,1,72,64Z",
 };
 
+// Drawn for Reader Kit on the same grid: 256 units, lines of 16.
+const LINES = {
+  sliders: "M40 80h64M152 80h64M40 176h104M192 176h24M128 56a24 24 0 1 1 0 48a24 24 0 1 1 0-48zM168 152a24 24 0 1 1 0 48a24 24 0 1 1 0-48z",
+  star: "M128 32l28.6 60.6 66.4 8.6-48.6 46 12.2 65.8L128 181l-58.600 32 12.200-65.800-48.600-46 66.400-8.600z",
+  plus: "M40 128h176M128 40v176",
+  grip: "M96 64v.1M160 64v.1M96 128v.1M160 128v.1M96 192v.1M160 192v.1",
+  more: "M64 128v.1M128 128v.1M192 128v.1",
+  file: "M152 32v56h56M200 224H56a8 8 0 0 1-8-8V40a8 8 0 0 1 8-8h96l56 56v128a8 8 0 0 1-8 8z",
+  folder: "M32 200V64a8 8 0 0 1 8-8h52a8 8 0 0 1 5.700 2.300L128 88h88a8 8 0 0 1 8 8v104a8 8 0 0 1-8 8H40a8 8 0 0 1-8-8z",
+  folders: "M64 80V64a8 8 0 0 1 8-8h42l24 24h78a8 8 0 0 1 8 8v80a8 8 0 0 1-8 8h-24M32 200V104a8 8 0 0 1 8-8h42l24 24h78a8 8 0 0 1 8 8v72a8 8 0 0 1-8 8H40a8 8 0 0 1-8-8z",
+  shelf: "M48 48h40v160H48zM88 48h40v160H88zM48 88h40M88 168h40M150.500 53.500l38.500-10.300 41.400 154.500-38.500 10.300zM160.900 92.100l38.500-10.300",
+};
+const DOTS = new Set(["grip", "more"]);
+
 function icon(name) {
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 256 256");
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS(NS, "path");
-  path.setAttribute("d", ICONS[name]);
+  path.setAttribute("d", ICONS[name] || LINES[name]);
+  if (LINES[name]) {
+    path.setAttribute("class", "drawn");
+    path.style.strokeWidth = DOTS.has(name) ? 22 : 16;
+  }
   svg.append(path);
   return svg;
 }

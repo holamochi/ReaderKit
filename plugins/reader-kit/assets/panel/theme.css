@@ -66,6 +66,13 @@ svg {
   height: 16px;
   fill: currentColor;
 }
+/* Icons of lines, see icons.js. */
+svg .drawn {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .space {
   flex: 1;
 }

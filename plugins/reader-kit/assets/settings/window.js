@@ -4,6 +4,7 @@ const SECTIONS = [
   ["general", "home", say("总览", "Overview"), generalSection],
   ["translation", "translate", say("翻译", "Translation"), translationSection],
   ["model", "brain", say("大模型", "Language model"), modelSection],
+  ["library", "shelf", say("文献面板", "Library panel"), librarySection],
   ["chat", "chat", say("对话和笔记", "Chat and notes"), chatSection],
   ["reading", "book", say("阅读", "Reading"), readingSection],
   ["pet", "cat", say("小猫", "Cat"), petSection],

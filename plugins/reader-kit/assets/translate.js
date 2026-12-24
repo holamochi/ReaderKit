@@ -51,6 +51,33 @@ const BATCH = { segments: 10, characters: 2600 };
 const TOOL_BATCH = { segments: 20, characters: 7000 };
 const wait = (ms) => Zotero.Promise.delay(ms);
 
+// Translates one text outside a paper, for example an abstract, with the service
+// that is chosen for paragraphs. What was translated once is kept.
+function createTextTranslator({ services, translators, store, config }) {
+  return async (words, title = "") => {
+    const service = await config.readTranslator();
+    if (!service) throw new Error(explain({ kind: "key" }, say("大模型", "The language model")));
+    const language = config.readLanguage();
+    const engine = [service.id, service.model, services.PROMPT].join(":");
+    const hash = await store.hashOf(words);
+    const known = (await store.findTranslations([hash], language, engine)).get(hash);
+    if (known) return known.text;
+    const segments = [{ id: "1", text: words, keep: [] }];
+    let translation = "";
+    const done = (id, text) => (translation = text);
+    try {
+      if (service.direct) await translators.translateSegments(service, { language, segments, about: title }, done);
+      else await services.streamText(service, services.writePrompt(language, { title }, segments), services.segmentParser({ done }));
+    } catch (e) {
+      if (!e.kind) throw e;
+      throw new Error(explain(e, service.name, service.direct));
+    }
+    if (!translation) throw new Error(explain({ kind: "empty" }, service.name, service.direct));
+    await store.saveTranslation(hash, language, engine, translation);
+    return translation;
+  };
+}
+
 function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, translators, popup, store, readService, choices, choose, readLanguage, readSize, openSettings, copy, notice, problem }) {
   const sessions = new Map();
   const toolbars = new Map(); // reader -> the parts of its button

@@ -1,0 +1,849 @@
+/* The pages about the library. Colours, corners, buttons and menus come from
+   theme.css, the frame from panel.css. */
+#library,
+.floating {
+  --dim: light-dark(#0000009c, #ffffffa3);
+}
+nav [data-tab="overview"] {
+  display: grid;
+  width: 34px;
+  place-items: center;
+  padding: 0;
+}
+nav button.away {
+  display: none;
+}
+/* The list is narrowed down. */
+.mark {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  scale: 0;
+  transition: scale 0.3s var(--spring);
+}
+.filtered .mark {
+  scale: 1;
+}
+#sheet {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 16px 64px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  mask-image: linear-gradient(transparent, #000 10px calc(100% - 26px), transparent);
+}
+#sheet h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+#sheet h2 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  margin: 20px 0 4px;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+#sheet h2 .tool {
+  height: 24px;
+  font-size: 12px;
+  font-weight: 400;
+}
+#sheet h2 .tool:last-child {
+  margin-inline-end: -5px;
+}
+.quiet {
+  margin: 2px 0 0;
+  color: var(--dim);
+}
+
+/* ---- the state of the library ---- */
+/* The cat sits where the read papers end and walks on when one is finished. */
+#shelf {
+  position: relative;
+  margin-top: 8px;
+  padding-top: 47px;
+}
+#shelf .pixel-cat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 52px;
+  height: 47px;
+  cursor: pointer;
+}
+#shelf .track {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--capsule);
+  background: var(--soft);
+}
+#shelf .track i {
+  flex: var(--n) 1 0;
+  min-width: 0;
+  border-radius: 3px;
+  background: var(--tint);
+  background-clip: padding-box;
+  border-inline-end: 0 solid transparent;
+  transition: flex-grow 0.46s var(--spring), opacity 0.2s;
+}
+#shelf.new .track i {
+  transition: none;
+}
+#shelf .track i:not(.nil) {
+  border-inline-end-width: 2px;
+}
+/* What is not read yet is still empty. */
+.blank {
+  --tint: light-dark(#00000024, #ffffff33) !important;
+}
+.dot.blank {
+  --tint: transparent !important;
+  box-shadow: inset 0 0 0 1.5px var(--gray);
+}
+#shelf.chosen .track i:not(.on) {
+  opacity: 0.35;
+}
+.states {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.states button {
+  --round: 12px;
+  display: grid;
+  gap: 0;
+  padding: 7px 11px 8px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--round);
+  background: var(--glass);
+  text-align: start;
+}
+.states strong {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.states span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tint);
+}
+.states button:hover {
+  background: var(--soft);
+}
+.states button:active {
+  background: var(--line);
+}
+.states button[aria-pressed="true"],
+.term[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--ink);
+}
+.states button[aria-pressed="true"] span {
+  color: inherit;
+}
+
+/* ---- words in capsules ---- */
+.terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.term {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 11px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--capsule);
+  background: var(--glass);
+  white-space: nowrap;
+}
+.term > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.term small {
+  color: var(--dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.term[aria-pressed="true"] small {
+  color: inherit;
+}
+button.term:hover {
+  background: var(--soft);
+}
+.term.more {
+  color: var(--dim);
+}
+.term.value svg.caret {
+  width: 11px;
+  height: 11px;
+  margin-inline-start: -2px;
+  opacity: 0.6;
+}
+button.term:active:enabled {
+  scale: 0.95;
+  background: var(--line);
+}
+button.term.none {
+  background: none;
+  color: var(--dim);
+}
+button.term.none .dot {
+  opacity: 0.4;
+}
+.term.value small {
+  color: var(--text);
+}
+.term svg {
+  width: 12px;
+  height: 12px;
+}
+.term.value {
+  border-color: transparent;
+  background: var(--tint-soft, var(--soft));
+}
+.term.add {
+  width: 26px;
+  justify-content: center;
+  padding: 0;
+  color: var(--dim);
+}
+.term .away-term {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  margin-inline: -3px -6px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--dim);
+}
+.term .away-term svg {
+  width: 9px;
+  height: 9px;
+}
+.term .away-term:hover {
+  background: var(--line);
+  color: var(--text);
+}
+.stars {
+  display: inline-flex;
+  margin-inline-start: -4px;
+}
+.stars button {
+  display: grid;
+  width: 25px;
+  height: 26px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: light-dark(#0000004d, #ffffff52);
+}
+.stars svg {
+  width: 17px;
+  height: 17px;
+  transition: scale 0.3s var(--spring);
+}
+.stars button.on {
+  color: light-dark(#c98500, #f2c14e);
+}
+.stars button.on svg path {
+  fill: currentColor;
+}
+.stars button:hover svg {
+  scale: 1.14;
+}
+.stars button:active svg {
+  scale: 0.86;
+  transition-duration: 0s;
+}
+
+/* ---- collections ---- */
+#crumbs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: -2px 0 3px -5px;
+  color: var(--dim);
+  font-size: 12px;
+}
+#crumbs i {
+  flex: none;
+  font-style: normal;
+  opacity: 0.7;
+}
+#crumbs button,
+#crumbs span {
+  flex: 0 1 auto;
+  min-width: 26px;
+  overflow: hidden;
+  padding: 1px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The collection that is open keeps its name longest. */
+#crumbs span {
+  flex-shrink: 0.3;
+  color: var(--text);
+}
+#crumbs button:hover {
+  background: var(--soft);
+  color: var(--text);
+}
+.folders {
+  margin: 0 -8px;
+}
+.folder {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 56px minmax(38px, auto);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--control);
+  background: none;
+  text-align: start;
+}
+.folder:hover {
+  background: var(--soft);
+}
+.folder:active {
+  background: var(--line);
+}
+.folder svg {
+  color: var(--dim);
+}
+.folder span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder i {
+  display: flex;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--capsule);
+  background: light-dark(#0000001f, #ffffff2b);
+}
+.folder b {
+  background: var(--green);
+  transition: width 0.46s var(--spring);
+}
+.folder b + b {
+  background: var(--accent);
+}
+.folder small {
+  color: var(--dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.folders .tool {
+  margin-inline-start: 3px;
+  font-size: 12px;
+}
+.paths {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.paths .above {
+  color: var(--dim);
+}
+
+/* ---- a paper ---- */
+.place {
+  --round: var(--card);
+  --space: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: var(--space);
+  padding-inline-end: 13px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--round);
+  background: var(--glass);
+  text-align: start;
+}
+.place:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.place:active {
+  background: var(--soft);
+}
+.place .tile {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border-radius: calc(var(--round) - var(--space));
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--ink);
+}
+.place .text {
+  flex: 1;
+  min-width: 0;
+}
+.place strong,
+.place small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place strong {
+  font-weight: 600;
+}
+.place small {
+  color: var(--ink);
+  font-size: 12px;
+}
+.place i,
+.place b {
+  display: block;
+  height: 3px;
+  border-radius: var(--capsule);
+}
+.place i {
+  margin-top: 5px;
+  background: var(--line);
+}
+.place b {
+  background: var(--accent);
+}
+.lines {
+  position: relative;
+}
+.line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 3px 0;
+}
+.line > .name {
+  overflow: hidden;
+  padding: 3px 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.line > .what {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 26px;
+}
+/* A value and the field to change it have the same place and size. */
+.text-value,
+.field {
+  width: calc(100% + 14px);
+  margin: 0 -7px;
+  padding: 2.5px 6.5px;
+  border: 0.5px solid transparent;
+  border-radius: var(--control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 20px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.text-value:hover {
+  background: var(--soft);
+}
+.text-value:active {
+  background: var(--line);
+}
+.text-value.empty {
+  color: var(--dim);
+}
+.field {
+  display: block;
+  outline: 0;
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  background: light-dark(#fff, #1e1e20);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+textarea.field,
+.remark {
+  min-height: 62px;
+  resize: none;
+  white-space: pre-wrap;
+}
+.remark {
+  display: flex;
+  align-items: flex-start;
+  background: var(--soft);
+}
+.what .remark,
+.what textarea.field {
+  width: 100%;
+  margin: 0;
+  padding: 5px 9px;
+}
+.what .push {
+  flex: none;
+}
+.push {
+  height: 26px;
+  padding: 0 11px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--control);
+  background: var(--glass);
+  white-space: nowrap;
+}
+.push:hover {
+  background: var(--soft);
+}
+.push:active:enabled {
+  background: var(--line);
+}
+.push.main {
+  border-color: transparent;
+  background: var(--accent);
+  color: light-dark(#fff, #10131c);
+}
+.push.main:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+.push.busy {
+  color: var(--dim);
+}
+.words {
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.65;
+}
+.words.short {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.words.zh {
+  margin-top: 7px;
+  color: var(--ink);
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--dim);
+}
+.file span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file .tool {
+  margin-inline-end: -5px;
+}
+.picked {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.picked li {
+  overflow: hidden;
+  color: var(--dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.beside {
+  margin: 0 0 0 9px;
+}
+.what .beside:not([hidden]) {
+  display: inline;
+}
+.lines {
+  margin-top: 13px;
+}
+h2 + .lines {
+  margin-top: 0;
+}
+h2 + .place {
+  margin-top: 0;
+}
+.place + .place {
+  margin-top: 6px;
+}
+.hint {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border-radius: var(--card);
+  background: var(--soft);
+}
+.hint p {
+  margin: 0 0 8px;
+}
+.text-value.fixed:hover {
+  background: none;
+}
+.text-value.fixed.remark:hover {
+  background: var(--soft);
+}
+.file.missing span,
+.file.missing small {
+  color: var(--red);
+}
+.file .quiet {
+  color: var(--dim);
+}
+#sheet .last {
+  margin: 14px 0 0 -5px;
+  font-size: 12px;
+}
+
+/* ---- arranging ---- */
+.line.arrange {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  margin: 0 -8px;
+  padding: 0 5px 0 2px;
+  border-radius: 10px;
+}
+.line.arrange:hover {
+  background: var(--soft);
+}
+.line.arrange.held {
+  z-index: 2;
+  background: var(--raised);
+  box-shadow: 0 0 0 0.5px var(--line), 0 6px 18px #0000002e;
+}
+.grip {
+  display: grid;
+  width: 22px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  cursor: grab;
+  touch-action: none;
+}
+.held .grip {
+  cursor: grabbing;
+}
+.line.arrange .label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: start;
+  white-space: nowrap;
+}
+.line.arrange small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.line.arrange.off .label {
+  color: var(--dim);
+}
+.switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--capsule);
+  background: light-dark(#00000026, #ffffff33);
+  transition: background-color 0.2s;
+}
+.switch::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000004d;
+  content: "";
+  transition: translate 0.3s var(--spring), width 0.2s var(--spring);
+}
+.switch[aria-checked="true"] {
+  background: var(--accent);
+}
+.switch[aria-checked="true"]::after {
+  translate: 14px;
+}
+.switch:active::after {
+  width: 19px;
+}
+.switch[aria-checked="true"]:active::after {
+  translate: 11px;
+}
+
+/* The window for one property. */
+.sheet {
+  width: 268px;
+  overflow-y: auto;
+  padding: 12px;
+}
+.sheet label,
+.sheet .cap {
+  display: block;
+  margin: 10px 0 4px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.sheet label:first-child {
+  margin-top: 0;
+}
+.sheet input {
+  width: 100%;
+  height: 28px;
+  padding: 0 9px;
+  border: 0.5px solid light-dark(#0000002e, #ffffff2e);
+  border-radius: 7px;
+  outline: 0;
+  background: light-dark(#fff, #1e1e20);
+  color: inherit;
+  font: inherit;
+}
+.sheet input:focus {
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.sheet .option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+.sheet .option .tint {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+}
+.sheet .option .tint:hover {
+  background: var(--soft);
+}
+.sheet .option .dot {
+  width: 12px;
+  height: 12px;
+  transition: background-color 0.2s;
+}
+.sheet .foot {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.sheet .choices button {
+  flex: 1;
+  padding: 2px 0;
+}
+.sheet .danger {
+  color: var(--red);
+}
+.sheet .terms {
+  margin-top: 9px;
+}
+.sheet .quiet {
+  margin-top: 6px;
+}
+
+/* What is chosen or was just done, above the end of the page. */
+#pill {
+  position: absolute;
+  z-index: 4;
+  inset: auto 12px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 5px 5px 14px;
+  border-radius: var(--capsule);
+  background: var(--material);
+  box-shadow: var(--float);
+  backdrop-filter: blur(28px) saturate(1.7);
+}
+#pill span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#pill.plain {
+  padding: 9px 14px;
+}
+#pill.plain span {
+  white-space: normal;
+}
+#pill .push {
+  border-radius: var(--capsule);
+}
+@media (prefers-reduced-motion: reduce) {
+  #shelf .track i,
+  .stars svg,
+  .switch::after {
+    transition: none;
+  }
+  .stars button:is(:hover, :active) svg,
+  button.term:active:enabled {
+    scale: none;
+  }
+}

@@ -1,6 +1,6 @@
 # <img src="assets/icon.svg" width="28" align="top" alt=""> Reader Kit · 阅读工具箱
 
-**在 Zotero 里读论文，装这一个就够：逐段对照翻译、针对论文提问、边读边记笔记，并让阅读模式干净好读。**
+**在 Zotero 里读论文，装这一个就够：整理文献和阅读进度、逐段对照翻译、针对论文提问、边读边记笔记，并让阅读模式干净好读。**
 
 [官网](https://zotero.guzilab.com) · [下载安装包](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [仓库首页](../../README.md)
 
@@ -13,7 +13,7 @@
 
 在 Zotero 桌面版的「工具 → 插件 → 齿轮 → 从文件安装插件…」里选择下载的 `.xpi`，打开 PDF 并切换到阅读模式即可。
 
-所有设置都在一个窗口里：点阅读工具栏上小猫旁边的箭头，选「设置…」，也可以从「工具 → Reader Kit 设置…」打开。每个功能都能单独开关，已打开的论文会立即更新，关闭后恢复原样。界面跟随 Zotero 的浅色或深色外观。插件不修改 PDF 和批注。只有翻译和对话会联网，而且要你点了按钮才会发送内容。
+所有设置都在一个窗口里：点阅读工具栏上小猫旁边的箭头，选「设置…」，也可以从「工具 → Reader Kit 设置…」打开。每个功能都能单独开关，已打开的论文会立即更新，关闭后恢复原样。界面跟随 Zotero 的浅色或深色外观。插件不修改 PDF 和批注。只有翻译、对话和查第一单位会联网，而且要你点了按钮才会发送内容。
 
 ## 段落翻译
 
@@ -37,6 +37,25 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 - **数字核对**：译文里找不到原文的某个数字时，段末会出现「123?」标记。换算过单位或数量级的不算。
 - **不重复花钱**：译文保存在本机，再次打开论文时直接显示。
 
+## 文献面板
+
+在文库页点右上角的小猫，面板会盖在 Zotero 的信息栏上，再点一下收起，原来的信息栏一直都在。
+
+**没有选中文献时是总览。** 一条进度条告诉你读完了多少，小猫坐在读完的位置。点状态、星级或标签就能筛选，可以叠加，左边的列表跟着变，搜索框里的词也一起算。
+
+**用了多层文件夹时**，总览会显示当前文件夹的完整路径，点上一级就能回去。下面列出子文件夹和各自的进度，点一下就进去。「算上下一级」决定数字和列表包不包含子文件夹，它和 Zotero 菜单里的「显示子分类中的条目」是同一个开关。
+
+**选中一篇时**，上面是接着读、状态、评级、标签和批注，下面是作者、第一单位、出版、年份、DOI 和所在的文件夹，点一下就能原地修改。摘要可以翻译。文件可以按 Zotero 的规则改名，改完能撤销。
+
+**选中几篇时**，状态、评级和标签一起改，改完能撤销，也可以把它们放进同一个对话里提问。
+
+- **自定义**：点滑杆图标，可以拖动排序、隐藏不想看的，或者新建单选、多选、星级和文字，选项和颜色都自己定。
+- **未读不用标**：没有标记就算未读。打开论文 10 秒后自动变成在读，可以在设置里关掉。读完由你自己点。
+- **列表里多两列**：状态和评级，可以排序，也可以隐藏。
+- **第一单位**：Zotero 没有这个字段。空着时可以点「查一下」，先按 DOI 问 [OpenAlex](https://openalex.org)，没有结果就在 PDF 首页里找。
+
+状态、评级和自建的内容写在文献的「其他」字段里，一行一个，例如 `rk.rating: 4/5`。它们会随 Zotero 同步，在另一台装了 Reader Kit 的电脑上也能看到，卸载插件后还在。状态用的是 `Read_Status`，和 [Zotero Reading List](https://github.com/Dominic-DallOsto/zotero-reading-list) 的写法一样。属性的顺序和颜色只存在这台电脑上。
+
 ## 大模型
 
 对话要用到大模型，翻译也可以选用它。在设置窗口的「大模型」里选一个服务，点「检测」，能用时会显示一句译文。这台电脑上已经登录的 Codex 或 Claude Code 会直接列出来，点「使用它」就行。只想翻译的话不用设置。
@@ -51,7 +70,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 ## 侧边栏
 
-点工具栏上的小猫打开，拖动边缘可以调整宽度。
+点阅读工具栏上的小猫打开，拖动边缘可以调整宽度。里面有文献、对话和笔记三页，文库页的面板里也是这几页。
 
 **对话**：打开哪篇论文，哪篇就作为附件带上，默认带全文。回答标出页码，点一下跳到那一页。
 
@@ -123,8 +142,9 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 ## 数据与隐私
 
 - **发送什么**：翻译时发送标题、摘要和要翻译的段落。提问时发送输入框里的论文（标题、作者和正文）、你在这篇论文里的高亮和批注、选中的内容和你的问题。选中的文字在你点发送之前不会发出去。都只发给你选择的服务，翻译默认是 Google。
+- **查第一单位**：点「查一下」时，把这篇论文的 DOI 发给 openalex.org。
 - **审稿论文**：带行号的论文通常有保密要求，第一次发送前会先问你。用本机的 Ollama 时内容不离开电脑，也不会询问。
-- **保存在哪里**：译文、术语表、对话和阅读位置保存在 Zotero 数据目录的 `reader-kit.sqlite`，不参与 Zotero 同步。笔记是普通的 Zotero 笔记。
+- **保存在哪里**：译文、术语表、对话和阅读位置保存在 Zotero 数据目录的 `reader-kit.sqlite`，不参与 Zotero 同步。笔记是普通的 Zotero 笔记。文献面板里的状态、评级和自建内容写在文献的「其他」字段里，会同步，导出 BibTeX 时也会出现在备注里。
 - **密钥**：用系统钥匙串加密后保存。
 - **检查更新**：每天向 `zotero.guzilab.com` 查一次有没有新版本，连不上时改问 GitHub。请求里不带任何论文、账号或使用情况，服务器能看到的只有你的 IP 地址。可以在设置里关掉。
 
@@ -132,6 +152,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 - 支持桌面版 Zotero 10.0.11 及之后的 10.0.x 版本，依赖阅读器内部接口。在 macOS 的 10.0.11 上实测，Windows 和 Linux 没有测试过。
 - 阅读模式的功能只作用于 PDF。普通 PDF 视图、全文索引、左侧大纲和已经保存的批注文字不变，朗读仍可能读出行号。
+- 文献面板在回收站、重复条目和订阅里，以及选中笔记时会让开，露出 Zotero 自己的信息栏。没有条目的 PDF 只能加标签，要先检索文献信息。
 - 侧边栏只出现在主窗口的标签页里，单独窗口中打开的论文没有。
 - 分屏时，翻译按钮作用于最后点过的那一侧，可以一边看原文、一边看译文。
 - 扫描版 PDF 没有文字，不能翻译和提问。文字层是乱码的 PDF 也无法翻译，插件会直接提示。
@@ -160,6 +181,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | 阅读模式 | `cleanup.js`、`spacing.js`、`zoom.js`、`citations.js`、`resume.js` |
 | 翻译 | `segments.js` 取出干净的段落，`translate.js` 负责任务和显示，`translators.js` 是不用密钥的翻译方式 |
 | 服务 | `services.js` 在线接口，`local.js` 本机程序，`config.js` 设置，`store.js` 数据库和密钥 |
+| 文献面板 | `marks.js` 读写「其他」字段和计数，`library.js` 连接 Zotero 的文库和列表，`panel/library.js` 画页面 |
 | 侧边栏 | `sidebar.js` 和 `paper.js` 在插件里运行，`panel/` 是没有特权的网页 |
 | 设置和管理 | `settings/` 是设置窗口，`plugins.js` 管理插件，`popup.js` 是工具栏的弹出菜单 |
 | 更新 | `updates.js` 检查、验证和安装，签名用 [scripts/sign-update.mjs](../../scripts/sign-update.mjs) |
@@ -170,9 +192,11 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 
 ## 致谢
 
-- [谷子助手](https://github.com/holamochi/Guzi-Assistant)和[谷子学术](https://github.com/holamochi/Guzi-Scholar)（Apache-2.0）：笔记编辑器的格式命令、撤销和 Markdown 转换来自这里。
+- [谷子助手](https://github.com/holamochi/Guzi-Assistant)和[谷子学术](https://github.com/holamochi/Guzi-Scholar)（Apache-2.0）：笔记编辑器的格式命令、撤销和 Markdown 转换来自这里，文献面板的结构参考了谷子学术的文献详情。
 - [Zusia](https://github.com/firekern/zusia)（MIT，Andrea Porcelli）：查找和启动本机程序、在主窗口停靠侧边栏的做法，以及对话页面的布局都参考了它。
 - [ArcMD](https://github.com/Ciao1019/ArcMD)（MIT）：小猫什么时候做什么，参考了它的小海狸。形象和代码是自己画、自己写的。
 - [KaTeX](https://katex.org)（MIT）：公式排版。[Phosphor Icons](https://phosphoricons.com)（MIT）：侧边栏的图标。
+
+阅读状态的写法和 [Zotero Reading List](https://github.com/Dominic-DallOsto/zotero-reading-list)（GPL-3.0）一致，方便两边通用，这里没有它的代码。
 
 各自的许可证在 [assets/licenses/](assets/licenses/)。Translate for Zotero 只在你安装了它时通过它公开的接口调用，这里没有它的代码。翻译功能也没有使用 [Bilingual Reader](https://github.com/quillamio/bilingual-reader)（AGPL-3.0）的代码，在使用它的过程中，我们了解了段落对照翻译需要解决哪些问题。

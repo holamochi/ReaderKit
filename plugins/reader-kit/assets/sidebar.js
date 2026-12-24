@@ -1,7 +1,8 @@
 "use strict";
-// A column beside the reader with questions about the paper and notes on it.
-// The page inside has no rights of its own, see panel/panel.js. How the column
-// sits in the window follows Zusia by Andrea Porcelli (MIT License).
+// A column beside the reader, and in the library above the pane of Zotero, with
+// the paper, questions about it and notes on it. The page inside has no rights
+// of its own, see panel/panel.js. How the column sits in the window follows Zusia
+// by Andrea Porcelli (MIT License).
 const WIDTH = { min: 280, initial: 380, reader: 520 };
 const HTML = "http://www.w3.org/1999/xhtml";
 const HOST = "reader-kit";
@@ -10,6 +11,10 @@ const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
 const dockCss = `#reader-kit-dock{position:relative;box-sizing:border-box;display:flex;flex:0 0 auto;min-height:0;border-inline-start:.5px solid light-dark(#0002,#fff3);background:light-dark(#fafafc,#272729)}
 #reader-kit-dock[hidden]{display:none}
+#reader-kit-dock.over{z-index:3}
+#reader-kit-dock.over .edge{display:none}
+#reader-kit-button{list-style-image:url(chrome://reader-kit/content/cat.svg)}
+#reader-kit-button[aria-pressed=true]{background:color-mix(in srgb,var(--accent-blue,#4072e5) 16%,transparent);fill:var(--accent-blue,#4072e5);color:var(--accent-blue,#4072e5)}
 #reader-kit-dock.sliding{z-index:3;box-shadow:0 0 24px #0003}
 #reader-kit-dock iframe{flex:1;min-width:0;border:0}
 #reader-kit-dock .edge{position:absolute;inset-block:0;inset-inline-start:-3px;width:7px;cursor:ew-resize;z-index:2}
@@ -37,7 +42,7 @@ const DETAIL = { short: "Answer in a few sentences.", long: "Explain in detail, 
 // How much of a paper fits, in characters. Models on this computer have less room.
 const LIMIT = { online: 260000, local: 24000 };
 
-function createSidebar({ rootURI, papers, choosePages, pageList, services, config, store, tools, popup, motion, openSettings, explain, notice, moved, isOn, problem }) {
+function createSidebar({ rootURI, papers, library, choosePages, pageList, services, config, store, tools, popup, motion, openSettings, explain, notice, moved, rest, isOn, problem }) {
   const docks = new Map(); // main window -> dock
   const answers = new Map(); // chat id -> { job, text }
   const buttons = new Map(); // reader -> toolbar button
@@ -55,8 +60,10 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       problem(e);
     }
   };
-  const isOpen = () => config.get("sidebarOpen") === true;
-  const loadOpen = ({ item, reader }) => papers.load(item, viewOf(reader), reader._internalReader?._primaryView);
+  // The reader and the library each remember whether the column is open.
+  const isOpen = (place = "reader") => config.get(place === "library" ? "libraryOpen" : "sidebarOpen") === true;
+  const usesColumn = () => isOn("chat") || isOn("notes") || isOn("library");
+  const loadOpen = ({ item, reader }) => papers.load(item, viewOf(reader), reader?._internalReader?._primaryView);
   // The paper in Reading Mode, once it is on screen.
   const viewOf = (reader) => [reader?._internalReader?._primarySDTView, reader?._internalReader?._secondarySDTView].find((view) => view?._structure && view._iframeDocument?.querySelector("#sdt-content"));
 
@@ -75,7 +82,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     box.append(style, frame, edge);
     doc.getElementById("appcontent").after(box);
     // `shown` is what the reader wants, also while the column is still moving.
-    const dock = { win, box, frame, reader: null, ready: null, shown: false, slide: null };
+    const dock = { win, box, frame, edge, reader: null, items: [], place: "", key: "", turn: 0, ready: null, shown: false, slide: null };
     box.hidden = true;
     docks.set(win, dock);
     dock.onResize = (e) => {
@@ -89,6 +96,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       config.set("sidebarWidth", WIDTH.initial);
       layout(dock);
     });
+    run(() => joinLibrary(dock));
     sync(dock);
   }
 
@@ -98,13 +106,90 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     if (!dock || Cu.isDeadWrapper(win)) return;
     win.removeEventListener("resize", dock.onResize);
     dock.slide?.finish();
+    dock.leaveLibrary?.();
+    cover(dock, null);
     dock.box.remove();
   }
 
+  // ---- the library ----
+  // A button above the library, and word of what is chosen there. Zotero has no
+  // event for a change of the selection, so its own function tells about it.
+  async function joinLibrary(dock) {
+    const { win } = dock;
+    const doc = win.document;
+    for (let i = 0; !(win.ZoteroPane?.itemsView && win.ZoteroPane.collectionsView); i++) {
+      if (i > 200 || docks.get(win) !== dock || Cu.isDeadWrapper(win)) return;
+      await Zotero.Promise.delay(100);
+    }
+    if (docks.get(win) !== dock) return;
+    const button = doc.createXULElement("toolbarbutton");
+    button.id = "reader-kit-button";
+    button.className = "zotero-tb-button";
+    button.setAttribute("tooltiptext", say("Reader Kit 文献面板", "Reader Kit library panel"));
+    button.setAttribute("aria-label", "Reader Kit");
+    button.addEventListener("command", () => run(() => toggle(dock)));
+    doc.getElementById("zotero-tabs-toolbar").prepend(button);
+    dock.button = button;
+
+    const pane = win.ZoteroPane;
+    const original = pane.itemSelected;
+    const itemSelected = function (...args) {
+      const result = original.apply(this, args);
+      if (docks.get(win) === dock) run(() => sync(dock));
+      return result;
+    };
+    pane.itemSelected = itemSelected;
+    const { collectionsView } = pane;
+    const onFolder = () => {
+      run(() => sync(dock).then(() => tellPage(dock)));
+    };
+    collectionsView.onSelect.addListener(onFolder);
+    library.add(win);
+    // The column covers the pane of Zotero and gets its size.
+    const watch = new win.ResizeObserver(() => dock.place === "library" && dock.shown && !dock.slide && layout(dock));
+    watch.observe(doc.getElementById("zotero-item-pane"));
+    dock.leaveLibrary = () => {
+      if (pane.itemSelected === itemSelected) pane.itemSelected = original;
+      collectionsView.onSelect.removeListener(onFolder);
+      watch.disconnect();
+      library.remove(win);
+      button.remove();
+    };
+    sync(dock);
+  }
+
+  const tellPage = (dock) => dock.shown && dock.ready && send(dock, "library.changed");
+
+  // The pane of Zotero if the column can lie on it: not if it is closed or below
+  // the list. Then the column stands beside the list, as beside a paper.
+  function paneBelow(dock) {
+    if (dock.place !== "library") return null;
+    const pane = dock.win.document.getElementById("zotero-item-pane");
+    if (!pane || pane.collapsed || pane.classList.contains("stacked")) return null;
+    const { width, height } = pane.getBoundingClientRect();
+    return width > 200 && height > 200 ? pane : null;
+  }
+  // What cannot be seen cannot be reached with the keys either.
+  function cover(dock, pane) {
+    if (dock.covered && dock.covered !== pane) dock.covered.inert = false;
+    dock.covered = pane;
+    if (pane) pane.inert = true;
+  }
+
   function layout(dock) {
+    const { box } = dock;
+    const pane = paneBelow(dock);
+    box.classList.toggle("over", !!pane);
+    cover(dock, dock.shown ? pane : null);
+    if (pane) {
+      const { width, top } = pane.getBoundingClientRect();
+      const start = box.parentElement.getBoundingClientRect().top;
+      Object.assign(box.style, { width: width + "px", marginInlineStart: -width + "px", marginTop: Math.max(0, top - start) + "px" });
+      return;
+    }
     const room = dock.win.innerWidth - WIDTH.reader;
     const wanted = config.get("sidebarWidth") || WIDTH.initial;
-    dock.box.style.width = Math.max(WIDTH.min, Math.min(room, wanted)) + "px";
+    Object.assign(box.style, { width: Math.max(WIDTH.min, Math.min(room, wanted)) + "px", marginInlineStart: "", marginTop: "" });
   }
 
   // ---- how it comes and goes ----
@@ -169,9 +254,10 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     return parts;
   }
 
-  function slide(dock, on, reader) {
+  function slide(dock, on, scene) {
     const { win, box } = dock;
-    const old = dock.slide?.reader === reader ? dock.slide : null;
+    const { reader } = scene;
+    const old = dock.slide?.place === (reader || scene.place) ? dock.slide : null;
     if (!old) dock.slide?.finish();
     const start = old ? old.stop() : on ? 0 : 1;
     const end = on ? 1 : 0;
@@ -182,7 +268,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     box.style.marginInlineStart = -width + "px";
     // If Zotero has changed, the column still comes, only the paper jumps.
     const parts = old?.parts || [];
-    if (!old)
+    if (!old && reader)
       run(() => {
         passOn(dock, reader);
         parts.push(...partsOf(reader, width, side));
@@ -203,21 +289,22 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     const finish = () => {
       stop();
       box.classList.remove("sliding");
-      box.style.marginInlineStart = "";
       box.hidden = !on;
-      if (on) run(() => passOn(dock, reader));
+      layout(dock);
+      if (on && reader) run(() => passOn(dock, reader));
     };
     // Not an event of the animation, because a covered window draws no frames.
     const timer = win.setTimeout(finish, motion.TIME.slide);
-    dock.slide = { reader, parts, stop, finish };
+    dock.slide = { place: reader || scene.place, parts, stop, finish };
   }
 
-  // `moving` is the reader in which someone has opened or closed the column. When
+  // `moving` is the scene in which someone has opened or closed the column. When
   // another tab is chosen, the column is simply there or not.
   function setShown(dock, on, moving) {
     dock.shown = on;
     dock.box.dataset.open = String(on);
-    if (on) layout(dock);
+    if (on || moving) layout(dock);
+    else cover(dock, null);
     if (moving && !motion.isCalm(dock.box)) slide(dock, on, moving);
     else {
       dock.slide?.finish();
@@ -279,32 +366,90 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
 
   function send(dock, type, data = {}) {
     const page = dock.frame.contentWindow;
-    if (page && dock.reader) page.wrappedJSObject.receive(type, JSON.stringify(data));
+    if (page && dock.key) page.wrappedJSObject.receive?.(type, JSON.stringify(data));
   }
 
-  // Follows the selected tab. `moves` if the reader opens or closes the column.
-  async function sync(dock, moves = false) {
+  // What the column is about: the paper in the reader, or what is chosen in the
+  // library. Null where the column has nothing to say.
+  function sceneOf(dock) {
     const tabs = dock.win.Zotero_Tabs;
-    const reader = /^reader/.test(tabs.selectedType) ? Zotero.Reader.getByTabID(tabs.selectedID) : null;
-    const on = !!reader && isOpen() && (isOn("chat") || isOn("notes"));
-    if (on !== dock.shown) setShown(dock, on, moves ? reader : null);
-    else if (dock.slide && dock.slide.reader !== reader) dock.slide.finish();
-    for (const [r, button] of buttons) if (!Cu.isDeadWrapper(button)) button.classList.toggle("active", isOpen() && r === reader);
-    if (!on) return;
-    layout(dock);
-    await openPage(dock);
-    if (dock.reader === reader) return;
-    dock.reader = reader;
-    dock.selection = config.get("chatFollow") === "off" ? null : selectionOf(reader);
-    const item = Zotero.Items.get(reader.itemID);
-    dock.item = item;
-    dock.paper = item.parentItem || item;
-    send(dock, "features", { chat: isOn("chat"), notes: isOn("notes") });
-    send(dock, "paper", { paper: { id: item.id, title: dock.paper.getDisplayTitle(), link: linkTo(item) }, selection: dock.selection });
-    watch(reader);
+    if (/^reader/.test(tabs.selectedType)) {
+      const reader = Zotero.Reader.getByTabID(tabs.selectedID);
+      return reader && usesColumn() ? { place: "reader", reader, key: "reader " + tabs.selectedID } : null;
+    }
+    if (tabs.selectedType !== "library" || !isOn("library")) return null;
+    const chosen = library.selectionIn(dock.win);
+    return chosen && { place: "library", items: chosen.items, key: "library " + chosen.items.map((i) => i.id).join() };
   }
 
-  const linkTo = (item) => `zotero://open-pdf/${Zotero.Libraries.get(item.libraryID).libraryType === "group" ? "groups/" + Zotero.Groups.getGroupIDFromLibraryID(item.libraryID) : "library"}/items/${item.key}`;
+  // Follows the selected tab and the selection. `moves` if someone opens or
+  // closes the column.
+  async function sync(dock, moves = false) {
+    const turn = ++dock.turn;
+    const { win } = dock;
+    const scene = sceneOf(dock);
+    const reader = scene?.reader || null;
+    const inLibrary = win.Zotero_Tabs.selectedType === "library";
+    const on = !!scene && isOpen(scene.place);
+    if (scene && scene.place !== dock.place) {
+      dock.slide?.finish();
+      dock.place = scene.place;
+    }
+    const isBack = on && !dock.shown;
+    if (on !== dock.shown) setShown(dock, on, moves ? scene : null);
+    else if (dock.slide && dock.slide.place !== (reader || scene?.place)) dock.slide.finish();
+    for (const [r, button] of buttons) if (!Cu.isDeadWrapper(button)) button.classList.toggle("active", isOpen() && r === reader);
+    if (dock.button) {
+      dock.button.hidden = !inLibrary || !isOn("library");
+      dock.button.setAttribute("aria-pressed", String(isOpen("library")));
+    }
+    if (!on) return rest(win, false);
+    if (!dock.slide) layout(dock);
+    await openPage(dock);
+    if (turn !== dock.turn) return;
+    // The same paper as before the page was hidden, but it may have changed.
+    if (dock.key === scene.key) return isBack ? tellPage(dock) : undefined;
+    if (reader) {
+      dock.key = scene.key;
+      dock.reader = reader;
+      dock.selection = config.get("chatFollow") === "off" ? null : selectionOf(reader);
+      dock.item = Zotero.Items.get(reader.itemID);
+      dock.paper = dock.item.parentItem || dock.item;
+      dock.items = [dock.paper];
+      watch(reader);
+    } else {
+      const [item] = scene.items;
+      const file = scene.items.length === 1 ? await library.fileOf(item) : null;
+      if (turn !== dock.turn) return;
+      dock.key = scene.key;
+      dock.reader = null;
+      dock.selection = null;
+      dock.items = scene.items;
+      dock.paper = scene.items.length === 1 ? item : null;
+      dock.item = file || dock.paper;
+    }
+    tellScene(dock);
+  }
+
+  const features = () => ({ chat: isOn("chat"), notes: isOn("notes"), library: isOn("library") });
+  const paperIn = ({ item, paper }) => item && { id: item.id, title: paper.getDisplayTitle(), link: linkTo(item) };
+  function tellScene(dock) {
+    send(dock, "features", features());
+    send(dock, "scene", { place: dock.place, count: dock.items.length });
+    send(dock, "paper", { paper: paperIn(dock), selection: dock.selection });
+  }
+
+  const linkTo = (item) => (item.isAttachment() ? `zotero://open-pdf/${Zotero.Libraries.get(item.libraryID).libraryType === "group" ? "groups/" + Zotero.Groups.getGroupIDFromLibraryID(item.libraryID) : "library"}/items/${item.key}` : "");
+
+  // Several chosen papers in one chat: the first one is the open one, the others
+  // are attached. Returns the ids of their files.
+  async function takeTogether(dock) {
+    const files = (await Promise.all(dock.items.map((i) => library.fileOf(i)))).filter(Boolean).slice(0, 8);
+    if (!files.length) throw new Error(say("选中的文献都没有文件，没法提问。", "None of the chosen papers has a file to ask about."));
+    dock.item = files[0];
+    dock.paper = files[0].parentItem || files[0];
+    return { paper: paperIn(dock), others: files.slice(1).map((f) => f.id) };
+  }
 
   // Opens the column for a reader and hands over to the page.
   async function show(reader, type, data) {
@@ -316,10 +461,18 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     send(dock, type, data);
   }
 
-  function toggle(reader) {
-    if (!isOpen()) return show(reader, "show", { tab: config.get("sidebarTab") === "notes" ? "notes" : "chat" });
-    config.set("sidebarOpen", false);
-    for (const dock of docks.values()) sync(dock, true);
+  const usualTab = () => {
+    const tab = config.get("sidebarTab");
+    return isOn(tab === "paper" ? "library" : tab) ? tab : isOn("chat") ? "chat" : isOn("notes") ? "notes" : "paper";
+  };
+  function toggle({ reader, place = "reader" }) {
+    if (place === "reader" && !isOpen()) return show(reader, "show", { tab: usualTab() });
+    const on = !isOpen(place);
+    config.set(place === "library" ? "libraryOpen" : "sidebarOpen", on);
+    for (const dock of docks.values()) {
+      if (place === "library" && !on) library.clearFilter(dock.win);
+      run(() => sync(dock, true));
+    }
   }
 
   // ---- what is selected in the paper ----
@@ -373,12 +526,14 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   function pageNow(dock) {
     const view = viewOf(dock.reader);
     const page = view && view._structure.content[topBlock(view)]?.anchor?.pageRects?.[0]?.[0];
+    if (!dock.reader) return (dock.item.isPDFAttachment() && dock.item.getAttachmentLastPageIndex()) || 0;
     return page ?? dock.reader._internalReader?._state?.primaryViewStats?.pageIndex ?? 0;
   }
 
   async function placeIn(dock) {
     // The page goes on asking while the column is hidden or its paper is closed.
-    if (!dock.shown || dock.reader._isUninitialized || !dock.reader._internalReader) return { section: "", page: 0, pages: 0 };
+    if (dock.shown && dock.place === "library" && dock.item) return { section: "", ...(await library.placeIn(dock.item.isFileAttachment() ? dock.item : null)) };
+    if (!dock.shown || !dock.reader || dock.reader._isUninitialized || !dock.reader._internalReader) return { section: "", page: 0, pages: 0 };
     const view = viewOf(dock.reader);
     const at = view ? topBlock(view) : -1;
     const section = (await sections(dock)).findLast((s) => Number(s.path) <= at)?.text || "";
@@ -397,7 +552,8 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     const block = view?._iframeDocument.querySelector(`#sdt-content>[data-ref-path="${Number(path)}"]`);
     if (block) return block.scrollIntoView({ block: "start" });
     const section = (await sections(dock)).find((s) => s.path === String(path));
-    if (section) await dock.reader.navigate({ pageIndex: section.page - 1 });
+    if (section && dock.reader) await dock.reader.navigate({ pageIndex: section.page - 1 });
+    else if (section) await Zotero.Reader.open(dock.item.id, { pageIndex: section.page - 1 });
   }
 
   // ---- other papers for a question ----
@@ -443,8 +599,12 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   // ---- what the page asks for ----
   async function answer(dock, type, data) {
     const handlers = {
-      close: () => toggle(dock.reader),
-      tab: () => config.set("sidebarTab", data.tab),
+      ...library.handlers(dock.win, () => dock.items),
+      close: () => toggle(dock),
+      tab: () => dock.place === "reader" && config.set("sidebarTab", data.tab),
+      // One cat is enough: while it sits on the page, the one in the corner rests.
+      cat: () => rest(dock.win, !!data.on && dock.shown),
+      "papers.together": () => takeTogether(dock),
       settings: () => openSettings(data.section),
       copy: () => Zotero.Utilities.Internal.copyTextToClipboard(data.text),
       link: () => followLink(dock, data),
@@ -478,12 +638,13 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       "note.image.save": () => saveImage(data),
     };
     if (!Object.hasOwn(handlers, type)) throw new Error("Unknown request " + type);
-    return handlers[type]();
+    return handlers[type](data);
   }
 
   async function followLink(dock, { href, text }) {
     const own = linkTo(dock.item);
-    const page = href.match(/^#page=(\d+)$/)?.[1] || (href.startsWith(own) && href.match(/[?&]page=(\d+)/)?.[1]);
+    const page = href.match(/^#page=(\d+)$/)?.[1] || (own && href.startsWith(own) && href.match(/[?&]page=(\d+)/)?.[1]);
+    if (page && !dock.reader) return dock.item.isFileAttachment() ? Zotero.Reader.open(dock.item.id, { pageIndex: Number(page) - 1 }) : undefined;
     if (page) return goTo(dock.reader, Number(page) - 1, text);
     if (/^zotero:/i.test(href)) return dock.win.ZoteroPane.loadURI(href);
     if (/^https?:/i.test(href)) Zotero.launchURL(href);
@@ -653,7 +814,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     answers.set(chat, state);
     notice("ask", "ask");
     const tell = (type, data) => {
-      for (const dock of docks.values()) if (dock.reader && !Cu.isDeadWrapper(dock.win)) send(dock, type, { chat, ...data });
+      for (const dock of docks.values()) if (dock.key && !Cu.isDeadWrapper(dock.win)) send(dock, type, { chat, ...data });
     };
     let failed = "";
     let kind = "";
@@ -782,9 +943,8 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     button.append(popup.lineIcon(doc, CAT));
     more.append(popup.lineIcon(doc, "M7 8.5l3 3 3-3"));
     more.title = say("Reader Kit：设置和插件", "Reader Kit: settings and plugins");
-    // Without chat and notes the cat still leads to the settings.
-    const usesColumn = () => isOn("chat") || isOn("notes");
-    button.addEventListener("click", () => run(() => (usesColumn() ? toggle(reader) : openSettings())));
+    // Without anything in the column the cat still leads to the settings.
+    button.addEventListener("click", () => run(() => (usesColumn() ? toggle({ reader }) : openSettings())));
     more.addEventListener("click", () => run(() => showMenu(reader, bar, more)));
     bar.append(button, more);
     append(bar);
@@ -793,9 +953,8 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
   }
 
   function drawButton(reader, button) {
-    const usesColumn = isOn("chat") || isOn("notes");
-    button.title = usesColumn ? say("对话和笔记", "Chat and notes") : say("Reader Kit 设置", "Reader Kit settings");
-    button.classList.toggle("active", usesColumn && isOpen());
+    button.title = usesColumn() ? say("文献、对话和笔记", "Paper, chat and notes") : say("Reader Kit 设置", "Reader Kit settings");
+    button.classList.toggle("active", usesColumn() && isOpen());
     button.parentElement.style.display = isOn("enabled") ? "" : "none";
     button.classList.toggle("news", !!news);
   }
@@ -813,6 +972,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
         line();
       }
       const start = panel.childNodes.length;
+      if (isOn("library")) add(say("文献信息", "Paper"), () => show(reader, "show", { tab: "paper" }));
       if (isOn("chat")) add(say("对话", "Chat"), () => show(reader, "show", { tab: "chat" }));
       if (isOn("notes")) add(say("笔记", "Notes"), () => show(reader, "show", { tab: "notes" }));
       if (panel.childNodes.length > start) line();
@@ -856,7 +1016,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
     isBusy: () => answers.size > 0,
     // What is being typed goes into its note before the plugin is replaced.
     async saveNotes() {
-      for (const dock of docks.values()) if (dock.reader && !Cu.isDeadWrapper(dock.win)) send(dock, "save");
+      for (const dock of docks.values()) if (dock.key && !Cu.isDeadWrapper(dock.win)) send(dock, "save");
       await Zotero.Promise.delay(600);
     },
     showNews(version) {
@@ -872,12 +1032,18 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       for (const dock of docks.values()) {
         run(async () => {
           await sync(dock);
-          if (dock.reader && dock.shown) send(dock, "features", { chat: isOn("chat"), notes: isOn("notes") });
+          if (dock.key && dock.shown) send(dock, "features", features());
+          tellPage(dock);
         });
       }
     },
     modelsChanged() {
-      for (const dock of docks.values()) if (dock.reader) run(() => send(dock, "models"));
+      for (const dock of docks.values()) if (dock.key) run(() => send(dock, "models"));
+    },
+    // Something in the library is no longer as the page shows it.
+    libraryChanged(win) {
+      const dock = docks.get(win);
+      if (dock) run(() => tellPage(dock));
     },
     startup() {
       // Like the reader of Zotero, the page has an address without any rights.
@@ -892,7 +1058,7 @@ function createSidebar({ rootURI, papers, choosePages, pageList, services, confi
       const onItem = {
         notify: async (event, type, ids) => {
           for (const dock of docks.values()) {
-            if (!dock.reader || !dock.shown) continue;
+            if (!dock.item || !dock.shown) continue;
             if (event === "modify" && ids.includes(dock.noteID)) {
               const note = Zotero.Items.get(dock.noteID);
               if (note && !note.deleted && textOf(note) !== known.get(note.id)) {

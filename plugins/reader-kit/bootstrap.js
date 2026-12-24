@@ -13,6 +13,7 @@ const features = [
   "imageZoom",
   "wordSpacing",
   "translation",
+  "library",
   "chat",
   "notes",
   "citations",
@@ -23,13 +24,13 @@ const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
 const APP_SHUTDOWN = 2;
 const SETTINGS = "chrome://reader-kit/content/settings/window.html";
 // Everything else that can be set. A reset clears these as well.
-const options = ["translateWith", "language", "translationSize", "sidebarWidth", "chatModel", "chatEffort", "chatScope", "chatLanguage", "chatDetail", "chatInstructions", "chatFollow", "chatDrawing", "petSize", "petCoat", "petPlays", "petTalks", "petSleep", "petPlace", "updateMode"];
+const options = ["translateWith", "language", "translationSize", "sidebarWidth", "chatModel", "chatEffort", "chatScope", "chatLanguage", "chatDetail", "chatInstructions", "chatFollow", "chatDrawing", "petSize", "petCoat", "petPlays", "petTalks", "petSleep", "petPlace", "libraryPanel", "autoReading", "libraryColumns", "updateMode"];
 const texts = "reader-kit.ftl";
 const readers = new Map();
 const views = new Map();
 const problems = new Map(); // feature -> its last error, for the settings page
 let assets = {}; // the scripts, loaded anew at every start
-let translator, sidebar, resume, pet, updater, config, AddonManager;
+let translator, library, sidebar, resume, pet, updater, config, AddonManager;
 let chromePages = null;
 let hasSpacingPlugin = false;
 let observers = [];
@@ -121,8 +122,14 @@ function onSettingsChange() {
     translator.prune();
     showButtons();
   });
+  guard("library", showColumns);
   guard("chat", () => sidebar.refresh());
   guard("pet", () => pet.refresh());
+}
+
+function showColumns() {
+  if (isOn("library") && config.get("libraryColumns") !== false) library.addColumns();
+  else library.removeColumns();
 }
 
 function showButtons() {
@@ -178,6 +185,7 @@ async function track(reader) {
     addMissingButtons(reader);
     scan(reader);
     resume.open(reader).catch((e) => guard("resume", () => { throw e; }));
+    library.opened(reader).catch((e) => guard("library", () => { throw e; }));
   } catch (e) {
     readers.delete(reader);
     if (active) Zotero.logError(e);
@@ -245,7 +253,7 @@ async function startup({ rootURI, version }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "marks", "library", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   assets.cat = load("assets/panel/cat.js");
   assets.motion = load("assets/panel/motion.js");
@@ -277,9 +285,22 @@ async function startup({ rootURI, version }) {
     notice: (...what) => pet?.notice(...what),
     problem: (e) => guard("translation", () => { throw e; }),
   });
+  const papers = assets.paper.createPapers({ plan: cleanup.plan, segments, pageText: spacing.pageText, missingSpaces: spacing.missingSpaces });
+  library = assets.library.createLibrary({
+    marks: assets.marks,
+    store,
+    get: config.get,
+    set: config.set,
+    papers,
+    translate: assets.translate.createTextTranslator({ services, translators: assets.translators, store, config }),
+    isOn,
+    changed: (win) => sidebar.libraryChanged(win),
+    problem: (e) => guard("library", () => { throw e; }),
+  });
   sidebar = assets.sidebar.createSidebar({
     rootURI,
-    papers: assets.paper.createPapers({ plan: cleanup.plan, segments, pageText: spacing.pageText, missingSpaces: spacing.missingSpaces }),
+    papers,
+    library,
     choosePages: assets.paper.choosePages,
     pageList: assets.paper.pageList,
     services,
@@ -292,6 +313,7 @@ async function startup({ rootURI, version }) {
     explain: assets.translate.explain,
     notice: (...what) => pet?.notice(...what),
     moved: (win) => pet?.follow(win),
+    rest: (win, on) => pet?.rest(win, on),
     isOn,
     problem: (e) => guard("chat", () => { throw e; }),
   });
@@ -335,6 +357,8 @@ async function startup({ rootURI, version }) {
     openSettings,
     resetSettings() {
       for (const name of [...features, ...options]) Zotero.Prefs.clear(branch + name, true);
+      library.forget();
+      showColumns();
       pet.restyle();
       sidebar.refresh();
       sidebar.modelsChanged();
@@ -353,6 +377,7 @@ async function startup({ rootURI, version }) {
       sidebar.modelsChanged();
     },
     sidebarChanged: () => sidebar.refresh(),
+    libraryChanged: () => guard("library", () => (library.forget(), showColumns(), sidebar.refresh())),
     explain: (e, name) => assets.translate.explain(e, name),
     readSharedTerms: async () => translator.writeTerms(await store.readTerms("")),
     saveSharedTerms: (lines) => translator.setSharedTerms(translator.parseTerms(lines)),
@@ -390,6 +415,10 @@ async function startup({ rootURI, version }) {
   if (!active) return;
   await checkSpacingPlugin().catch(Zotero.logError);
   if (!active) return;
+  guard("library", () => {
+    library.start();
+    showColumns();
+  });
   guard("chat", () => sidebar.startup());
   guard("pet", () => pet.refresh());
   updater.start().catch((e) => guard("updates", () => { throw e; }));
@@ -422,6 +451,7 @@ function shutdown(data, reason) {
   for (const view of [...views.keys()]) release(view);
   guard("translation", () => translator.shutdown());
   guard("chat", () => sidebar.shutdown());
+  guard("library", () => library.stop());
   guard("pet", () => pet.shutdown());
   // The next version brings its own styles into papers that stay open. What is
   // still fading out goes at once.

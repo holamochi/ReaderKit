@@ -97,7 +97,7 @@ function createPapers({ plan, segments, pageText, missingSpaces }) {
       paper = { paragraphs: readParagraphs(structure, segments.buildSegments(structure, targets), segments, targets, gapsOf), isReviewCopy: targets.count > 0, spaced: !!gapsOf };
     } else {
       // Books and web pages, or a PDF without structure: the text Zotero has indexed.
-      const text = await item.attachmentText;
+      const text = item.isAttachment() ? await item.attachmentText : "";
       paper = { paragraphs: text ? [{ page: 0, text, reference: false }] : [], isReviewCopy: false, spaced: true };
     }
     cache.set(item.id, paper);
