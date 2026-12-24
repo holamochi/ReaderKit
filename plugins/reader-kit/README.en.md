@@ -2,7 +2,7 @@
 
 **One plugin for reading papers in Zotero: an overview of what you have read, translations below each paragraph, questions about the paper, notes while you read, and a Reading Mode that is clean and easy to read.**
 
-[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
+[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.webp">
@@ -40,6 +40,11 @@ Google Translate is used through the public interface of its web page, which com
 ## The library panel
 
 Click the cat at the top right of the library. The panel lies on Zotero's item pane, which is there again after another click.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/library-dark.webp">
+  <img alt="The panel beside the library: a bar with 8 papers read, 4 being read and 4 unread, then ratings, tags and the progress of the subcollections" src="docs/library.webp">
+</picture>
 
 **With nothing selected** it shows how much is read. The cat sits where the read papers end. Click a status, a rating or a tag to narrow down the list of Zotero. Choices can be combined, and the words in the search field count as well.
 
@@ -127,7 +132,7 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 
 ## The cat
 
-A cat lives in the corner of the window. It reads along, turns pages while you wait for an answer or a translation, celebrates when it is there, and naps when nothing happens. Fast asleep it stops moving to save power. It keeps its place when the sidebar opens, and sits on top of the buttons there so that none is covered. Click to pet it, drag it anywhere, double-click to send it back, right-click to ask or to hide it. Its size, its coat, how lively and talkative it is and when it falls asleep can be set.
+A cat lives in the corner of the window. It reads along, turns pages while you wait for an answer or a translation, celebrates when it is there, and naps when nothing happens. Fast asleep it stops moving to save power. It keeps its place when the sidebar opens, and sits on top of the buttons at its foot. What it covers elsewhere in the panel comes out when you scroll a little. Click to pet it, drag it anywhere, double-click to send it back, right-click to ask or to hide it. Its size, its coat, how lively and talkative it is and when it falls asleep can be set.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.webp">

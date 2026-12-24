@@ -1,0 +1,14 @@
+{
+  "zh": [
+    "文库右上角多了小猫按钮：看看读了多少，按状态、星级和标签筛选，多层文件夹也能用",
+    "给论文标状态、打星、写批注，还能自己加属性，都会跟着 Zotero 同步",
+    "打开论文 10 秒后会自动标成在读，不需要可以在设置里关掉",
+    "笔记可以导入和导出 Markdown，图片一起带上"
+  ],
+  "en": [
+    "A cat at the top right of the library: see what you have read, filter by status, stars and tags, also in nested collections",
+    "Give papers a status, stars, remarks and properties of your own, synced by Zotero",
+    "A paper that is open for 10 seconds is marked as being read. This can be switched off in the settings",
+    "Import notes from Markdown and export them, with their images"
+  ]
+}

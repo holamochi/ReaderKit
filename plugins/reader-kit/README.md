@@ -2,7 +2,7 @@
 
 **在 Zotero 里读论文，装这一个就够：整理文献和阅读进度、逐段对照翻译、针对论文提问、边读边记笔记，并让阅读模式干净好读。**
 
-[官网](https://zotero.guzilab.com) · [下载安装包](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.2.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [仓库首页](../../README.md)
+[官网](https://zotero.guzilab.com) · [下载安装包](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [仓库首页](../../README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.zh-CN.webp">
@@ -40,6 +40,11 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 ## 文献面板
 
 在文库页点右上角的小猫，面板会盖在 Zotero 的信息栏上，再点一下收起，原来的信息栏一直都在。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/library-dark.zh-CN.webp">
+  <img alt="文库右侧的面板：一条进度条，已读 8 篇、在读 4 篇、未读 4 篇，下面是评级、标签和子文件夹的进度" src="docs/library.zh-CN.webp">
+</picture>
 
 **没有选中文献时是总览。** 一条进度条告诉你读完了多少，小猫坐在读完的位置。点状态、星级或标签就能筛选，可以叠加，左边的列表跟着变，搜索框里的词也一起算。
 
@@ -127,7 +132,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 ## 小猫
 
-窗口右下角住着一只小猫。它陪你看书，等回答和翻译时会翻书，完成了会庆祝，没事就打瞌睡，睡熟后停下动画，不耗电。打开侧边栏时它不会挪位置，底部有按钮时就坐到按钮上面，不挡着你点。点一下摸摸它，按住可以拖走，双击回到角落，右键可以提问或隐藏。大小、花色（橘、灰、黑、白）、爱不爱动、说不说话、多久睡觉，都能在设置里调。
+窗口右下角住着一只小猫。它陪你看书，等回答和翻译时会翻书，完成了会庆祝，没事就打瞌睡，睡熟后停下动画，不耗电。打开侧边栏时它不会挪位置，底部有按钮时就坐到按钮上面。它挡住了面板里的内容时，往下滚一点就能露出来。点一下摸摸它，按住可以拖走，双击回到角落，右键可以提问或隐藏。大小、花色（橘、灰、黑、白）、爱不爱动、说不说话、多久睡觉，都能在设置里调。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.zh-CN.webp">

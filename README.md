@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://zotero.guzilab.com">官网</a> ·
-  <a href="https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.2.0/reader-kit.xpi">下载 0.2.0</a> ·
+  <a href="https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi">下载 0.3.0</a> ·
   <a href="plugins/reader-kit/README.md">使用说明</a> ·
   <a href="plugins/reader-kit/CHANGELOG.md">更新记录</a> ·
   <a href="https://github.com/holamochi/ReaderKit/issues">反馈问题</a> ·
@@ -25,15 +25,21 @@
 
 - **对照翻译**：译文出现在每段原文下面，往下读时自动接着翻译。默认用 Google 翻译，不用密钥，也可以沿用 Translate for Zotero 的设置，或者换成大模型。
 - **论文问答**：在论文旁边提问，回答标出页码，点一下就跳过去。可以用 DeepSeek、通义、Kimi、OpenAI、Claude 等服务，也可以用你电脑上的 Codex、Claude Code 或 Ollama。
-- **阅读笔记**：边读边记，保存成普通的 Zotero 笔记，能带上原文和页码。
+- **文献面板**：哪些读完了、哪些读到一半，一眼看清。给论文标状态、打星、写批注，按标签和文件夹筛选，都跟着 Zotero 同步。
+- **阅读笔记**：边读边记，保存成普通的 Zotero 笔记，能带上原文和页码，也能导入和导出 Markdown。
 - **干净的阅读模式**：隐藏审阅稿的行号，接回断开的段落，补上丢失的空格，点图片可以放大。
 - **一只小猫**：住在窗口右下角，陪你看书，回答好了会告诉你。
 
 每一项都可以单独关掉。完整用法和已知限制见[使用说明](plugins/reader-kit/README.md)。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="plugins/reader-kit/docs/library-dark.zh-CN.webp">
+  <img alt="文库右侧的面板：一条进度条，已读 8 篇、在读 4 篇、未读 4 篇，下面是评级、标签和子文件夹的进度" src="plugins/reader-kit/docs/library.zh-CN.webp">
+</picture>
+
 ## 安装
 
-1. [下载 reader-kit.xpi](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.2.0/reader-kit.xpi)，保留原扩展名。
+1. [下载 reader-kit.xpi](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi)，保留原扩展名。
 2. 打开 Zotero 桌面版，进入「工具 → 插件」，点击右上角的齿轮，选择「从文件安装插件…」。
 3. 选择刚下载的文件，然后打开一篇 PDF，点工具栏上的翻译按钮或小猫就能开始。
 
