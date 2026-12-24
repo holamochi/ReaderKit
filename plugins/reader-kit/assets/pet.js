@@ -57,17 +57,21 @@ function moodOf({ dragged, happyUntil = 0, worriedUntil = 0, joyUntil = 0, busy,
   return act || (onPaper ? "read" : "sit");
 }
 
-// The corner, or the place it was dragged to as a share of the room.
-function placeOfPet({ width, height, taken = 0, place, size = PET_DEFAULTS.size }) {
+// The corner of the window, or the place it was dragged to as a share of the
+// room. The corner stays the same whether the column is open or not. Only where
+// the column has buttons at its foot does the cat sit on top of them: `panel` is
+// the width of the column and `floor` the height of the buttons.
+function placeOfPet({ width, height, panel = 0, floor = 0, place, size = PET_DEFAULTS.size }) {
   const own = { width: GRID.width * size, height: GRID.height * size };
   const left = 10;
-  const right = Math.max(left, width - own.width - 14 - taken);
   const top = 70;
   const bottom = Math.max(top, height - own.height - 16);
-  if (!place) return { x: right, y: bottom };
   const most = Math.max(left, width - own.width - 10);
   const within = (v) => Math.min(1, Math.max(0, Number(v) || 0));
-  return { x: Math.round(left + within(place.x) * (most - left)), y: Math.round(top + within(place.y) * (bottom - top)) };
+  const x = place ? Math.round(left + within(place.x) * (most - left)) : Math.max(left, width - own.width - 14);
+  const y = place ? Math.round(top + within(place.y) * (bottom - top)) : bottom;
+  const isAbove = panel && x + own.width > width - panel;
+  return { x, y: isAbove ? Math.max(top, Math.min(y, height - own.height - Math.max(16, floor))) : y };
 }
 
 function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, problem }) {
@@ -165,13 +169,11 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
     else pet.box.remove();
   }
 
-  // Beside the column with the chat, not on top of it. When that changes, it
-  // slides to its new place, together with the column.
   function place(pet, slides = true) {
     if (pet.drag) return;
     const dock = pet.win.document.getElementById("reader-kit-dock");
     const old = pet.box.style.left ? pet.box.getBoundingClientRect() : null;
-    const { x, y } = placeOfPet({ width: pet.win.innerWidth, height: pet.win.innerHeight, taken: dock?.dataset.open === "true" ? dock.getBoundingClientRect().width : 0, place: readPlace(), size: size() });
+    const { x, y } = placeOfPet({ width: pet.win.innerWidth, height: pet.win.innerHeight, panel: dock?.dataset.open === "true" ? dock.getBoundingClientRect().width : 0, floor: pet.floor || 0, place: readPlace(), size: size() });
     if (parseFloat(pet.box.style.left) === x && parseFloat(pet.box.style.top) === y) return;
     pet.box.style.left = x + "px";
     pet.box.style.top = y + "px";
@@ -391,11 +393,15 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
       const on = isOn("pet");
       for (const win of Zotero.getMainWindows()) on ? add(win) : remove(win, true);
     },
-    // The column beside it comes or goes.
-    follow(win) {
+    // The column comes or goes, or has something to click at its foot.
+    follow(win, floor = 0) {
       const pet = pets.get(win);
-      if (pet) run(() => place(pet));
+      if (!pet) return;
+      pet.floor = floor;
+      run(() => place(pet));
     },
+    // The height that it needs, so that the page can leave room.
+    room: () => (isOn("pet") ? extent().height : 0),
     // Away while there is a cat on the page of the column.
     rest(win, on) {
       const pet = pets.get(win);

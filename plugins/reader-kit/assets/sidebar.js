@@ -13,7 +13,7 @@ const dockCss = `#reader-kit-dock{position:relative;box-sizing:border-box;displa
 #reader-kit-dock[hidden]{display:none}
 #reader-kit-dock:is(.over,.beside){z-index:3}
 #reader-kit-dock.over .edge{display:none}
-#reader-kit-button{list-style-image:url(chrome://reader-kit/content/cat.svg)}
+#reader-kit-button{list-style-image:url(chrome://reader-kit/content/cat.svg);fill:currentColor;-moz-context-properties:fill,fill-opacity}
 #reader-kit-button[aria-pressed=true]{background:color-mix(in srgb,var(--accent-blue,#4072e5) 16%,transparent);fill:var(--accent-blue,#4072e5);color:var(--accent-blue,#4072e5)}
 #reader-kit-dock.sliding{z-index:3;box-shadow:0 0 24px #0003}
 #reader-kit-dock iframe{flex:1;min-width:0;border:0}
@@ -42,7 +42,7 @@ const DETAIL = { short: "Answer in a few sentences.", long: "Explain in detail, 
 // How much of a paper fits, in characters. Models on this computer have less room.
 const LIMIT = { online: 260000, local: 24000 };
 
-function createSidebar({ rootURI, papers, library, choosePages, pageList, services, config, store, tools, popup, motion, openSettings, explain, notice, moved, rest, isOn, problem }) {
+function createSidebar({ rootURI, papers, library, choosePages, pageList, services, config, store, tools, popup, motion, openSettings, explain, notice, moved, petRoom, rest, isOn, problem }) {
   const docks = new Map(); // main window -> dock
   const answers = new Map(); // chat id -> { job, text }
   const buttons = new Map(); // reader -> toolbar button
@@ -82,7 +82,7 @@ function createSidebar({ rootURI, papers, library, choosePages, pageList, servic
     box.append(style, frame, edge);
     doc.getElementById("appcontent").after(box);
     // `shown` is what the reader wants, also while the column is still moving.
-    const dock = { win, box, frame, edge, reader: null, items: [], place: "", key: "", turn: 0, ready: null, shown: false, slide: null };
+    const dock = { win, box, frame, edge, reader: null, items: [], place: "", key: "", turn: 0, floor: 0, ready: null, shown: false, slide: null };
     box.hidden = true;
     docks.set(win, dock);
     dock.onResize = (e) => {
@@ -318,7 +318,7 @@ function createSidebar({ rootURI, papers, library, choosePages, pageList, servic
       dock.box.hidden = !on;
       if (moving && on) motion.arrive(dock.box);
     }
-    moved(dock.win);
+    moved(dock.win, on ? dock.floor : 0);
   }
 
   function startResize(dock, edge, event) {
@@ -438,7 +438,7 @@ function createSidebar({ rootURI, papers, library, choosePages, pageList, servic
     tellScene(dock);
   }
 
-  const features = () => ({ chat: isOn("chat"), notes: isOn("notes"), library: isOn("library") });
+  const features = () => ({ chat: isOn("chat"), notes: isOn("notes"), library: isOn("library"), pet: petRoom() });
   const paperIn = ({ item, paper }) => item && { id: item.id, title: paper.getDisplayTitle(), link: linkTo(item) };
   function tellScene(dock) {
     send(dock, "features", features());
@@ -611,6 +611,11 @@ function createSidebar({ rootURI, papers, library, choosePages, pageList, servic
       tab: () => dock.place === "reader" && config.set("sidebarTab", data.tab),
       // One cat is enough: while it sits on the page, the one in the corner rests.
       cat: () => rest(dock.win, !!data.on && dock.shown),
+      // How high the buttons at the foot of the page reach.
+      floor: () => {
+        dock.floor = Math.max(0, Number(data.height) || 0);
+        if (dock.shown) moved(dock.win, dock.floor);
+      },
       "papers.together": () => takeTogether(dock),
       settings: () => openSettings(data.section),
       copy: () => Zotero.Utilities.Internal.copyTextToClipboard(data.text),

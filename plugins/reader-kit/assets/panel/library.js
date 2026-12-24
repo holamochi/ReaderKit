@@ -75,19 +75,24 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
 
   // ---- the line above the end of the page ----
   const AWAY = "translateY(14px) scale(0.97)";
+  function putAway() {
+    reveal(bar, false, AWAY);
+    tell.floor();
+  }
   function pill(words, label, action, stays = false) {
     clearTimeout(pillTimer);
     isFound = false;
     bar.replaceChildren(make("span", { textContent: words, title: words }), ...(label ? [makePush(label, () => (hush(), action()))] : []));
     bar.classList.toggle("plain", !label);
     reveal(bar, true, AWAY);
+    tell.floor();
     pillStays = Date.now() + 1500;
     if (!stays) pillTimer = setTimeout(hush, 6000);
   }
   function hush() {
     clearTimeout(pillTimer);
     isFound = false;
-    reveal(bar, false, AWAY);
+    putAway();
     if (view === "overview") showFound();
   }
   const undo = async () => {
@@ -97,7 +102,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
   function showFound() {
     const isChosen = Object.values(info.filters).some((f) => (Array.isArray(f) ? f.length : f));
     badge(isChosen);
-    if (!isChosen) return void (isFound && ((isFound = false), reveal(bar, false, AWAY)));
+    if (!isChosen) return void (isFound && ((isFound = false), putAway()));
     const words = say(`显示 ${info.shown} 篇，共 ${info.total} 篇`, `${info.shown} of ${info.total} papers`);
     if (isFound) return void (bar.firstChild.textContent = words);
     if (isShown(bar) && !isFound) return;
@@ -1031,7 +1036,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     clearTimeout(pillTimer);
     isFound = false;
     if (Date.now() < pillStays && kind !== "overview") pillTimer = setTimeout(hush, 6000);
-    else if (kind !== "overview" && isShown(bar)) reveal(bar, false, AWAY);
+    else if (kind !== "overview" && isShown(bar)) putAway();
     view = kind;
     info = next;
     if ("filtered" in next) badge(next.filtered);
@@ -1083,7 +1088,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
       turn++;
       view = "";
       delete document.documentElement.dataset.library;
-      reveal(bar, false, AWAY);
+      putAway();
       call("cat", { on: false });
     },
     isArranging: () => view === "arrange",

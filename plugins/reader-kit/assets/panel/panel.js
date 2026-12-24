@@ -44,6 +44,7 @@ const libraryPage = createLibraryPage({
   arrange: $("arrange"),
   badge: (isOn) => tabButton("overview").classList.toggle("filtered", isOn),
   tell: {
+    floor: () => tellFloor(),
     inReader: () => place === "reader",
     canAsk: () => !tabButton("chat").hidden,
     // The chosen papers in one chat, the first as the one that is asked about.
@@ -56,6 +57,18 @@ const libraryPage = createLibraryPage({
     },
   },
 });
+
+// The cat of the window sits in its lower right corner, which is that of this
+// page. It has to know how high the things reach that can be clicked there.
+let floor = 0;
+function tellFloor() {
+  const height = tab === "chat" ? $("chat").clientHeight - $("prompts").offsetTop : tab !== "notes" && isShown($("pill")) ? $("pill").offsetHeight + 14 : 0;
+  if (height === floor) return;
+  floor = height;
+  call("floor", { height });
+}
+const footWatch = new ResizeObserver(() => tellFloor());
+for (const id of ["prompts", "composer", "chat"]) footWatch.observe($(id));
 
 // The tabs lie side by side, and come and go that way.
 function showTab(name) {
@@ -73,6 +86,7 @@ function showTab(name) {
     libraryPage.hide();
     if (unread) run(readPaper);
   }
+  tellFloor();
   if (old === chosen) return;
   glide(old, chosen);
   if (!isNew) return;
@@ -842,7 +856,9 @@ window.addEventListener("blur", () => run(saveNote));
 
 // ---- from the plugin ----
 const events = {
-  features: ({ chat, notes, library }) => {
+  features: ({ chat, notes, library, pet = 0 }) => {
+    // The last lines can be scrolled out from under the cat.
+    document.documentElement.style.setProperty("--cat-room", pet + "px");
     const isOn = { overview: library && place === "library", paper: library, chat, notes };
     for (const name of TABS) tabButton(name).hidden = !isOn[name];
     if (!isOn[tab]) showTab(TABS.find((name) => name !== "overview" && isOn[name]) || tab);

@@ -16,6 +16,8 @@ The library:
 
 The sidebar has a page about the paper as well, and chat and notes work in the library without opening a paper.
 
+The cat stays in its corner when the sidebar opens. It sits on top of the buttons there, so none of them is covered.
+
 ## 0.2.0 · 2026-12-23
 
 Translation and chat:

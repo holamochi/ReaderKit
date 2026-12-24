@@ -125,7 +125,7 @@ Review copies (ACL, ICLR, bioRxiv and others) often number every line in the mar
 
 ## The cat
 
-A cat lives in the corner of the window. It reads along, turns pages while you wait for an answer or a translation, celebrates when it is there, and naps when nothing happens. Fast asleep it stops moving to save power. Click to pet it, drag it anywhere, double-click to send it back, right-click to ask or to hide it. Its size, its coat, how lively and talkative it is and when it falls asleep can be set.
+A cat lives in the corner of the window. It reads along, turns pages while you wait for an answer or a translation, celebrates when it is there, and naps when nothing happens. Fast asleep it stops moving to save power. It keeps its place when the sidebar opens, and sits on top of the buttons there so that none is covered. Click to pet it, drag it anywhere, double-click to send it back, right-click to ask or to hide it. Its size, its coat, how lively and talkative it is and when it falls asleep can be set.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.webp">

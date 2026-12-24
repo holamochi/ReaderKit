@@ -169,7 +169,7 @@ header .tool {
 #log {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 14px 16px;
+  padding: 12px 14px calc(16px + var(--cat-room, 0px));
   mask-image: linear-gradient(transparent, #000 12px calc(100% - 16px), transparent);
 }
 .message {

@@ -99,10 +99,14 @@ test("the cat does the most important thing", () => {
   assert.equal(mood({ activeAt: now - 100000, busy: true }), "think");
   assert.equal(mood({ activeAt: 0, sleepAfter: 0 }), "sit");
   assert.equal(mood({ dragged: true, happyUntil: now + 1 }), "carried");
-  // Beside the column, inside every window, back where it was put.
+  // In the corner whether the column is open or not, inside every window, back where it was put.
   const corner = P.placeOfPet({ width: 1400, height: 900 });
   assert.deepEqual(corner, { x: 1400 - 4 * P.GRID.width - 14, y: 900 - 4 * P.GRID.height - 16 });
-  assert.equal(P.placeOfPet({ width: 1400, height: 900, taken: 380 }).x, corner.x - 380);
+  assert.deepEqual(P.placeOfPet({ width: 1400, height: 900, panel: 380 }), corner);
+  // On top of the buttons at the foot of the column, but only above the column.
+  assert.deepEqual(P.placeOfPet({ width: 1400, height: 900, panel: 380, floor: 140 }), { x: corner.x, y: 900 - 4 * P.GRID.height - 140 });
+  assert.equal(P.placeOfPet({ width: 1400, height: 900, panel: 380, floor: 140, place: { x: 0.2, y: 1 } }).y, corner.y);
+  assert.equal(P.placeOfPet({ width: 1400, height: 900, floor: 140 }).y, corner.y);
   assert.deepEqual(P.placeOfPet({ width: 200, height: 120, place: { x: 5, y: "?" } }), { x: 200 - 4 * P.GRID.width - 10, y: 70 });
   assert.equal(P.placeOfPet({ width: 1400, height: 900, size: 8 }).x, corner.x - 4 * P.GRID.width);
   const cat = new Function(read("cat.js") + ";return {CAT_POSES}")();
