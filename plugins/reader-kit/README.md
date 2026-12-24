@@ -52,6 +52,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 - **自定义**：点滑杆图标，可以拖动排序、隐藏不想看的，或者新建单选、多选、星级和文字，选项和颜色都自己定。
 - **未读不用标**：没有标记就算未读。打开论文 10 秒后自动变成在读，可以在设置里关掉。读完由你自己点。
 - **列表里多两列**：状态和评级，可以排序，也可以隐藏。
+- **单独的 PDF**：没有条目的 PDF 也显示标题、作者、单位、出版、年份、DOI 和摘要，这些是在本机从 PDF 首页读的，不联网。核对后点「存成条目」，或者直接改其中一项，插件就为它建好条目，可以撤销。选中几个能一起存。匿名投稿会写明没有作者。读出来的内容可能有错，所以不会自动存。
 - **第一单位**：Zotero 没有这个字段。空着时可以点「查一下」，先按 DOI 问 [OpenAlex](https://openalex.org)，没有结果就在 PDF 首页里找。
 
 状态、评级和自建的内容写在文献的「其他」字段里，一行一个，例如 `rk.rating: 4/5`。它们会随 Zotero 同步，在另一台装了 Reader Kit 的电脑上也能看到，卸载插件后还在。状态用的是 `Read_Status`，和 [Zotero Reading List](https://github.com/Dominic-DallOsto/zotero-reading-list) 的写法一样。属性的顺序和颜色只存在这台电脑上。没有条目的单独 PDF 没有「其他」字段，这些内容写在文件自己的附注里，同样会同步，以后检索到文献信息时自动移到条目里。
@@ -152,7 +153,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 - 支持桌面版 Zotero 10.0.11 及之后的 10.0.x 版本，依赖阅读器内部接口。在 macOS 的 10.0.11 上实测，Windows 和 Linux 没有测试过。
 - 阅读模式的功能只作用于 PDF。普通 PDF 视图、全文索引、左侧大纲和已经保存的批注文字不变，朗读仍可能读出行号。
-- 文献面板在回收站、重复条目和订阅里，以及选中笔记时会让开，露出 Zotero 自己的信息栏。没有条目的单独 PDF 也能标状态和评级，但没有作者、年份这些，要先检索文献信息。
+- 文献面板在回收站、重复条目和订阅里，以及选中笔记时会让开，露出 Zotero 自己的信息栏。
 - 侧边栏只出现在主窗口的标签页里，单独窗口中打开的论文没有。
 - 分屏时，翻译按钮作用于最后点过的那一侧，可以一边看原文、一边看译文。
 - 扫描版 PDF 没有文字，不能翻译和提问。文字层是乱码的 PDF 也无法翻译，插件会直接提示。
@@ -181,7 +182,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | 阅读模式 | `cleanup.js`、`spacing.js`、`zoom.js`、`citations.js`、`resume.js` |
 | 翻译 | `segments.js` 取出干净的段落，`translate.js` 负责任务和显示，`translators.js` 是不用密钥的翻译方式 |
 | 服务 | `services.js` 在线接口，`local.js` 本机程序，`config.js` 设置，`store.js` 数据库和密钥 |
-| 文献面板 | `marks.js` 读写「其他」字段和计数，`library.js` 连接 Zotero 的文库和列表，`panel/library.js` 画页面 |
+| 文献面板 | `marks.js` 读写「其他」字段和计数，`firstpage.js` 从 PDF 首页读标题和作者，`library.js` 连接 Zotero 的文库和列表，`panel/library.js` 画页面 |
 | 侧边栏 | `sidebar.js` 和 `paper.js` 在插件里运行，`panel/` 是没有特权的网页 |
 | 设置和管理 | `settings/` 是设置窗口，`plugins.js` 管理插件，`popup.js` 是工具栏的弹出菜单 |
 | 更新 | `updates.js` 检查、验证和安装，签名用 [scripts/sign-update.mjs](../../scripts/sign-update.mjs) |

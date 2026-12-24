@@ -626,6 +626,11 @@ h2 + .place {
 .hint p {
   margin: 0 0 8px;
 }
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .text-value.fixed:hover {
   background: none;
 }

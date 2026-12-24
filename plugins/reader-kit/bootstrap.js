@@ -253,7 +253,7 @@ async function startup({ rootURI, version }) {
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "marks", "library", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "marks", "firstpage", "library", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   assets.cat = load("assets/panel/cat.js");
   assets.motion = load("assets/panel/motion.js");
@@ -288,6 +288,7 @@ async function startup({ rootURI, version }) {
   const papers = assets.paper.createPapers({ plan: cleanup.plan, segments, pageText: spacing.pageText, missingSpaces: spacing.missingSpaces });
   library = assets.library.createLibrary({
     marks: assets.marks,
+    firstpage: assets.firstpage,
     store,
     get: config.get,
     set: config.set,

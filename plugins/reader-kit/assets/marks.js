@@ -140,20 +140,3 @@ function commonValue(papers, { id, type }) {
   const same = all.every((v) => v === all[0]);
   return { same, value: same ? all[0] ?? null : null };
 }
-
-// ---- the first author's institution ----
-const PLACE = /\b(Universit\w*|Institut\w*|Laborator\w*|Labs?|College|School|Academy|Hospital|Research|Polytechnic\w*|ETH|EPFL|MIT|CNRS|Inria|Google|DeepMind|Microsoft|Meta|OpenAI|Anthropic|Inc|Ltd|Corporation)\b|大学|学院|研究所|研究院|实验室|医院|公司/i;
-// Looks for it in the paragraphs before the abstract. The first one belongs to
-// the first author in nearly all layouts.
-function findAffiliation(paragraphs) {
-  const end = paragraphs.findIndex((p) => p.page > 0 || /^(abstract|summary|摘\s*要)\b/i.test(p.text) || p.text.length > 700);
-  for (const { text } of paragraphs.slice(1, end < 0 ? 12 : Math.min(end, 24))) {
-    const plain = text.replace(/<su[bp]>[^<]*<\/su[bp]>/g, "\n").replace(/<[^>]+>/g, "").replace(/\S+@\S+/g, "\n");
-    for (const part of plain.split(/[\n;；•∗*†‡§]+/)) {
-      const pieces = part.split(/[,，]\s*/).map((s) => s.replace(/^[\d\s]+/, "").trim());
-      const found = pieces.find((s) => PLACE.test(s) && s.length > 2 && s.length < 90);
-      if (found) return found;
-    }
-  }
-  return "";
-}

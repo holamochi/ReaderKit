@@ -63,6 +63,8 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
   let coming = 0; // pages that are on their way
   let again = false; // something has changed meanwhile
   let pillTimer = 0;
+  let pillStays = 0; // until then the line outlives a new page
+  const pages = new Map(); // id of a file -> what its first page says
   let isFound = false; // the line at the end tells how many are shown
 
   const lines = (...rows) => make("div", { className: "lines" }, ...rows);
@@ -79,6 +81,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     bar.replaceChildren(make("span", { textContent: words, title: words }), ...(label ? [makePush(label, () => (hush(), action()))] : []));
     bar.classList.toggle("plain", !label);
     reveal(bar, true, AWAY);
+    pillStays = Date.now() + 1500;
     if (!stays) pillTimer = setTimeout(hush, 6000);
   }
   function hush() {
@@ -209,7 +212,8 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
   }
 
   // Shows words, and after a click a field in the same place.
-  function words({ text, brief = text, long = false, remark = false, fixed = false, label, empty = say("添加", "Add") }, save) {
+  function words({ text, brief = text, long = false, remark = false, fixed = false, waiting = false, label, empty = say("添加", "Add") }, save) {
+    if (waiting) return make("span", { className: "text-value fixed empty", textContent: say("在读 PDF…", "Reading the PDF…") });
     if (fixed || !info.editable) return make("span", { className: "text-value fixed" + (remark ? " remark" : ""), textContent: brief || "–" });
     const button = make("button", { type: "button", className: "text-value" + (remark ? " remark" : "") });
     const show = () => {
@@ -593,10 +597,12 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     }
     const save = async (text) => {
       const next = await call("library.fact", { id: info.ids[0], field: id, text });
-      if (next) take(next);
+      if (!next) return;
+      take(next);
+      if (next.made) tellMade(next.made);
     };
     box.append(words({ ...fact, label: name }, save));
-    if (fact.canFind && !fact.text && info.editable)
+    if (fact.canFind && !fact.text && info.isEntry && info.editable)
       box.append(
         makePush(say("查一下", "Look up"), async (button) => {
           button.textContent = say("在查…", "Looking…");
@@ -613,6 +619,36 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     return line(name, box);
   }
 
+  const tellMade = (n) => pill(say(n > 1 ? `已存成 ${n} 个条目` : "已存成条目", n > 1 ? `Saved ${n} entries` : "Saved as an entry"), say("撤销", "Undo"), undo);
+  // A file gets the entry that Zotero has not made for it.
+  const makeEntries = (label) =>
+    makePush(
+      label,
+      async (button) => {
+        button.disabled = true;
+        button.textContent = say("在存…", "Saving…");
+        const next = await call("library.entries", { ids: info.ids }).catch((e) => (report(e), null));
+        if (!next) return refresh();
+        take(next);
+        tellMade(next.made);
+      },
+      "main",
+    );
+
+  // What the first page of a file says, once it is known.
+  function withPage(next) {
+    const page = next?.isFile && pages.get(next.ids[0]);
+    return page ? { ...next, facts: page.facts.map((f) => (f.paths ? next.facts.find((o) => o.id === f.id) || f : f)), title: page.title || next.title, abstract: page.abstract, anonymous: page.anonymous, isRead: true } : next;
+  }
+  async function readPage() {
+    const mine = info.ids[0];
+    const page = await call("library.firstpage", { id: mine }).catch(() => ({ facts: info.facts.map((f) => ({ ...f, waiting: false })), title: "", abstract: "" }));
+    pages.set(mine, page);
+    if (pages.size > 80) pages.delete(pages.keys().next().value);
+    if (view === "paper" && info.ids[0] === mine && !isEditing()) take(info);
+    else if (view === "paper" && info.ids[0] === mine) refresh();
+  }
+
   function drawPaper() {
     const { props, blocks, facts, place, ids, title, abstract, file, isEntry, canFindFile, canRecognize } = info;
     const controls = props.filter((p) => p.shown).map((prop) => ({ prop, ...control(prop) }));
@@ -620,8 +656,14 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     if (shown(blocks, "place") && file && !file.missing && !tell.inReader()) parts.push(placeCard(info, info.page ? say("接着读", "Continue reading") : say("打开论文", "Open the paper"), ids[0]));
     parts.push(lines(...controls.map(({ prop, box }) => line(prop.name, box))));
     if (facts.length) parts.push(lines(...facts.map(drawFact)));
-    if (canRecognize)
-      parts.push(make("div", { className: "hint" }, make("p", { textContent: say("这是一个单独的文件，还没有作者、年份这些信息。", "This is a file on its own, without authors, year and the like.") }), makePush(say("检索文献信息", "Retrieve metadata"), () => call("file.recognize"))));
+    if (canRecognize) {
+      const about = !info.isRead
+        ? say("这个 PDF 在 Zotero 里还没有条目。", "Zotero has no entry for this PDF yet.")
+        : info.anonymous
+          ? say("这些是从 PDF 首页读的，还没有存进 Zotero。它是匿名投稿，联网多半查不到。", "This was read from the first page and is not saved in Zotero. It is anonymous, so a look-up will hardly find it.")
+          : say("这些是从 PDF 首页读的，还没有存进 Zotero。核对一下再存。", "This was read from the first page and is not saved in Zotero. Check it before you save it.");
+      parts.push(make("div", { className: "hint" }, make("p", { textContent: about }), ...(info.editable ? [make("div", { className: "acts" }, makeEntries(say("存成条目", "Save as entry")), makePush(say("联网检索", "Look up online"), () => call("file.recognize")))] : [])));
+    }
     if (shown(blocks, "abstract") && abstract) {
       const text = make("p", { className: "words short", textContent: abstract });
       const body = make("div", {}, text);
@@ -664,6 +706,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     }
     sheet.replaceChildren(...parts);
     update = () => controls.forEach(({ show }) => show());
+    if (info.isFile && !info.isRead) run(readPage);
   }
 
   function drawFile(file, canFind) {
@@ -714,7 +757,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
 
   // ---- several papers ----
   function drawSeveral() {
-    const { props, ids, titles } = info;
+    const { props, ids, titles, files } = info;
     const controls = props.filter((p) => p.shown && p.type !== "text").map((prop) => ({ prop, ...control(prop) }));
     const list = make("ul", { className: "picked" }, ...titles.map((t) => make("li", { textContent: t, title: t })));
     if (ids.length > titles.length) list.append(make("li", { textContent: say(`还有 ${ids.length - titles.length} 篇`, `and ${ids.length - titles.length} more`) }));
@@ -724,6 +767,8 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
       parts.push(on(make("button", { type: "button", className: "place" }, make("span", { className: "tile" }, icon("chat")), make("span", { className: "text" }, make("strong", { textContent: say("一起提问", "Ask about them") }), make("small", { textContent: ids.length > 8 ? say("把前 8 篇放进一个对话", "The first 8 in one chat") : say(`把这 ${many} 篇放进一个对话`, `All ${many} in one chat`) }))), "click", () => run(tell.together)));
     }
     parts.push(lines(...controls.map(({ prop, box }) => line(prop.name, box))));
+    if (files && info.editable)
+      parts.push(make("div", { className: "hint" }, make("p", { textContent: say(`其中 ${files} 个 PDF 还没有条目。标题、作者这些可以从它们的首页读出来。`, `${files} of them ${files > 1 ? "are PDFs" : "is a PDF"} without an entry. Title, authors and the like can be read from the first page.`) }), make("div", { className: "acts" }, makeEntries(say(files > 1 ? `存成 ${files} 个条目` : "存成条目", files > 1 ? `Save ${files} entries` : "Save as entry")))));
     sheet.replaceChildren(...parts);
     update = () => controls.forEach(({ show }) => show());
   }
@@ -948,10 +993,11 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
 
   // ---- what is shown ----
   // What a click on this page does not change by itself.
-  const stillOf = ({ ids, props, title, titles, facts, abstract, file, page, pages, blocks, editable, canFindFile, isEntry }) => JSON.stringify([ids, props?.map((p) => [p.id, p.type, p.shown, p.name]), title, titles, facts, abstract, file, page, pages, blocks, editable, canFindFile, isEntry]);
+  const stillOf = ({ ids, props, title, titles, facts, abstract, file, page, pages, blocks, editable, canFindFile, isEntry, isRead, files }) => JSON.stringify([ids, props?.map((p) => [p.id, p.type, p.shown, p.name]), title, titles, facts, abstract, file, page, pages, blocks, editable, canFindFile, isEntry, isRead, files]);
 
   // Something new about the papers on the page.
   function take(next) {
+    next = withPage(next);
     info = next;
     const now = stillOf(next);
     if (now === still) return update();
@@ -978,13 +1024,14 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     const mine = ++turn;
     closeMenu();
     clearTimeout(waiting);
-    const next = await (name === "overview" ? call("library.overview") : name === "arrange" ? call("library.setup") : call("library.describe"));
+    const next = withPage(await (name === "overview" ? call("library.overview") : name === "arrange" ? call("library.setup") : call("library.describe")));
     if (mine !== turn || !next) return;
     const kind = name === "paper" && next.ids.length > 1 ? "several" : name;
     const isOther = kind !== view;
     clearTimeout(pillTimer);
     isFound = false;
-    if (kind !== "overview" && isShown(bar)) reveal(bar, false, AWAY);
+    if (Date.now() < pillStays && kind !== "overview") pillTimer = setTimeout(hush, 6000);
+    else if (kind !== "overview" && isShown(bar)) reveal(bar, false, AWAY);
     view = kind;
     info = next;
     if ("filtered" in next) badge(next.filtered);
@@ -1040,5 +1087,6 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
       call("cat", { on: false });
     },
     isArranging: () => view === "arrange",
+    say: (words) => pill(words),
   };
 }

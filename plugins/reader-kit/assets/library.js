@@ -49,7 +49,7 @@ const VENUES = {
 };
 const OPENALEX = "https://api.openalex.org/works/doi:";
 
-function createLibrary({ marks, store, get, set, papers, translate, isOn, changed, problem }) {
+function createLibrary({ marks, firstpage, store, get, set, papers, translate, isOn, changed, problem }) {
   const say = sayLibrary;
   const index = new Map(); // library -> Map(id of an entry -> its values)
   const loading = new Map(); // library -> promise
@@ -423,13 +423,19 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
     return list.find((f) => item.getField(f)) || list[0] || "";
   }
 
+  const shortNames = (names) => (names.length > 3 ? names.slice(0, 3).join(say("、", ", ")) + say(` 等 ${names.length} 人`, ` and ${names.length - 3} more`) : names.join(say("、", ", ")));
+  const personOf = (name, creatorTypeID) => {
+    const at = name.lastIndexOf(" ");
+    return at < 0 ? { lastName: name, firstName: "", fieldMode: 1, creatorTypeID } : { firstName: name.slice(0, at).trim(), lastName: name.slice(at + 1), fieldMode: 0, creatorTypeID };
+  };
+
   // { id, name, text, brief, fixed } or null if this kind of entry does not have it.
   function factOf(item, { id, name }) {
     const fact = (text, brief = text, more = {}) => ({ id, name, text, brief, ...more });
     if (id === "authors") {
       const primary = Zotero.CreatorTypes.getPrimaryIDForType(item.itemTypeID);
       const names = item.getCreators().filter((c) => c.creatorTypeID === primary).map(nameOfAuthor);
-      return fact(names.join("\n"), names.length > 3 ? names.slice(0, 3).join(say("、", ", ")) + say(` 等 ${names.length} 人`, ` and ${names.length - 3} more`) : names.join(say("、", ", ")), { long: true });
+      return fact(names.join("\n"), shortNames(names), { long: true });
     }
     if (id === "affiliation") return fact(marks.readMarks(item.getField("extra")).affiliation?.value || "", undefined, { canFind: true });
     if (id === "collections") return { id, name, fixed: true, paths: item.getCollections().map((c) => Zotero.Collections.get(c)).filter((c) => c && !c.deleted).map((c) => ({ id: c.id, names: pathOf(c).map((p) => p.name) })) };
@@ -457,7 +463,8 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       editable: items.every((i) => i.isEditable()),
       title: item.getDisplayTitle(),
     };
-    if (items.length > 1) return { ...answer, titles: items.slice(0, 4).map((i) => i.getDisplayTitle()) };
+    const files = items.filter((i) => i.isAttachment() && isPaper(i)).length;
+    if (items.length > 1) return { ...answer, files, titles: items.slice(0, 4).map((i) => i.getDisplayTitle()) };
     const file = await fileOf(item);
     let size = 0;
     let missing = false;
@@ -469,7 +476,9 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
     return {
       ...answer,
       isEntry,
-      facts: isEntry ? fields.filter((f) => f.shown).map((f) => factOf(item, f)).filter(Boolean) : [],
+      facts: isEntry ? fields.filter((f) => f.shown).map((f) => factOf(item, f)).filter(Boolean) : files ? factsOfFile(item) : [],
+      // What the file says comes a moment later, see "library.firstpage".
+      isFile: files > 0 && item.isPDFAttachment(),
       abstract: isEntry && isValid(item, "abstractNote") ? item.getField("abstractNote") : "",
       file: file && { id: file.id, name: file.attachmentFilename || file.getDisplayTitle(), size, missing, linked: file.attachmentLinkMode === Zotero.Attachments.LINK_MODE_LINKED_FILE },
       canFindFile: !file && isEntry && Zotero.Attachments.canFindFileForItem(item),
@@ -484,6 +493,102 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
     const counts = new Map();
     for (const { tags } of (await load(libraryID)).values()) for (const t of tags) counts.set(t, (counts.get(t) || 0) + 1);
     return [...counts].sort((a, b) => b[1] - a[1] || Zotero.localeCompare(a[0], b[0])).map(([name]) => ({ id: name, name, color: colorOf(libraryID, name) }));
+  }
+
+  // ---- files without an entry ----
+  const read = new Map(); // id of a file -> what its first page says
+  function firstPage(file) {
+    if (!read.has(file.id)) {
+      const job = (async () => {
+        if (!file.isPDFAttachment() || !(await file.getFilePathAsync())) return null;
+        const [{ paragraphs }, data] = await Promise.all([papers.load(file), Zotero.PDFWorker.getRecognizerData(file.id, true)]);
+        const words = [];
+        const walk = (part) => {
+          if (!Array.isArray(part)) return;
+          if (part.length > 10 && typeof part.at(-1) === "string") words.push(part);
+          else part.forEach(walk);
+        };
+        walk(data.pages[0]);
+        return firstpage.readFirstPage({
+          paragraphs: paragraphs.filter((p) => p.page <= 1).slice(0, 60),
+          words,
+          height: Number(data.pages[0]?.[1]) || 800,
+          created: String(data.metadata?.CreationDate || ""),
+          metaTitle: String(data.metadata?.Title || ""),
+          capitalize: (title) => Zotero.Utilities.capitalizeTitle(title.toLowerCase(), true),
+        });
+      })();
+      read.set(file.id, job);
+      if (read.size > 60) read.delete(read.keys().next().value);
+      job.catch(() => read.delete(file.id));
+    }
+    return read.get(file.id);
+  }
+
+  // The same rows as for an entry, with what the file itself says.
+  function factsOfFile(file, page) {
+    return setup()
+      .fields.filter((f) => f.shown)
+      .map((field) => {
+        const { id, name } = field;
+        if (id === "collections" || id === "dateAdded") return factOf(file, field);
+        const fact = (text, brief = text, more = {}) => ({ id, name, text, brief, ...more });
+        if (!page) return /^(authors|affiliation|venue|date|DOI)$/.test(id) ? fact("", "", { waiting: page === undefined, long: id === "authors" }) : null;
+        if (id === "authors") return { ...fact(page.authors.join("\n"), shortNames(page.authors), { long: true }), ...(page.anonymous && { empty: say("匿名投稿，没有写作者", "Anonymous, no authors given") }) };
+        if (id === "venue") return fact(page.venue && page.venue + (page.review ? say("（审稿中）", " (under review)") : ""));
+        if (id === "date") return fact(page.date, page.date.slice(0, 4));
+        if (id === "affiliation" || id === "DOI") return fact(page[id]);
+        return null;
+      })
+      .filter(Boolean);
+  }
+
+  const SERVER = /^(arXiv|bioRxiv|medRxiv|ChemRxiv|PsyArXiv|SSRN)$/i;
+  // Makes an entry from what the file says and puts the file below it.
+  async function makeEntries(ids) {
+    const files = pick(ids).filter((i) => i.isAttachment() && isPaper(i));
+    const made = [];
+    for (const file of files) {
+      const page = await firstPage(file).catch(() => null);
+      const before = { file, lines: marks.linesInNote(file.getNote()), tags: file.getTags(), collections: file.getCollections() };
+      const isMeeting = !!page?.venue && !SERVER.test(page.venue);
+      const entry = new Zotero.Item(isMeeting ? "conferencePaper" : "preprint");
+      entry.libraryID = file.libraryID;
+      entry.setField("title", page?.title || file.getDisplayTitle().replace(/\.pdf$/i, ""));
+      if (page) {
+        if (page.venue) entry.setField(isMeeting ? "conferenceName" : "repository", page.venue + (page.review ? " (under review)" : ""));
+        for (const [field, text] of [["date", page.date], ["DOI", page.DOI], ["abstractNote", page.abstract]]) if (text && isValid(entry, field)) entry.setField(field, text);
+        entry.setCreators(page.authors.map((name) => personOf(name, Zotero.CreatorTypes.getPrimaryIDForType(entry.itemTypeID))));
+        if (page.affiliation) setMark(entry, "affiliation", "text", page.affiliation);
+      }
+      entry.setCollections(before.collections);
+      await Zotero.DB.executeTransaction(async () => {
+        await entry.save({ skipSelect: true });
+        file.parentID = entry.id;
+        await file.save({ skipSelect: true });
+      });
+      await handOver(file);
+      renew(entry.id);
+      renew(file.id);
+      made.push({ ...before, entry });
+    }
+    undo = async () => {
+      for (const { file, entry, lines, tags, collections } of made) {
+        await Zotero.DB.executeTransaction(async () => {
+          // Only what is on its own can be in a collection.
+          file.parentID = false;
+          await file.save({ skipSelect: true });
+          file.setCollections(collections);
+          file.setNote(marks.noteWithLines(file.getNote(), lines));
+          file.setTags(tags);
+          await file.save({ skipSelect: true });
+        });
+        await entry.eraseTx();
+        renew(file.id);
+      }
+      return made.map(({ file }) => file.id);
+    };
+    return made.map(({ entry }) => entry);
   }
 
   // ---- changes ----
@@ -522,8 +627,13 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
   }
 
   async function saveFact({ id, field, text }) {
-    const [item] = pick([id]);
+    let [item] = pick([id]);
     if (!item) return null;
+    // A file cannot hold it, so it gets its entry first.
+    const isNew = item.isAttachment();
+    if (isNew) [item] = await makeEntries([id]);
+    if (!item) return null;
+    const back = undo;
     const words = text.trim();
     if (field === "authors") {
       const type = Zotero.CreatorTypes.getPrimaryIDForType(item.itemTypeID);
@@ -531,10 +641,7 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       const isAuthor = (c) => c.creatorTypeID === type;
       const names = words.split(/\s*[\n;；]\s*/).filter(Boolean);
       const people = names.map((name) => {
-        const same = old.find((c) => isAuthor(c) && nameOfAuthor(c) === name);
-        if (same) return same;
-        const at = name.lastIndexOf(" ");
-        return at < 0 ? { lastName: name, firstName: "", fieldMode: 1, creatorTypeID: type } : { firstName: name.slice(0, at).trim(), lastName: name.slice(at + 1), fieldMode: 0, creatorTypeID: type };
+        return old.find((c) => isAuthor(c) && nameOfAuthor(c) === name) || personOf(name, type);
       });
       await saveAll([item], () => item.setCreators([...people, ...old.filter((c) => !isAuthor(c))]));
     } else if (field === "affiliation") await saveAll([item], () => setMark(item, "affiliation", "text", words));
@@ -542,7 +649,8 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       const name = field === "venue" ? venueField(item) : field;
       if (Object.hasOwn(FIELDS, field) && name && isValid(item, name)) await saveAll([item], () => item.setField(name, words));
     }
-    return describe([item]);
+    if (isNew) undo = back;
+    return { ...(await describe([item])), made: isNew ? 1 : 0 };
   }
 
   // Asks OpenAlex with the DOI, then looks at the first page of the paper.
@@ -562,7 +670,7 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
         Zotero.debug(`Reader Kit: OpenAlex: ${e}`);
       }
     const file = !name && (await fileOf(item));
-    if (file) name = marks.findAffiliation((await papers.load(file)).paragraphs);
+    if (file) name = (await firstPage(file).catch(() => null))?.affiliation || "";
     return name ? saveFact({ id, field: "affiliation", text: name }) : { nothing: true };
   }
 
@@ -680,14 +788,36 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       "library.arrange": arrange,
       "library.uses": async (data) => (await countUses(data.id, data.option)).length,
       "library.set": change,
-      "library.fact": saveFact,
+      "library.fact": async (data) => {
+        const next = await saveFact(data);
+        if (next?.made) await pane.selectItem(next.ids[0]);
+        return next;
+      },
       "library.affiliation": findAffiliation,
       "library.tags": (data) => allTags(data.ids),
-      "library.translate": async (data) => translate(Zotero.Items.get(data.id).getField("abstractNote"), Zotero.Items.get(data.id).getDisplayTitle()),
+      "library.translate": async (data) => {
+        const item = Zotero.Items.get(data.id);
+        if (item.isRegularItem()) return translate(item.getField("abstractNote"), item.getDisplayTitle());
+        const page = await firstPage(item);
+        return translate(page.abstract, page.title);
+      },
+      "library.firstpage": async (data) => {
+        const file = Zotero.Items.get(data.id);
+        const page = await firstPage(file);
+        return { facts: factsOfFile(file, page), title: page?.title || "", abstract: page?.abstract || "", anonymous: !!page?.anonymous };
+      },
+      "library.entries": async (data) => {
+        const made = await makeEntries(data.ids);
+        if (!made.length) return null;
+        await pane.selectItems(made.map((i) => i.id));
+        return { ...(await describe(made)), made: made.length };
+      },
       "library.undo": async () => {
         const back = undo;
         undo = null;
-        await back?.();
+        const ids = await back?.();
+        // Entries that were made from files are gone, the files are there again.
+        if (Array.isArray(ids)) await pane.selectItems(ids);
       },
       "library.folder": async (data) => {
         const state = stateOf(win);
@@ -797,16 +927,25 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
   async function handOver(file) {
     await file.loadDataType("note");
     const lines = marks.linesInNote(file.getNote());
+    const tags = file.getTags();
     const entry = file.parentItem;
-    if (!lines || !entry?.isRegularItem() || !entry.isEditable()) return;
-    await saveAll([entry, file], (item) => (item === entry ? writeLines(entry, marks.joinLines(readLines(entry), lines)) : item.setNote(marks.noteWithLines(file.getNote(), ""))));
+    if ((!lines && !tags.length) || !entry?.isRegularItem() || !entry.isEditable()) return;
+    await saveAll([entry, file], (item) => {
+      if (item === entry) {
+        writeLines(entry, marks.joinLines(readLines(entry), lines));
+        for (const { tag, type } of tags) entry.addTag(tag, type || 0);
+      } else {
+        item.setNote(marks.noteWithLines(file.getNote(), ""));
+        item.setTags([]);
+      }
+    });
   }
 
   const onNotify = async (event, type, ids) => {
     if (event === "refresh") return;
     if (type === "item" || type === "item-tag") {
       for (const id of new Set(ids.map((i) => (type === "item-tag" ? Number(String(i).split("-")[0]) : i)))) {
-        const item = Zotero.Items.get(id);
+        const item = Zotero.Items.get(id) || null;
         const wasPaper = index.get(item?.libraryID)?.has(id);
         if (item?.isAttachment() && !item.deleted) {
           if (item.isTopLevelItem()) await item.loadDataType("note");

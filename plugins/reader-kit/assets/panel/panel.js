@@ -8,7 +8,7 @@ const call = (type, data = {}) =>
     window.hostCall(type, JSON.stringify(data), (error, answer) => (error ? reject(new Error(error)) : resolve(answer ? JSON.parse(answer) : null))),
   );
 // Shows what went wrong where the user is looking.
-const report = (e) => showNotice(String(e.message || e));
+const report = (e) => (tab === "overview" || tab === "paper" ? libraryPage.say : showNotice)(String(e.message || e));
 const run = (action) => Promise.resolve().then(action).catch(report);
 
 let paper = null; // { id, title }

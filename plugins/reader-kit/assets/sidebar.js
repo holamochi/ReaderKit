@@ -11,7 +11,7 @@ const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
 const dockCss = `#reader-kit-dock{position:relative;box-sizing:border-box;display:flex;flex:0 0 auto;min-height:0;border-inline-start:.5px solid light-dark(#0002,#fff3);background:light-dark(#fafafc,#272729)}
 #reader-kit-dock[hidden]{display:none}
-#reader-kit-dock.over{z-index:3}
+#reader-kit-dock:is(.over,.beside){z-index:3}
 #reader-kit-dock.over .edge{display:none}
 #reader-kit-button{list-style-image:url(chrome://reader-kit/content/cat.svg)}
 #reader-kit-button[aria-pressed=true]{background:color-mix(in srgb,var(--accent-blue,#4072e5) 16%,transparent);fill:var(--accent-blue,#4072e5);color:var(--accent-blue,#4072e5)}
@@ -180,6 +180,7 @@ function createSidebar({ rootURI, papers, library, choosePages, pageList, servic
     const { box } = dock;
     const pane = paneBelow(dock);
     box.classList.toggle("over", !!pane);
+    box.classList.remove("beside");
     cover(dock, dock.shown ? pane : null);
     if (pane) {
       const { width, top } = pane.getBoundingClientRect();
@@ -189,7 +190,13 @@ function createSidebar({ rootURI, papers, library, choosePages, pageList, servic
     }
     const room = dock.win.innerWidth - WIDTH.reader;
     const wanted = config.get("sidebarWidth") || WIDTH.initial;
-    Object.assign(box.style, { width: Math.max(WIDTH.min, Math.min(room, wanted)) + "px", marginInlineStart: "", marginTop: "" });
+    // Of a closed pane Zotero leaves its strip of icons. It would stand between
+    // the list and the column.
+    const strip = dock.place === "library" && dock.win.document.getElementById("zotero-view-item-sidenav")?.getBoundingClientRect();
+    const isStrip = strip && strip.width > 20 && strip.width < 60 && strip.height > 200;
+    const start = box.parentElement.getBoundingClientRect().top;
+    box.classList.toggle("beside", !!isStrip);
+    Object.assign(box.style, { width: Math.max(WIDTH.min, Math.min(room, wanted)) + "px", marginInlineStart: isStrip ? -strip.width + "px" : "", marginTop: isStrip ? Math.max(0, strip.top - start) + "px" : "" });
   }
 
   // ---- how it comes and goes ----

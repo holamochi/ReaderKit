@@ -1,7 +1,7 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const fs = require("node:fs");
-const M = new Function(fs.readFileSync(__dirname + "/../assets/marks.js", "utf8").replace('"use strict";', "") + ";return {readMarks,writeMark,cleanName,fits,countChoices,commonValue,findAffiliation}")();
+const M = new Function(fs.readFileSync(__dirname + "/../assets/marks.js", "utf8").replace('"use strict";', "") + ";return {readMarks,writeMark,cleanName,fits,countChoices,commonValue}")();
 
 test("a property is one line of Extra and nothing else changes", () => {
   const old = "PMID: 123\nCitation Key: gull2019\n\nfree words: with a colon";
@@ -68,14 +68,6 @@ test("many papers are counted quickly", () => {
   const start = performance.now();
   M.countChoices(many, props, { status: ["Read"], rating: 3 });
   assert.ok(performance.now() - start < 400);
-});
-
-test("the institution of the first author", () => {
-  const page = (...texts) => texts.map((text) => ({ page: 0, text }));
-  assert.equal(M.findAffiliation(page("Attention Is All You Need", "Ashish Vaswani<sup>∗</sup>", "Google Brain", "avaswani@google.com", "Abstract", "MIT")), "Google Brain");
-  assert.equal(M.findAffiliation(page("On Gulls", "Ann Gull<sup>1</sup>, Bo Tern<sup>2</sup>", "<sup>1</sup>Department of Birds, University of Coast, Norway; <sup>2</sup>Tern Institute", "Abstract")), "University of Coast");
-  assert.equal(M.findAffiliation(page("海鸥研究", "张三<sup>1</sup>", "<sup>1</sup>滨海大学生命科学学院", "摘要")), "滨海大学生命科学学院");
-  assert.equal(M.findAffiliation(page("A title about University life", "No place here", "Abstract", "University of Later")), "");
 });
 
 test("the arrangement of the panel", () => {
