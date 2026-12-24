@@ -10,6 +10,7 @@ The library:
 - Give papers a status, stars, tags and remarks, one at a time or many at once, with undo. Change authors, venue, year and DOI in place.
 - Make your own properties: one choice, several choices, stars or words. Sort and hide everything in the panel.
 - Look up the first author's institution, translate the abstract, rename the file with Zotero's rule, find a missing full text.
+- PDFs without an entry can have a status and a rating too. What you note moves to the entry when they get one.
 - Two columns with the status and the rating.
 - What you note is kept in the entries and synced by Zotero. The status is written as Zotero Reading List does.
 

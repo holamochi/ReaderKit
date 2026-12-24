@@ -54,7 +54,7 @@ Click the cat at the top right of the library. The panel lies on Zotero's item p
 - **Two columns** in the list show the status and the rating. They can be sorted and hidden.
 - **Institution.** Zotero has no field for it. **Look up** asks [OpenAlex](https://openalex.org) with the DOI, then searches the first page of the PDF.
 
-Status, rating and your own properties are lines in the field Extra, for example `rk.rating: 4/5`. Zotero syncs them, Reader Kit shows them on your other computers, and they stay when you remove the plugin. The status is written as `Read_Status`, as [Zotero Reading List](https://github.com/Dominic-DallOsto/zotero-reading-list) does. The order and the colours are kept on this computer only.
+Status, rating and your own properties are lines in the field Extra, for example `rk.rating: 4/5`. Zotero syncs them, Reader Kit shows them on your other computers, and they stay when you remove the plugin. The status is written as `Read_Status`, as [Zotero Reading List](https://github.com/Dominic-DallOsto/zotero-reading-list) does. The order and the colours are kept on this computer only. A PDF on its own has no field Extra. There the lines are in the note of the file, which is synced as well, and they move to the entry once there is one.
 
 ## Language models
 
@@ -152,7 +152,7 @@ When there is a new version the cat says so and a red dot appears on the cat in 
 
 - Zotero desktop 10.0.x starting at 10.0.11. It relies on internal reader interfaces. Tested on macOS with 10.0.11, not on Windows or Linux.
 - The Reading Mode features work in PDF files only. The normal PDF view, the full-text index, the outline in the sidebar and the text of saved annotations stay as they are. Read Aloud may still read line numbers.
-- The library panel steps aside in the trash, in duplicates and in feeds, and when a note is selected, so that Zotero's own pane can be used. A PDF without an entry can only have tags until its metadata is retrieved.
+- The library panel steps aside in the trash, in duplicates and in feeds, and when a note is selected, so that Zotero's own pane can be used. A PDF on its own, without an entry, can have a status and a rating too, but no authors or year until its metadata is retrieved.
 - The sidebar is available in tabs of the main window, not for papers in a window of their own.
 - With two views side by side, the translate button works on the one you clicked last. So you can keep the original on one side and the translation on the other.
 - Scanned PDFs have no text to translate or to ask about. PDFs with a garbled text layer cannot be translated either. The plugin tells you so.

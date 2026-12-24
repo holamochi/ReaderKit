@@ -100,3 +100,20 @@ test("the arrangement of the panel", () => {
   prefs.libraryPanel = "{broken";
   assert.equal(library.setup().props.length, 4);
 });
+
+test("a file on its own keeps the lines in its note", () => {
+  const N = new Function(fs.readFileSync(__dirname + "/../assets/marks.js", "utf8").replace('"use strict";', "") + ";return {readMarks,writeMark,linesInNote,noteWithLines,joinLines}")();
+  const lines = N.writeMark(N.writeMark("", "status", "select", "Read"), "remark", "text", "a < b & c\nnext");
+  const note = N.noteWithLines("", lines);
+  assert.equal(note, '<p>Read_Status: Read</p>\n<p>rk.remark: "a &lt; b &amp; c\\nnext"</p>');
+  assert.equal(N.linesInNote(note), lines);
+  // Words of the reader's own stay, before and after a change.
+  const own = '<div class="zotero-note"><p>My words: here</p></div>';
+  const both = N.noteWithLines(own, lines);
+  assert.ok(both.startsWith('<div class="zotero-note"><p>My words: here</p><p>Read_Status') && both.endsWith("</p></div>"));
+  assert.equal(N.linesInNote(both), lines);
+  assert.equal(N.noteWithLines(both, ""), own);
+  assert.equal(N.noteWithLines(note, ""), "");
+  // What the entry says already is worth more than what was on the file.
+  assert.equal(N.joinLines("PMID: 1\nRead_Status: Read", "Read_Status: In Progress\nrk.rating: 3/5"), "PMID: 1\nRead_Status: Read\nrk.rating: 3/5");
+});

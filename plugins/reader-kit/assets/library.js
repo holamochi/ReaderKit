@@ -123,10 +123,15 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
   }
 
   // ---- the index ----
+  // The lines with the properties: in Extra, or in the note of a file on its own.
+  const readLines = (item) => (item.isRegularItem() ? item.getField("extra") : marks.linesInNote(item.getNote()));
+  const writeLines = (item, lines) => (item.isRegularItem() ? item.setField("extra", lines) : item.setNote(marks.noteWithLines(item.getNote(), lines)));
+  const setMark = (item, key, type, value) => writeLines(item, marks.writeMark(readLines(item), key, type, value));
+
   function valuesOf(item) {
     const values = { status: "new", tags: [] };
-    if (item.isRegularItem())
-      for (const [key, { type, value }] of Object.entries(marks.readMarks(item.getField("extra")))) {
+    if (item.isRegularItem() || isPaper(item))
+      for (const [key, { type, value }] of Object.entries(marks.readMarks(readLines(item)))) {
         values[key] = value;
         if (key === "status") {
           if (value === "New") values.status = "new";
@@ -144,7 +149,9 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
     if (!found.has(key) || known.values.size > size) statuses = null;
     found.set(key, known);
   }
-  const isPaper = (item) => !!item && !item.deleted && item.isRegularItem() && item.isTopLevelItem() && !item.isFeedItem;
+  // An entry, or a file on its own that can be read here.
+  const isFile = (item) => item.isPDFAttachment() || item.isEPUBAttachment() || item.isSnapshotAttachment();
+  const isPaper = (item) => !!item && !item.deleted && !item.isFeedItem && item.isTopLevelItem() && (item.isRegularItem() || isFile(item));
 
   function load(libraryID) {
     if (!loading.has(libraryID)) {
@@ -156,6 +163,7 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
           const map = new Map();
           index.set(libraryID, map);
           const items = await Zotero.Items.getAll(libraryID, true);
+          for (const item of items) if (!item.isRegularItem() && isPaper(item)) await item.loadDataType("note");
           for (const [i, item] of items.entries()) {
             if (isPaper(item)) map.set(item.id, valuesOf(item));
             if (i % 2000 === 1999) await Zotero.Promise.delay(0);
@@ -298,7 +306,8 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
     for (const [id, { status }] of all) {
       if (status !== "In Progress") continue;
       const item = Zotero.Items.get(id);
-      const read = Math.max(0, ...Zotero.Items.get(item.getAttachments()).map((a) => a.attachmentLastRead || 0));
+      const files = item.isRegularItem() ? Zotero.Items.get(item.getAttachments()) : [item];
+      const read = Math.max(0, ...files.map((a) => a.attachmentLastRead || 0));
       list.push({ item, read });
     }
     list.sort((a, b) => b.read - a.read || b.item.id - a.item.id);
@@ -383,8 +392,7 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
     if (list.some((i) => !(i instanceof Zotero.Item) || i.isNote() || i.isAnnotation() || i.deleted)) return null;
     // A file below its entry stands for the entry.
     const items = [...new Set(list.map((i) => i.parentItem || i))];
-    if (items.length > 1 && items.some((i) => !i.isRegularItem())) return { items: items.filter((i) => i.isRegularItem()) };
-    return { items };
+    return { items: items.length > 1 ? items.filter(isPaper) : items };
   }
 
   async function fileOf(item) {
@@ -437,9 +445,10 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
   async function describe(items) {
     const { props, fields, blocks } = setup();
     const [item] = items;
-    const values = items.map(valuesOf);
     const isEntry = item.isRegularItem();
-    const usable = isEntry ? props : props.filter((p) => p.zotero);
+    await Promise.all(items.filter((i) => i.isAttachment()).map((i) => i.loadDataType("note")));
+    const usable = items.every(isPaper) ? props : props.filter((p) => p.zotero);
+    const values = items.map(valuesOf);
     const answer = {
       ids: items.map((i) => i.id),
       props: usable.map((p) => (p.zotero ? { ...p, options: [...new Set(values.flatMap((v) => v.tags))].map((t) => ({ id: t, name: t, color: colorOf(item.libraryID, t) })) } : p)),
@@ -484,9 +493,10 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       for (const item of items) {
         change(item);
         await item.save({ skipSelect: true, ...options });
+        // Before Zotero draws the list again.
+        renew(item.id);
       }
     });
-    for (const item of items) renew(item.id);
   }
   const writeValue = (item, prop, value) => {
     if (prop.zotero) {
@@ -495,13 +505,13 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       // A tag that stays keeps its kind, those that are not shown stay as well.
       const shown = valuesOf(item).tags;
       item.setTags([...old.filter((t) => wanted.includes(t.tag) || !shown.includes(t.tag)), ...wanted.filter((v) => !old.some((t) => t.tag === v)).map((tag) => ({ tag }))]);
-    } else item.setField("extra", marks.writeMark(item.getField("extra"), prop.id, prop.type, prop.id === "status" && value === "new" ? undefined : value));
+    } else setMark(item, prop.id, prop.type, prop.id === "status" && value === "new" ? undefined : value);
   };
 
   // `value` sets, `add` and `drop` change one of several choices.
   async function change({ ids, prop: id, value, add, drop }) {
     const prop = setup().props.find((p) => p.id === id);
-    const items = pick(ids).filter((i) => prop.zotero || i.isRegularItem());
+    const items = pick(ids).filter((i) => prop.zotero || isPaper(i));
     if (!prop || !items.length) return null;
     const before = new Map(items.map((i) => [i.id, valuesOf(i)[id]]));
     const clean = (v) => (typeof v === "string" && prop.type !== "text" ? (prop.zotero ? v.trim() : marks.cleanName(v)) : v);
@@ -527,7 +537,7 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
         return at < 0 ? { lastName: name, firstName: "", fieldMode: 1, creatorTypeID: type } : { firstName: name.slice(0, at).trim(), lastName: name.slice(at + 1), fieldMode: 0, creatorTypeID: type };
       });
       await saveAll([item], () => item.setCreators([...people, ...old.filter((c) => !isAuthor(c))]));
-    } else if (field === "affiliation") await saveAll([item], () => item.setField("extra", marks.writeMark(item.getField("extra"), "affiliation", "text", words)));
+    } else if (field === "affiliation") await saveAll([item], () => setMark(item, "affiliation", "text", words));
     else {
       const name = field === "venue" ? venueField(item) : field;
       if (Object.hasOwn(FIELDS, field) && name && isValid(item, name)) await saveAll([item], () => item.setField(name, words));
@@ -603,15 +613,15 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       else if (marks.cleanName(data.name) && marks.cleanName(data.name) !== prop.id) {
         made = free(data.name, isTaken);
         await saveAll(pick(await countUses(prop.id)), (item) => {
-          const extra = item.getField("extra");
-          item.setField("extra", marks.writeMark(marks.writeMark(extra, prop.id, prop.type, undefined), made, prop.type, marks.readMarks(extra)[prop.id]?.value));
+          const lines = readLines(item);
+          writeLines(item, marks.writeMark(marks.writeMark(lines, prop.id, prop.type, undefined), made, prop.type, marks.readMarks(lines)[prop.id]?.value));
         });
         found.delete(prop.id);
         Object.assign(prop, { id: made, name: made });
       }
     }
     if (action === "remove" && prop && !OWN_KEYS.includes(prop.id)) {
-      await saveAll(pick(await countUses(prop.id)), (item) => item.setField("extra", marks.writeMark(item.getField("extra"), prop.id, prop.type, undefined)));
+      await saveAll(pick(await countUses(prop.id)), (item) => setMark(item, prop.id, prop.type, undefined));
       found.delete(prop.id);
       props.splice(props.indexOf(prop), 1);
     }
@@ -703,9 +713,25 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
   }
 
   // ---- columns of the list ----
+  const drawn = new Set(); // libraries whose files were drawn again after their notes were read
+  async function showFiles(libraryID) {
+    if (drawn.has(libraryID)) return;
+    drawn.add(libraryID);
+    const map = await load(libraryID);
+    const files = [...map.keys()].filter((id) => Zotero.Items.get(id)?.isAttachment());
+    if (files.length) await Zotero.Notifier.trigger("refresh", "item", files);
+  }
+
   function addColumns() {
     if (columns.length) return;
-    const read = (item) => (isPaper(item) ? index.get(item.libraryID)?.get(item.id) || valuesOf(item) : null);
+    // The note of a file is not there from the start as Extra is.
+    const read = (item) => {
+      if (!isPaper(item)) return null;
+      const values = index.get(item.libraryID)?.get(item.id);
+      if (values || item.isRegularItem()) return values || valuesOf(item);
+      run(() => showFiles(item.libraryID));
+      return null;
+    };
     const HTML = "http://www.w3.org/1999/xhtml";
     const cell = (doc, column) => {
       const el = doc.createElementNS(HTML, "span");
@@ -765,9 +791,29 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       for (const win of states.keys()) if (!Cu.isDeadWrapper(win)) changed(win);
     });
   };
-  const onNotify = (event, type, ids) => {
+  // A file has got its entry. What was noted on the file goes there.
+  async function handOver(file) {
+    await file.loadDataType("note");
+    const lines = marks.linesInNote(file.getNote());
+    const entry = file.parentItem;
+    if (!lines || !entry?.isRegularItem() || !entry.isEditable()) return;
+    await saveAll([entry, file], (item) => (item === entry ? writeLines(entry, marks.joinLines(readLines(entry), lines)) : item.setNote(marks.noteWithLines(file.getNote(), ""))));
+  }
+
+  const onNotify = async (event, type, ids) => {
+    if (event === "refresh") return;
     if (type === "item" || type === "item-tag") {
-      for (const id of new Set(ids.map((i) => (type === "item-tag" ? Number(String(i).split("-")[0]) : i)))) renew(id);
+      for (const id of new Set(ids.map((i) => (type === "item-tag" ? Number(String(i).split("-")[0]) : i)))) {
+        const item = Zotero.Items.get(id);
+        const wasPaper = index.get(item?.libraryID)?.has(id);
+        if (item?.isAttachment() && !item.deleted) {
+          if (item.isTopLevelItem()) await item.loadDataType("note");
+          else if (wasPaper) await handOver(item);
+        }
+        renew(id);
+        // The list has drawn a new file before it was known here.
+        if (item?.isAttachment() && !wasPaper && index.get(item.libraryID)?.has(id)) Zotero.Notifier.trigger("refresh", "item", [id]).catch(problem);
+      }
     } else {
       below.clear();
     }
@@ -811,8 +857,11 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       if (!isOn("library") || get("autoReading") === false || reader._isUninitialized) return;
       const win = reader._window || Zotero.getMainWindow();
       if (reader.tabID && win.Zotero_Tabs?.selectedID !== reader.tabID) return;
-      const item = Zotero.Items.get(reader.itemID)?.parentItem;
-      if (!item || !isPaper(item) || !item.isEditable() || valuesOf(item).status !== "new") return;
+      const file = Zotero.Items.get(reader.itemID);
+      const item = file?.parentItem || file;
+      if (!isPaper(item) || !item.isEditable()) return;
+      if (item.isAttachment()) await item.loadDataType("note");
+      if (valuesOf(item).status !== "new") return;
       const status = setup().props.find((p) => p.id === "status");
       await saveAll([item], () => writeValue(item, status, "In Progress"), { skipDateModifiedUpdate: true });
     },
@@ -821,6 +870,7 @@ function createLibrary({ marks, store, get, set, papers, translate, isOn, change
       const again = () => {
         index.clear();
         loading.clear();
+        drawn.clear();
         tellAll();
       };
       prefObservers = [Zotero.Prefs.registerObserver("recursiveCollections", tellAll), Zotero.Prefs.registerObserver("tagSelector.showAutomatic", again)];

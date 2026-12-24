@@ -60,6 +60,8 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
   let still = ""; // what of it does not change with a click on this page
   let waiting = 0; // a refresh that waits until nothing is being typed or chosen
   let turn = 0;
+  let coming = 0; // pages that are on their way
+  let again = false; // something has changed meanwhile
   let pillTimer = 0;
   let isFound = false; // the line at the end tells how many are shown
 
@@ -425,13 +427,14 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
         return [head(prop.name, ...(prop.options.length > FEW ? [search] : [])), body];
       });
 
+    const facetBox = make("section", {}, ...sections);
     const folders = make("section");
     const reading = make("section");
     // All papers may lie further down. Then there is little to see up here.
     const hint = make("div", { className: "hint", hidden: true }, make("p"), makePush(say("算上下一级", "Include below"), () => call("library.deeper", { on: true })));
     const states = make("div", { className: "states" }, ...tiles);
     states.style.setProperty("--columns", tiles.length < 5 ? tiles.length : 3);
-    sheet.replaceChildren(crumbs, heading, hint, shelf, states, ...sections, folders, reading);
+    sheet.replaceChildren(crumbs, heading, hint, shelf, states, facetBox, folders, reading);
 
     let at = null;
     let walking = 0;
@@ -459,7 +462,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
       const further = info.folders.reduce((n, f) => n + f.total, 0);
       hint.hidden = !!total || !further || info.deeper;
       hint.firstChild.textContent = say("文献都在下一级的文件夹里，这一层没有。", "The papers are in the subcollections, there are none at this level.");
-      shelf.hidden = states.hidden = !total && !hint.hidden;
+      shelf.hidden = states.hidden = facetBox.hidden = !total && !hint.hidden;
       const numbers = order.map((o) => counts.status[o.id] || 0);
       const sum = numbers.reduce((a, b) => a + b, 0);
       const chosen = filters.status || [];
@@ -477,7 +480,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
       const width = track.clientWidth || 300;
       const share = (numbers[order.findIndex((o) => o.id === READ)] || 0) / (sum || 1);
       walk(Math.round(Math.max(-3, Math.min(width - 48, share * width - 26))), moves);
-      const nextFolders = JSON.stringify([info.folders, info.hasDeeper, info.deeper]);
+      const nextFolders = JSON.stringify([info.folders, info.hasDeeper, info.deeper, !info.total]);
       if (nextFolders !== drawnFolders) drawFolders(folders);
       drawnFolders = nextFolders;
       const nextReading = JSON.stringify(info.reading);
@@ -537,7 +540,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
       });
     });
     const list = make("div", { className: "folders" }, ...rows, ...(left ? [rest] : []));
-    box.replaceChildren(head(info.isAll ? say("文件夹", "Collections") : say("子文件夹", "Subcollections"), ...(hasDeeper ? [both] : [])), list);
+    box.replaceChildren(head(info.isAll ? say("文件夹", "Collections") : say("子文件夹", "Subcollections"), ...(hasDeeper && (deeper || info.total) ? [both] : [])), list);
   }
 
   function drawScopes(isAll, folder) {
@@ -618,7 +621,7 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     parts.push(lines(...controls.map(({ prop, box }) => line(prop.name, box))));
     if (facts.length) parts.push(lines(...facts.map(drawFact)));
     if (canRecognize)
-      parts.push(make("div", { className: "hint" }, make("p", { textContent: say("这个文件还没有文献信息，所以没有作者、状态这些。", "This file has no entry yet, so there are no authors and no status.") }), makePush(say("检索文献信息", "Retrieve metadata"), () => call("file.recognize"))));
+      parts.push(make("div", { className: "hint" }, make("p", { textContent: say("这是一个单独的文件，还没有作者、年份这些信息。", "This is a file on its own, without authors, year and the like.") }), makePush(say("检索文献信息", "Retrieve metadata"), () => call("file.recognize"))));
     if (shown(blocks, "abstract") && abstract) {
       const text = make("p", { className: "words short", textContent: abstract });
       const body = make("div", {}, text);
@@ -963,6 +966,15 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
   // Shows a page. From one paper to the next it is simply another one: that
   // happens too often for an animation. Only what is of another kind fades in.
   async function show(name) {
+    coming++;
+    try {
+      await showNow(name);
+    } finally {
+      coming--;
+      if (!coming && again) run(refresh);
+    }
+  }
+  async function showNow(name) {
     const mine = ++turn;
     closeMenu();
     clearTimeout(waiting);
@@ -995,7 +1007,9 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
 
   // The papers have changed, here or elsewhere.
   async function refresh() {
-    if (!view || view === "arrange") return;
+    // It must not take the place of a page that is about to come.
+    again = coming > 0;
+    if (again || !view || view === "arrange") return;
     clearTimeout(waiting);
     const later = () => void (waiting = setTimeout(() => run(refresh), 400));
     if (isEditing()) return later();

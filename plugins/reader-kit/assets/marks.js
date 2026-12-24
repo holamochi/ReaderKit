@@ -10,7 +10,8 @@
 //   rk.remark: "Compare with 3.2."  words
 //
 // How the value is written says of what kind it is. So another computer can show
-// a property that was made here.
+// a property that was made here. A file without an entry has no Extra. There the
+// same lines are paragraphs in the note that belongs to the file.
 var STATUS = "status";
 const STATUS_LINE = "Read_Status";
 const LINE = /^(?:rk\.([^:\n]+)|(Read_Status)):[ \t]*(.*)$/;
@@ -63,6 +64,33 @@ function writeMark(extra, key, type, value) {
   if (at >= 0) rows.splice(at, 1, ...(line ? [line] : []));
   else if (line) rows.push(line);
   return rows.join("\n");
+}
+
+const PARAGRAPH = /<p>((?:rk\.[^:<\n]+|Read_Status):[^<]*)<\/p>\s*/g;
+const CODES = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
+const LETTERS = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " ", "#39": "'" };
+
+// The lines in the note of a file.
+var linesInNote = (html) => Array.from((html || "").matchAll(PARAGRAPH), (m) => m[1].replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, name) => LETTERS[name])).join("\n");
+
+// The note with other lines. What else is written there stays.
+function noteWithLines(html, lines) {
+  const rest = (html || "").replace(PARAGRAPH, "").trim();
+  const own = lines
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => `<p>${line.replace(/[&<>]/g, (c) => CODES[c])}</p>`)
+    .join("\n");
+  const inner = rest.match(/^([^]*)(<\/div>)$/);
+  return inner && own ? `${inner[1]}${own}${inner[2]}` : [rest, own].filter(Boolean).join("\n");
+}
+
+// Both lists together. A property that `lines` has already keeps its value.
+function joinLines(lines, more) {
+  const known = readMarks(lines);
+  let result = lines;
+  for (const [key, { type, value }] of Object.entries(readMarks(more))) if (!known[key]) result = writeMark(result, key, type, value);
+  return result;
 }
 
 // ---- the state of many papers ----
