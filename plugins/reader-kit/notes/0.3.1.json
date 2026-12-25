@@ -4,13 +4,15 @@
     "以前读过的文献可以一次标好，第一次启动时会问，设置里也能批量改",
     "多个文库标签各有各的筛选，面板会跟着当前标签走",
     "移到新窗口的论文也有侧边栏",
-    "搜索框里的条件（例如 by:smith）可以和面板的筛选一起用"
+    "搜索框里的条件（例如 by:smith）可以和面板的筛选一起用",
+    "已经在用 Zotero 11 的话，更新后请重启一次 Zotero"
   ],
   "en": [
     "Works with Zotero 11, and still with Zotero 10",
     "Papers you have read before can be marked in one go, on the first start or in the settings",
     "Every library tab has a filter of its own, and the panel follows the tab",
     "A paper that was moved to a new window has the sidebar too",
-    "Conditions in the search field, like by:smith, work together with the filters of the panel"
+    "Conditions in the search field, like by:smith, work together with the filters of the panel",
+    "If you use Zotero 11 already, restart Zotero once after this update"
   ]
 }
