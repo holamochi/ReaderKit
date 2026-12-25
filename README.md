@@ -14,6 +14,10 @@
   <a href="README.en.md">English</a>
 </p>
 
+https://github.com/user-attachments/assets/61cd5e92-aa4f-4ccf-b002-8a58eaa036e5
+
+<p align="center"><sub>48 秒介绍，默认静音，点喇叭可以听配乐。画面按 0.3.0 的界面重画，等待时间有缩短，真实界面见下图。</sub></p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="plugins/reader-kit/docs/reading-dark.zh-CN.webp">
   <img alt="阅读模式里每段原文下面是中文译文，右侧是针对这篇论文的提问和回答，回答里标着页码" src="plugins/reader-kit/docs/reading.zh-CN.webp">
