@@ -9,6 +9,7 @@ plugins/reader-kit/
   assets/                   运行时资源
   locale/<语言>/            界面文案
   notes/<版本>.json         更新提示里给用户看的内容
+  compatible.json           旧版本实际能用到哪一版 Zotero
   docs/                     使用说明中的截图
   tests/                    测试和样例生成器
   README.md、README.en.md   使用说明
@@ -40,6 +41,8 @@ python3 scripts/build.py reader-kit
 2. 运行上面的检查，核对 `dist/reader-kit/updates.json` 中的插件 ID、版本、下载地址和 SHA-256。
 3. 在通过验证的提交上打标签 `reader-kit-v<version>`，例如 `reader-kit-v0.2.0`。创建对应的 GitHub Release，上传 `reader-kit.xpi`、`updates.json` 和 `SHA256SUMS`。
 4. 确认匿名下载可用且校验值一致，再把这次的 `updates.json` 复制到 `updates/reader-kit.json`，单独提交。
+
+Zotero 升级后会停用没有声明支持新版的插件，被停用的插件没法提示更新。如果旧版本在新的 Zotero 里能运行，就在 `compatible.json` 里写上，打包时会一起放进更新清单。Zotero 查到后会重新启用它，它再提示用户升级。
 
 这个仓库在 2026-12-23 之前叫 `awesome-zotero-plugin`。已经发布的 0.2.0 仍用旧地址查更新，GitHub 会自动转到这里。**不要再建一个叫 `awesome-zotero-plugin` 的仓库**，否则自动转向会失效。
 

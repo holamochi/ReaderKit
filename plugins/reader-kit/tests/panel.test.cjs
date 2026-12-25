@@ -143,3 +143,12 @@ test("only a signed description of a newer version is accepted", async () => {
   assert.deepEqual([useful("0.2.0", "10.0.11"), useful("0.3.0", "10.0.11"), useful("0.4.0", "10.0.11"), useful("0.2.0", "10.0.10"), useful("0.2.0", "10.1.0")], [true, false, false, false, false]);
   assert.ok(U.UPDATE_SOURCES.every((url) => url.startsWith("https://")));
 });
+
+test("no id is used twice in the panel", () => {
+  const folder = __dirname + "/../assets/panel/";
+  const html = fs.readFileSync(folder + "panel.html", "utf8");
+  const pages = fs.readdirSync(folder).filter((f) => f.endsWith(".js") && !f.includes(".min."));
+  const ids = [...html.matchAll(/\bid="([\w-]+)"/g), ...pages.flatMap((f) => [...fs.readFileSync(folder + f, "utf8").matchAll(/make\("\w+", \{ id: "([\w-]+)"/g)])].map((m) => m[1]);
+  assert.ok(ids.includes("past") && ids.includes("question"));
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
+});

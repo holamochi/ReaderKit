@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://zotero.guzilab.com">官网</a> ·
-  <a href="https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi">下载 0.3.0</a> ·
+  <a href="https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.1/reader-kit.xpi">下载 0.3.1</a> ·
   <a href="plugins/reader-kit/README.md">使用说明</a> ·
   <a href="plugins/reader-kit/CHANGELOG.md">更新记录</a> ·
   <a href="https://github.com/holamochi/ReaderKit/issues">反馈问题</a> ·
@@ -43,11 +43,11 @@ https://github.com/user-attachments/assets/61cd5e92-aa4f-4ccf-b002-8a58eaa036e5
 
 ## 安装
 
-1. [下载 reader-kit.xpi](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi)，保留原扩展名。
+1. [下载 reader-kit.xpi](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.1/reader-kit.xpi)，保留原扩展名。
 2. 打开 Zotero 桌面版，进入「工具 → 插件」，点击右上角的齿轮，选择「从文件安装插件…」。
 3. 选择刚下载的文件，然后打开一篇 PDF，点工具栏上的翻译按钮或小猫就能开始。
 
-需要 Zotero 10.0.11 或更新的 10.0.x。在 macOS 上测试过，还没有在 Windows 和 Linux 上测试。
+支持 Zotero 11 和 Zotero 10（10.0.11 起）。在 macOS 上测试过，还没有在 Windows 和 Linux 上测试。
 
 ## 数据与隐私
 

@@ -2,7 +2,7 @@
 
 **在 Zotero 里读论文，装这一个就够：整理文献和阅读进度、逐段对照翻译、针对论文提问、边读边记笔记，并让阅读模式干净好读。**
 
-[官网](https://zotero.guzilab.com) · [下载安装包](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [仓库首页](../../README.md)
+[官网](https://zotero.guzilab.com) · [下载安装包](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.1/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [仓库首页](../../README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.zh-CN.webp">
@@ -56,6 +56,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 - **自定义**：点滑杆图标，可以拖动排序、隐藏不想看的，或者新建单选、多选、星级和文字，选项和颜色都自己定。
 - **未读不用标**：没有标记就算未读。打开论文 10 秒后自动变成在读，可以在设置里关掉。读完由你自己点。
+- **以前读过的一次标好**：装好或更新后第一次启动时，如果「我的文库」里有 10 篇以上未读，面板会自己打开问一次，可以全部标为已读，也可以只标在 Zotero 里打开过的。以后在「设置 → 文献面板 → 批量标记」里可以按文件夹批量改成任何状态。都能撤销，改动日期不变。
 - **列表里多两列**：状态和评级，可以排序，也可以隐藏。
 - **单独的 PDF**：没有条目的 PDF 也显示标题、作者、单位、出版、年份、DOI 和摘要，这些是在本机从 PDF 首页读的，不联网。核对后点「存成条目」，或者直接改其中一项，插件就为它建好条目，可以撤销。选中几个能一起存。匿名投稿会写明没有作者。读出来的内容可能有错，所以不会自动存。
 - **第一单位**：Zotero 没有这个字段。空着时可以点「查一下」，先按 DOI 问 [OpenAlex](https://openalex.org)，没有结果就在 PDF 首页里找。
@@ -158,10 +159,11 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 ## 使用边界
 
-- 支持桌面版 Zotero 10.0.11 及之后的 10.0.x 版本，依赖阅读器内部接口。在 macOS 的 10.0.11 上实测，Windows 和 Linux 没有测试过。
+- 支持桌面版 Zotero 11 和 Zotero 10（10.0.11 起），依赖阅读器内部接口。在 macOS 的 11.0 和 10.0.11 上实测，Windows 和 Linux 没有测试过。
 - 阅读模式的功能只作用于 PDF。普通 PDF 视图、全文索引、左侧大纲和已经保存的批注文字不变，朗读仍可能读出行号。
 - 文献面板在回收站、重复条目和订阅里，以及选中笔记时会让开，露出 Zotero 自己的信息栏。
-- 侧边栏只出现在主窗口的标签页里，单独窗口中打开的论文没有。
+- Zotero 10 里，侧边栏只出现在主窗口的标签页里，单独窗口中打开的论文没有。Zotero 11 的每个窗口都有。
+- Zotero 11 可以开多个文库标签，每个标签的筛选互不影响。标签关掉后，它的筛选不会保留。
 - 分屏时，翻译按钮作用于最后点过的那一侧，可以一边看原文、一边看译文。
 - 扫描版 PDF 没有文字，不能翻译和提问。文字层是乱码的 PDF 也无法翻译，插件会直接提示。
 - 独立成行的公式是图片，不会翻译。查找之后才翻译的段落，要重新进入阅读模式才能被查到。
@@ -189,7 +191,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | 阅读模式 | `cleanup.js`、`spacing.js`、`zoom.js`、`citations.js`、`resume.js` |
 | 翻译 | `segments.js` 取出干净的段落，`translate.js` 负责任务和显示，`translators.js` 是不用密钥的翻译方式 |
 | 服务 | `services.js` 在线接口，`local.js` 本机程序，`config.js` 设置，`store.js` 数据库和密钥 |
-| 文献面板 | `marks.js` 读写「其他」字段和计数，`firstpage.js` 从 PDF 首页读标题和作者，`library.js` 连接 Zotero 的文库和列表，`panel/library.js` 画页面 |
+| 文献面板 | `marks.js` 读写「其他」字段和计数，`bulk.js` 批量标记和撤销，`firstpage.js` 从 PDF 首页读标题和作者，`library.js` 连接 Zotero 的文库和列表，`panel/library.js` 画页面 |
 | 侧边栏 | `sidebar.js` 和 `paper.js` 在插件里运行，`panel/` 是没有特权的网页 |
 | 设置和管理 | `settings/` 是设置窗口，`plugins.js` 管理插件，`popup.js` 是工具栏的弹出菜单 |
 | 更新 | `updates.js` 检查、验证和安装，签名用 [scripts/sign-update.mjs](../../scripts/sign-update.mjs) |

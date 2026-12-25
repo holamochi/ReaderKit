@@ -70,6 +70,25 @@ class PluginBuildTests(unittest.TestCase):
         self.assertEqual((self.root / "dist/first/first.xpi").read_bytes(), original)
         self.assertEqual((self.root / "updates/first.json").read_text(), "existing release")
 
+    def test_earlier_version_is_marked_as_compatible(self):
+        old = {
+            "version": "1.2.2", "update_link": "https://example.org/old.xpi", "update_hash": "sha256:0",
+            "applications": {"zotero": {"strict_min_version": "10.0.11", "strict_max_version": "10.0.*"}},
+        }
+        feed = self.root / "updates/first.json"
+        feed.write_text(json.dumps({"addons": {"first@example.org": {"updates": [old]}}}))
+        published = feed.read_text()
+        listed = self.root / "plugins/first/compatible.json"
+        listed.write_text('{"1.2.2": "11.*"}')
+        self.build("first")
+        before, now = json.loads((self.root / "dist/first/updates.json").read_text())["addons"]["first@example.org"]["updates"]
+        self.assertEqual([before["version"], now["version"]], ["1.2.2", "1.2.3"])
+        self.assertEqual(before["applications"]["zotero"], {"strict_min_version": "10.0.11", "strict_max_version": "11.*"})
+        self.assertEqual(before["update_link"], old["update_link"])
+        self.assertEqual(feed.read_text(), published)
+        listed.write_text('{"1.0.0": "11.*"}')
+        self.assertIn("not in the public feed", self.build("first", check=False).stderr)
+
     def test_duplicate_zotero_id(self):
         self.write_manifest("second", "first@example.org")
         result = self.build(check=False)

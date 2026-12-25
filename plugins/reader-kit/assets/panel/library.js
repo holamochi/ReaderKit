@@ -352,6 +352,39 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     const rank = ({ id }) => ({ [READ]: 0, "In Progress": 1, [NEW]: 3 })[id] ?? 2;
     return [...options].sort((a, b) => rank(a) - rank(b));
   };
+  // Asked once: what to do with the papers that were there before this plugin.
+  function askAbout({ unread, opened }) {
+    const read = info.props.find((p) => p.id === "status").options.find((o) => o.id === READ).name;
+    const answer = (which, label, className) =>
+      makePush(
+        label,
+        async (button) => {
+          const { textContent } = button;
+          for (const b of button.parentElement.children) b.disabled = true;
+          if (which !== "none") button.textContent = say("正在标记…", "Marking…");
+          try {
+            const { count } = await call("library.answer", { which });
+            await refresh();
+            if (which === "none") pill(say("以后可以在设置里批量标记", "You can do it later in the settings"), say("打开设置", "Settings"), () => call("settings", { section: "library" }));
+            else pill(say(`已把 ${count} 篇标为${read}`, `Marked ${count} papers as ${read}`), say("撤销", "Undo"), () => run(async () => (await call("library.unmark"), refresh())), true);
+          } finally {
+            button.textContent = textContent;
+            for (const b of button.parentElement?.children || []) b.disabled = false;
+          }
+        },
+        className,
+      );
+    const some = opened && opened < unread ? [answer("opened", say(`只标打开过的 ${opened} 篇`, `Only the ${opened} opened before`))] : [];
+    return make(
+      "div",
+      { className: "hint" },
+      make("strong", { textContent: say("这些文献，以前读过吗？", "Have you read these before?") }),
+      make("p", { textContent: say(`“我的文库”里有 ${unread} 篇还是未读。读过的可以现在一次标好，不用一篇篇点。`, `${unread} papers in My Library are unread. Mark the ones you know in one go.`) }),
+      make("div", { className: "acts" }, answer("new", say(`全部标为${read}`, `Mark all as ${read}`), "main"), ...some, answer("none", say("先不标", "Not now"))),
+      make("small", { className: "quiet", textContent: say("标完可以撤销。已经标过的不会动。", "This can be undone. Papers with a status stay as they are.") }),
+    );
+  }
+
   async function choose(id, value) {
     const next = await call("library.filter", { id, value });
     if (view !== "overview" || !next) return;
@@ -443,7 +476,8 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
     const hint = make("div", { className: "hint", hidden: true }, make("p"), makePush(say("算上下一级", "Include below"), () => call("library.deeper", { on: true })));
     const states = make("div", { className: "states" }, ...tiles);
     states.style.setProperty("--columns", tiles.length < 5 ? tiles.length : 3);
-    sheet.replaceChildren(crumbs, heading, hint, shelf, states, facetBox, folders, reading);
+    const question = make("section", { id: "past" });
+    sheet.replaceChildren(crumbs, heading, question, hint, shelf, states, facetBox, folders, reading);
 
     let at = null;
     let walking = 0;
@@ -462,12 +496,19 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
       }, 700);
     }
 
+    let drawnQuestion = "null";
     let drawnFolders = "";
     let drawnReading = "";
     update = (moves = true) => {
       const { total, counts, filters, path, name, isAll, lastFolder } = info;
       heading.textContent = say(`${total} 篇文献`, total === 1 ? "1 paper" : `${total} papers`);
       drawCrumbs(crumbs, path, isAll ? "" : name);
+      const nextQuestion = JSON.stringify(info.question);
+      if (nextQuestion !== drawnQuestion) {
+        const draw = () => question.replaceChildren(...(info.question ? [askAbout(info.question)] : []));
+        moves ? resizeWith(question, draw) : draw();
+      }
+      drawnQuestion = nextQuestion;
       const further = info.folders.reduce((n, f) => n + f.total, 0);
       hint.hidden = !!total || !further || info.deeper;
       hint.firstChild.textContent = say("文献都在下一级的文件夹里，这一层没有。", "The papers are in the subcollections, there are none at this level.");
@@ -1090,6 +1131,13 @@ function createLibraryPage({ sheet, bar, scopes, arrange, badge, tell }) {
       delete document.documentElement.dataset.library;
       putAway();
       call("cat", { on: false });
+    },
+    // The library in another tab has a filter of its own.
+    turnOver() {
+      clearTimeout(pillTimer);
+      isFound = false;
+      pillStays = 0;
+      if (isShown(bar)) putAway();
     },
     isArranging: () => view === "arrange",
     say: (words) => pill(words),

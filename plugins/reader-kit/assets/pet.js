@@ -76,6 +76,7 @@ function placeOfPet({ width, height, panel = 0, floor = 0, place, size = PET_DEF
 
 function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, problem }) {
   const pets = new Map(); // main window -> pet
+  const homes = new Map(); // main window -> { stop, floor, away }, where it can go
   const jobs = new Set(); // "ask" and "translate" while they run
   let pokes = 0;
   let offer = ""; // a new version that can be installed
@@ -104,8 +105,29 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
     }
   };
 
+  // One cat is enough for all windows. It goes where the reader goes.
+  function join(win) {
+    if (homes.has(win) || !win.ZoteroPane) return;
+    const onFocus = () => run(() => come(win));
+    win.addEventListener("activate", onFocus);
+    homes.set(win, { stop: () => win.removeEventListener("activate", onFocus), floor: 0, away: false });
+    if (!pets.size) add(win);
+  }
+  function part(win) {
+    if (!Cu.isDeadWrapper(win)) homes.get(win)?.stop();
+    homes.delete(win);
+    remove(win);
+    const [next] = homes.keys();
+    if (next && !pets.size) add(next);
+  }
+  function come(win) {
+    if (pets.has(win) || !isOn("pet")) return;
+    for (const other of [...pets.keys()]) remove(other, true);
+    add(win);
+  }
+
   function add(win) {
-    if (pets.has(win) || !win.ZoteroPane || !isOn("pet")) return;
+    if (pets.has(win) || !isOn("pet")) return;
     const doc = win.document;
     const make = (name, className = "") => Object.assign(doc.createElementNS(HTML_NS, name), { className });
     const box = make("div");
@@ -146,6 +168,10 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
     });
     place(pet);
     tick(pet);
+    if (homes.get(win)?.away) {
+      box.hidden = pet.away = true;
+      return;
+    }
     // It looks up from below the edge of the window.
     motion.arrive(box, "translateY(60px)", 600);
   }
@@ -173,7 +199,7 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
     if (pet.drag) return;
     const dock = pet.win.document.getElementById("reader-kit-dock");
     const old = pet.box.style.left ? pet.box.getBoundingClientRect() : null;
-    const { x, y } = placeOfPet({ width: pet.win.innerWidth, height: pet.win.innerHeight, panel: dock?.dataset.open === "true" ? dock.getBoundingClientRect().width : 0, floor: pet.floor || 0, place: readPlace(), size: size() });
+    const { x, y } = placeOfPet({ width: pet.win.innerWidth, height: pet.win.innerHeight, panel: dock?.dataset.open === "true" ? dock.getBoundingClientRect().width : 0, floor: homes.get(pet.win)?.floor || 0, place: readPlace(), size: size() });
     if (parseFloat(pet.box.style.left) === x && parseFloat(pet.box.style.top) === y) return;
     pet.box.style.left = x + "px";
     pet.box.style.top = y + "px";
@@ -386,24 +412,25 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
   }
 
   return {
-    add,
-    remove,
+    add: join,
+    remove: part,
     // After a change in the settings.
     refresh() {
-      const on = isOn("pet");
-      for (const win of Zotero.getMainWindows()) on ? add(win) : remove(win, true);
+      for (const win of Zotero.getMainWindows()) join(win);
+      if (!isOn("pet")) for (const win of [...pets.keys()]) remove(win, true);
+      else if (!pets.size && homes.size) add(homes.has(Zotero.getMainWindow()) ? Zotero.getMainWindow() : [...homes.keys()][0]);
     },
     // The column comes or goes, or has something to click at its foot.
     follow(win, floor = 0) {
+      if (homes.has(win)) homes.get(win).floor = floor;
       const pet = pets.get(win);
-      if (!pet) return;
-      pet.floor = floor;
-      run(() => place(pet));
+      if (pet) run(() => place(pet));
     },
     // The height that it needs, so that the page can leave room.
     room: () => (isOn("pet") ? extent().height : 0),
     // Away while there is a cat on the page of the column.
     rest(win, on) {
+      if (homes.has(win)) homes.get(win).away = on;
       const pet = pets.get(win);
       if (!pet || pet.away === on || (!on && !pet.away)) return;
       pet.away = on;
@@ -469,6 +496,8 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
     },
     shutdown() {
       for (const win of [...pets.keys()]) remove(win);
+      for (const [win, { stop }] of homes) if (!Cu.isDeadWrapper(win)) stop();
+      homes.clear();
       for (const win of Zotero.getMainWindows()) for (const box of win.document.querySelectorAll("#reader-kit-pet")) box.remove();
     },
   };

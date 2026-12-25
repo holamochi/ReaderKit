@@ -2,7 +2,7 @@
 
 **One plugin for reading papers in Zotero: an overview of what you have read, translations below each paragraph, questions about the paper, notes while you read, and a Reading Mode that is clean and easy to read.**
 
-[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
+[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.1/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.webp">
@@ -56,6 +56,7 @@ Click the cat at the top right of the library. The panel lies on Zotero's item p
 
 - **Your own arrangement.** The sliders icon lets you sort and hide everything, and add properties with one choice, several choices, stars or words.
 - **Unread needs no mark.** A paper without a status is unread. After ten seconds in the reader it counts as being read, unless you switch that off. Finished is up to you.
+- **Papers you read long ago.** On the first start after installing or updating, with ten or more unread papers in My Library, the panel opens once and asks. Mark all of them as read, or only those you have opened in Zotero. Later, **Settings → Library panel → Mark many papers** gives any status to the library or to a collection. Both can be undone, and the date of change stays as it was.
 - **Two columns** in the list show the status and the rating. They can be sorted and hidden.
 - **PDFs on their own.** A PDF without an entry shows its title, authors, institution, venue, year, DOI and abstract as well. They are read from its first page on this computer. Check them and click **Save as entry**, or just change one of them, and the PDF gets its entry, with undo. Several can be saved at once. Anonymous review copies are marked as such. Nothing is saved by itself, because the reading can be wrong.
 - **Institution.** Zotero has no field for it. **Look up** asks [OpenAlex](https://openalex.org) with the DOI, then searches the first page of the PDF.
@@ -158,10 +159,11 @@ When there is a new version the cat says so and a red dot appears on the cat in 
 
 ## Limits
 
-- Zotero desktop 10.0.x starting at 10.0.11. It relies on internal reader interfaces. Tested on macOS with 10.0.11, not on Windows or Linux.
+- Zotero desktop 11, and 10 from 10.0.11 on. It relies on internal reader interfaces. Tested on macOS with 11.0 and 10.0.11, not on Windows or Linux.
 - The Reading Mode features work in PDF files only. The normal PDF view, the full-text index, the outline in the sidebar and the text of saved annotations stay as they are. Read Aloud may still read line numbers.
 - The library panel steps aside in the trash, in duplicates and in feeds, and when a note is selected, so that Zotero's own pane can be used.
-- The sidebar is available in tabs of the main window, not for papers in a window of their own.
+- In Zotero 10 the sidebar is available in tabs of the main window, not for papers in a window of their own. In Zotero 11 every window has it.
+- Zotero 11 can show the library in several tabs. Each tab has a filter of its own, which goes when the tab is closed.
 - With two views side by side, the translate button works on the one you clicked last. So you can keep the original on one side and the translation on the other.
 - Scanned PDFs have no text to translate or to ask about. PDFs with a garbled text layer cannot be translated either. The plugin tells you so.
 - Formulas on lines of their own are images and are not translated. Paragraphs translated after you used Find are only found once you reopen Reading Mode.
@@ -189,7 +191,7 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | Reading Mode | `cleanup.js`, `spacing.js`, `zoom.js`, `citations.js`, `resume.js` |
 | Translation | `segments.js` makes clean paragraphs, `translate.js` runs and shows the translation, `translators.js` holds the ways that need no key |
 | Services | `services.js` for online services, `local.js` for programs, `config.js` for the setup, `store.js` for the database and keys |
-| Library panel | `marks.js` reads and writes the field Extra and counts, `firstpage.js` reads title and authors from the first page of a PDF, `library.js` connects the library and the list of Zotero, `panel/library.js` draws the pages |
+| Library panel | `marks.js` reads and writes the field Extra and counts, `bulk.js` marks many papers and takes it back, `firstpage.js` reads title and authors from the first page of a PDF, `library.js` connects the library and the list of Zotero, `panel/library.js` draws the pages |
 | Sidebar | `sidebar.js` and `paper.js` run in the plugin, `panel/` is a web page without any rights |
 | Settings and manager | `settings/` is the settings window, `plugins.js` manages plugins, `popup.js` shows the menus of the toolbar |
 | Updates | `updates.js` looks for, checks and installs them, [scripts/sign-update.mjs](../../scripts/sign-update.mjs) signs them |

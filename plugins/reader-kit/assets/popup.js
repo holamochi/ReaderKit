@@ -70,7 +70,9 @@ function windowsAround(win) {
   // The reader sits in a <browser> or <iframe> of the main window.
   let top = Cu.unwaiveXrays(win);
   for (;;) {
-    const host = top.docShell?.chromeEventHandler?.ownerGlobal;
+    const frame = top.docShell?.chromeEventHandler;
+    // Its window has another name since Zotero 11.
+    const host = frame?.documentGlobal ?? frame?.ownerGlobal;
     if (!host || host === top) break;
     top = host;
   }

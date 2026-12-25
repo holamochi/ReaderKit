@@ -14,6 +14,28 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def earlier(folder, addon_id):
+    """Published versions that run in a newer Zotero than they say.
+
+    An upgrade of Zotero switches a plugin off that does not name the new version.
+    With such an entry in the feed Zotero turns it on again, and then the plugin
+    can offer its own update.
+    """
+    path = folder / "compatible.json"
+    if not path.exists():
+        return []
+    feed = json.loads((ROOT / "updates" / f"{folder.name}.json").read_text(encoding="utf-8"))
+    published = {update["version"]: update for update in feed["addons"][addon_id]["updates"]}
+    entries = []
+    for version, newest in json.loads(path.read_text(encoding="utf-8")).items():
+        if version not in published:
+            raise ValueError(f"{folder.name} {version} is not in the public feed")
+        update = published[version]
+        update["applications"]["zotero"]["strict_max_version"] = newest
+        entries.append(update)
+    return entries
+
+
 def build(folder):
     slug = folder.name
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
@@ -53,7 +75,7 @@ def build(folder):
         "update_hash": f"sha256:{sha256(package)}",
         "applications": {"zotero": compatibility},
     }
-    metadata = {"addons": {app["id"]: {"updates": [update]}}}
+    metadata = {"addons": {app["id"]: {"updates": [*earlier(folder, app["id"]), update]}}}
     updates = dest / "updates.json"
     updates.write_bytes((json.dumps(metadata, indent=2) + "\n").encode())
     checksums = "".join(f"{sha256(f)}  {f.name}\n" for f in (package, updates))

@@ -404,6 +404,87 @@ function modelSection() {
 }
 
 // ---- the library panel ----
+// A status for a whole library or a collection at once.
+function bulkParts(on) {
+  const { bulk } = Kit;
+  const choice = { place: bulk.home(), which: "new", status: "Read" };
+  const nameOf = (id) => bulk.statuses().find((s) => s.id === id)?.name || id;
+  const places = () => bulk.places().map(({ value, name, within }) => [value, name, within]);
+  const placeNow = () => bulk.places().find((p) => p.value === choice.place);
+  const take = (name) => (value) => void (choice[name] = value);
+  let found = { count: 0, marked: 0 };
+  let isBusy = false;
+  let turn = 0;
+
+  const button = push(say("标记", "Mark"), mark, "main");
+  const line = row("…", " ", button, on);
+  const [words, about] = line.firstChild.children;
+  const undo = push(say("撤销", "Undo"), async () => {
+    const count = await busy(() => bulk.undo());
+    toast(say(`已恢复 ${count} 篇`, `${count} papers are as before`));
+  });
+  const undoLine = row(" ", say("Zotero 退出前都可以撤销，之后又改过的不会动。", "Possible until Zotero quits. What you changed since then stays."), undo, on);
+
+  function show() {
+    const { count, marked } = found;
+    const last = bulk.last();
+    undoLine.hidden = !last;
+    if (last) undoLine.firstChild.firstChild.textContent = say(`上次把 ${last.count} 篇标为${nameOf(last.status)}`, `Marked ${last.count} papers as ${nameOf(last.status)}`);
+    if (isBusy) return;
+    words.textContent = count ? say(`会把 ${count} 篇标为${nameOf(choice.status)}`, `${count} papers will be marked as ${nameOf(choice.status)}`) : say("没有要改的文献", "No paper to change");
+    about.textContent = [marked && say(`其中 ${marked} 篇已经标过别的状态。`, `${marked} of them have another status now.`), placeNow()?.isShared && say("群组里的其他人也会看到。", "Everyone in the group will see it.")].filter(Boolean).join(say("", " "));
+    about.hidden = !about.textContent;
+    button.disabled = !count || !pref.get("library") || !pref.get("enabled");
+  }
+  const recount = () =>
+    run(async () => {
+      if (isBusy || !line.offsetParent) return;
+      const mine = ++turn;
+      if (!placeNow()) choice.place = bulk.home();
+      const next = await bulk.count(choice);
+      if (mine !== turn || isBusy) return;
+      found = next;
+      show();
+    });
+  async function busy(action) {
+    isBusy = true;
+    button.disabled = undo.disabled = true;
+    try {
+      return await action();
+    } finally {
+      isBusy = false;
+      undo.disabled = false;
+      await recount();
+      show();
+    }
+  }
+  async function mark() {
+    // As it is now. Something may have changed since it was counted.
+    found = await bulk.count(choice);
+    const { count, marked } = found;
+    const name = nameOf(choice.status);
+    if (!count) return show();
+    if (marked && !sure(say("批量标记", "Mark many papers"), say(`${marked} 篇已经标过别的状态，会一起改成“${name}”。要继续吗？`, `${marked} papers have another status, which will be replaced by “${name}”. Continue?`))) return;
+    const n = await busy(() => bulk.mark({ ...choice }, (done, all) => (words.textContent = say(`已标 ${done} / ${all}`, `${done} of ${all}`))));
+    toast(say(`已把 ${n} 篇标为${name}`, `Marked ${n} papers as ${name}`));
+  }
+
+  updates.add(recount);
+  // Counting reads the whole library. It waits until someone looks at it.
+  new IntersectionObserver((entries) => entries.at(-1).isIntersecting && recount()).observe(line);
+  undoLine.hidden = !bulk.last();
+  return [
+    card(
+      row(say("范围", "Where"), say("文件夹包含它下面的所有子文件夹。", "A collection includes everything below it."), picker(places, () => choice.place, take("place")), on),
+      row(say("哪些文献", "Which papers"), say("“打开过的”是未读里曾在 Zotero 打开过文件的。", "“Opened” are unread papers whose file was open in Zotero before."), segments([["new", say("未读的", "Unread")], ["opened", say("打开过的", "Opened")], ["all", say("全部", "All")]], () => choice.which, take("which")), on),
+      row(say("标为", "Mark as"), "", picker(() => bulk.statuses().map(({ id, name }) => [id, name]), () => choice.status, take("status")), on),
+      line,
+      undoLine,
+    ),
+    note(say("只想改几篇时，在列表里选中它们，面板里就能一起改。", "For a few papers, select them in the list and change them together in the panel.")),
+  ];
+}
+
 function librarySection() {
   const on = { needs: ["library"] };
   const change = (name) => (value) => {
@@ -426,6 +507,8 @@ function librarySection() {
       row(say("打开论文后标为在读", "Mark opened papers as being read"), say("打开 10 秒以上，而且还没有标过状态。", "After ten seconds, if no status was set before."), segments(choices, read("autoReading"), change("autoReading")), on),
       row(say("显示哪些内容", "What is shown"), say("在面板里点滑杆图标就能排序、隐藏和新建。", "Use the sliders icon in the panel to sort, hide and add."), reset, on),
     ),
+    title(say("批量标记", "Mark many papers")),
+    ...bulkParts(on),
     title(say("数据在哪里", "Where it is kept")),
     note(say("状态、评级和你新建的内容写在每篇文献的“其他”字段里，一行一个，会随 Zotero 同步，卸载插件也还在。标签就是 Zotero 的标签。导出 BibTeX 时，“其他”字段会出现在备注里。", "Status, rating and your own properties are lines in the field Extra of each entry. They are synced by Zotero and stay without this plugin. Tags are the tags of Zotero. A BibTeX export puts the field Extra into its note.")),
     note(say("“查一下”第一单位时，会把这篇论文的 DOI 发给 openalex.org，没有结果就在本机的 PDF 首页里找。", "Looking up an institution sends the DOI of the paper to openalex.org. Without a result, the first page of the PDF is searched on this computer.")),

@@ -49,11 +49,11 @@ const VENUES = {
 };
 const OPENALEX = "https://api.openalex.org/works/doi:";
 
-function createLibrary({ marks, firstpage, store, get, set, papers, translate, isOn, changed, problem }) {
+function createLibrary({ views, marks, bulk: { createBulk }, firstpage, store, get, set, papers, translate, isOn, changed, problem }) {
   const say = sayLibrary;
   const index = new Map(); // library -> Map(id of an entry -> its values)
   const loading = new Map(); // library -> promise
-  const states = new Map(); // main window -> { filters, table, rows, text, … }
+  const states = new Map(); // view of the library -> { filters, table, rows, text, … }
   const found = new Map(); // key -> { type, values }, properties met in entries
   const below = new Map(); // collection -> ids of the entries in and below it
   let statuses = null; // what the column with the status needs of setup()
@@ -191,8 +191,8 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
   // ---- where Zotero is ----
   // Null where the pane of Zotero has something of its own to do: the bin, feeds
   // and duplicates.
-  function scopeOf(win) {
-    const rows = win.ZoteroPane?.getCollectionTreeRows?.() || [];
+  function scopeOf(view) {
+    const rows = view?.getCollectionTreeRows() || [];
     if (!rows.length || rows.some((r) => r.isTrash() || r.isFeedsOrFeed() || r.isDuplicates() || r.isShare?.() || r.isBucket?.())) return null;
     const [first] = rows;
     const one = rows.length === 1;
@@ -256,17 +256,17 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
   }
 
   // ---- the state of what is chosen ----
-  function stateOf(win) {
-    if (!states.has(win)) states.set(win, { win, filters: {}, table: "", rows: [], text: "", job: Promise.resolve(), lastFolder: null });
-    return states.get(win);
+  function stateOf(view) {
+    if (!states.has(view)) states.set(view, { view, filters: {}, table: "", rows: [], text: "", job: Promise.resolve(), lastFolder: null });
+    return states.get(view);
   }
   const isFiltered = (filters) => Object.values(filters).some((f) => (Array.isArray(f) ? f.length : f));
   const colorOf = (libraryID, tag) => Zotero.Tags.getColor(libraryID, tag)?.color || "";
 
-  async function overview(win) {
-    const scope = scopeOf(win);
+  async function overview(view) {
+    const scope = scopeOf(view);
     if (!scope) return null;
-    const state = stateOf(win);
+    const state = stateOf(view);
     const all = await valuesIn(scope);
     const { props, blocks } = setup();
     const list = [...all.values()];
@@ -280,6 +280,7 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
       prop.options = [...names.filter((n) => colors.has(n)), ...names.filter((n) => !colors.has(n))].slice(0, 400).map((name) => ({ id: name, name, color: colors.get(name)?.color || "" }));
     }
     if (scope.collection) state.lastFolder = scope.collection.id;
+    const isHome = scope.libraries.length === 1 && scope.libraryID === Zotero.Libraries.userLibraryID;
     const last = state.lastFolder && Zotero.Collections.get(state.lastFolder);
     const collection = scope.collection;
     return {
@@ -297,6 +298,7 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
       deeper: !!Zotero.Prefs.get("recursiveCollections"),
       lastFolder: last && !last.deleted && scope.isAll && last.libraryID === scope.libraryID ? last.name : "",
       reading: await readingNow(all),
+      question: isHome ? await bulk.question() : null,
     };
   }
 
@@ -320,36 +322,40 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
   // while such a filter is set.
   const isMine = (state, row) => !!state.table && Object.values(row.advancedSearch?.conditions || {}).some((c) => c.condition === "tempTable" && c.value === state.table);
 
-  function applyFilter(win) {
-    const state = stateOf(win);
+  function applyFilter(view) {
+    const state = stateOf(view);
     state.job = state.job.then(() => run(() => applyNow(state)));
     return state.job;
   }
+  const drop = (table) => table && Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${table}`, false, { noCache: true }).catch(Zotero.logError);
   async function applyNow(state) {
-    const view = state.win.ZoteroPane?.itemsView;
-    const scope = scopeOf(state.win);
+    const list = state.view.itemsView;
     const old = state.table;
-    if (!view) return;
-    const drop = (table) => table && Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${table}`, false, { noCache: true }).catch(Zotero.logError);
+    if (!list) return;
+    const scope = scopeOf(state.view);
+    const { text, mode, query } = views.typedIn(state.view);
     if (!isFiltered(state.filters) || !scope) {
       state.table = "";
       state.rows = [];
-      if (old && view.collectionTreeRows.some((row) => isMine({ table: old }, row))) await view.setFilter("advanced-search", null);
+      if (old && list.collectionTreeRows.some((row) => isMine({ table: old }, row))) await list.setFilter("advanced-search", query?.() || null);
       return drop(old);
     }
     const { props } = setup();
-    const ids = [];
+    let ids = [];
     for (const map of await Promise.all(scope.libraries.map(load))) for (const [id, values] of map) if (marks.fits(values, props, state.filters)) ids.push(id);
+    if (query) {
+      const hits = new Set((await Promise.all(scope.libraries.map((id) => query(id).search()))).flat());
+      ids = ids.filter((id) => hits.has(id));
+    }
     const table = await Zotero.Search.idsToTempTable(ids, { idColumn: "id" });
     const search = new Zotero.Search();
     search.libraryID = scope.libraryID;
     search.addCondition("tempTable", "is", table);
-    const text = view.collectionTreeRows[0]?.searchText || "";
-    if (text) search.addCondition("quicksearch-" + Zotero.Prefs.get("search.quicksearch-mode"), "contains", text);
-    Object.assign(state, { table, text, rows: view.collectionTreeRows });
+    if (text && !query) search.addCondition("quicksearch-" + mode, "contains", text);
+    Object.assign(state, { table, text, rows: list.collectionTreeRows });
     state.busy = true;
     try {
-      await view.setFilter("advanced-search", search);
+      await list.setFilter("advanced-search", search);
     } finally {
       state.busy = false;
     }
@@ -360,35 +366,50 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
   // words in the search field too. If the same folder has lost it, Zotero wants
   // to show something that the filter hides, and the filter goes.
   function onRefresh(state) {
-    const view = state.win.ZoteroPane?.itemsView;
-    if (!state.table || state.busy || !view) return;
-    const rows = view.collectionTreeRows;
+    if (!state.table || state.busy || state.searching) return;
+    const rows = state.view.itemsView.collectionTreeRows;
     const isSame = rows.length === state.rows.length && rows.every((r) => state.rows.includes(r));
-    if (!isSame) return void applyFilter(state.win);
+    if (!isSame) return void applyFilter(state.view);
     if (!rows.every((r) => isMine(state, r))) {
       state.filters = {};
       state.table = "";
-      changed(state.win);
-    } else if ((rows[0]?.searchText || "") !== state.text) applyFilter(state.win);
+      changed(state.view);
+    } else if (views.typedIn(state.view).text !== state.text) applyFilter(state.view);
   }
 
-  function setFilter(win, id, value) {
-    const state = stateOf(win);
+  // Zotero follows the search field in up to two steps, and a query in it drives
+  // out the filter. Afterwards the filter goes along with what is typed now.
+  function watchSearch(state) {
+    const { view } = state;
+    const { search } = view;
+    const own = async function (...args) {
+      state.searching = (state.searching || 0) + 1;
+      try {
+        return await search.apply(this, args);
+      } finally {
+        if (!--state.searching && state.table) applyFilter(view);
+      }
+    };
+    view.search = own;
+    return () => view.search === own && (view.search = search);
+  }
+
+  function setFilter(view, id, value) {
+    const state = stateOf(view);
     if (id === undefined) state.filters = {};
     else if (Array.isArray(state.filters[id]) || typeof value === "string") {
       const list = state.filters[id] || [];
       state.filters[id] = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
     } else state.filters[id] = value;
-    applyFilter(win);
-    return overview(win);
+    applyFilter(view);
+    return overview(view);
   }
 
   // ---- one paper or several ----
   // What the panel shows for a selection, or null if the pane of Zotero is needed.
-  function selectionIn(win) {
-    const pane = win.ZoteroPane;
-    if (!scopeOf(win)) return null;
-    const list = pane.getSelectedItems();
+  function selectionIn(view) {
+    if (!view?.itemsView || !scopeOf(view)) return null;
+    const list = view.itemsView.getSelectedItems();
     if (list.some((i) => !(i instanceof Zotero.Item) || i.isNote() || i.isAnnotation() || i.deleted)) return null;
     // A file below its entry stands for the entry.
     const items = [...new Set(list.map((i) => i.parentItem || i))];
@@ -613,6 +634,26 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
     } else setMark(item, prop.id, prop.type, prop.id === "status" && value === "new" ? undefined : value);
   };
 
+  // One status for many papers, see bulk.js.
+  const statusProp = () => setup().props.find((p) => p.id === "status");
+  const bulk = createBulk({
+    get,
+    set,
+    library: {
+      load,
+      idsBelow,
+      statuses: () => statusProp().options,
+      statusOf: (id) => index.get(Zotero.Items.get(id)?.libraryID)?.get(id)?.status,
+      // Returns the ids of those that could be changed.
+      async mark(ids, wanted, options) {
+        const items = pick(ids).filter(isPaper);
+        const prop = statusProp();
+        await saveAll(items, (item) => writeValue(item, prop, wanted(item.id)), options);
+        return items.map((i) => i.id);
+      },
+    },
+  });
+
   // `value` sets, `add` and `drop` change one of several choices.
   async function change({ ids, prop: id, value, add, drop }) {
     const prop = setup().props.find((p) => p.id === id);
@@ -766,25 +807,27 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
       }
     }
     saveSetup(all);
-    for (const win of states.keys()) changed(win);
+    changed();
     return { ...setup(), made };
   }
 
   // ---- what the page asks for ----
   function handlers(win, selected) {
     const { ZoteroPane: pane } = win;
-    const collections = pane.collectionsView;
+    const view = views.currentView(win);
     return {
-      "library.overview": () => overview(win),
-      "library.filter": (data) => setFilter(win, data.id, data.value),
+      "library.overview": () => overview(view),
+      "library.filter": (data) => setFilter(view, data.id, data.value),
       "library.describe": async () => {
         const items = selected();
-        return items.length ? { ...(await describe(items)), filtered: isFiltered(stateOf(win).filters) } : null;
+        return items.length ? { ...(await describe(items)), filtered: !!view && isFiltered(stateOf(view).filters) } : null;
       },
       "library.setup": async () => {
         await Promise.all([...index.keys()].map(load));
         return setup();
       },
+      "library.answer": async (data) => ({ count: await bulk.answer(data.which) }),
+      "library.unmark": bulk.undo,
       "library.arrange": arrange,
       "library.uses": async (data) => (await countUses(data.id, data.option)).length,
       "library.set": change,
@@ -820,9 +863,10 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
         if (Array.isArray(ids)) await pane.selectItems(ids);
       },
       "library.folder": async (data) => {
-        const state = stateOf(win);
-        if (data.last) return collections.selectCollection(state.lastFolder);
-        return data.id ? collections.selectCollection(data.id) : collections.selectLibrary(scopeOf(win)?.libraryID);
+        // From a paper in a window without a library, one is opened.
+        const { collectionsView } = view || (await pane.openLibraryViewForLibrary(Zotero.Collections.get(data.id).libraryID));
+        if (data.last) return collectionsView.selectCollection(stateOf(view).lastFolder);
+        return data.id ? collectionsView.selectCollection(data.id) : collectionsView.selectLibrary(scopeOf(view)?.libraryID);
       },
       "library.deeper": (data) => Zotero.Prefs.set("recursiveCollections", !!data.on),
       "file.open": async (data) => {
@@ -920,7 +964,7 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
     if (telling) return;
     telling = Zotero.Promise.delay(90).then(() => {
       telling = null;
-      for (const win of states.keys()) if (!Cu.isDeadWrapper(win)) changed(win);
+      changed();
     });
   };
   // A file has got its entry. What was noted on the file goes there.
@@ -963,6 +1007,10 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
 
   return {
     setup,
+    bulk,
+    // Whether the question about the papers that are there already waits for its
+    // first time on screen.
+    hasQuestion: async (view) => !get("libraryAsked") && (!view || scopeOf(view)?.libraryID === Zotero.Libraries.userLibraryID) && !!(await bulk.question()),
     selectionIn,
     scopeOf,
     fileOf,
@@ -973,24 +1021,32 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
     removeColumns,
     // The arrangement was changed from outside.
     forget: () => (statuses = null),
-    clearFilter(win) {
-      if (!states.has(win) || !isFiltered(states.get(win).filters)) return;
-      states.get(win).filters = {};
-      applyFilter(win);
+    clearFilters() {
+      for (const [view, state] of states) {
+        if (!isFiltered(state.filters)) continue;
+        state.filters = {};
+        applyFilter(view);
+      }
     },
-    add(win) {
-      const state = stateOf(win);
-      state.onRefresh = () => run(() => onRefresh(state));
-      win.ZoteroPane.itemsView?.onRefresh.addListener(state.onRefresh);
+    add(view) {
+      const state = stateOf(view);
+      const listener = () => run(() => onRefresh(state));
+      view.itemsView.onRefresh.addListener(listener);
+      const forgetSearch = watchSearch(state);
+      state.leave = () => {
+        view.itemsView?.onRefresh.removeListener(listener);
+        forgetSearch();
+      };
     },
-    remove(win) {
-      const state = states.get(win);
-      states.delete(win);
-      if (!state || Cu.isDeadWrapper(win)) return;
-      win.ZoteroPane?.itemsView?.onRefresh.removeListener(state.onRefresh);
-      if (!state.table) return;
+    // `isGone` if Zotero takes the view away, and not the plugin leaves it.
+    remove(view, isGone = false) {
+      const state = states.get(view);
+      states.delete(view);
+      if (!state || Cu.isDeadWrapper(view)) return;
+      state.leave?.();
       state.filters = {};
-      run(() => applyNow(state));
+      if (isGone) state.job.then(() => drop(state.table));
+      else if (state.table) run(() => applyNow(state));
     },
     // A paper that is open for a moment is being read, unless something else was noted.
     async opened(reader) {
@@ -1003,8 +1059,7 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
       if (!isPaper(item) || !item.isEditable()) return;
       if (item.isAttachment()) await item.loadDataType("note");
       if (valuesOf(item).status !== "new") return;
-      const status = setup().props.find((p) => p.id === "status");
-      await saveAll([item], () => writeValue(item, status, "In Progress"), { skipDateModifiedUpdate: true });
+      await saveAll([item], () => writeValue(item, statusProp(), "In Progress"), { skipDateModifiedUpdate: true });
     },
     start() {
       observer = Zotero.Notifier.registerObserver({ notify: (event, type, ids) => run(() => onNotify(event, type, ids)) }, ["item", "item-tag", "collection", "collection-item"], "reader-kit-library");
@@ -1020,7 +1075,7 @@ function createLibrary({ marks, firstpage, store, get, set, papers, translate, i
       if (observer) Zotero.Notifier.unregisterObserver(observer);
       for (const id of prefObservers.splice(0)) Zotero.Prefs.unregisterObserver(id);
       observer = null;
-      for (const win of [...states.keys()]) this.remove(win);
+      for (const view of [...states.keys()]) this.remove(view);
       removeColumns();
       index.clear();
       loading.clear();

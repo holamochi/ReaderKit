@@ -53,7 +53,8 @@ function find(words) {
     let any = false;
     const inTitle = part.firstChild.textContent.toLowerCase().includes(wanted);
     for (const line of part.querySelectorAll(".row, .plugin")) {
-      const hit = inTitle || line.textContent.toLowerCase().includes(wanted);
+      const heading = line.closest(".card")?.previousElementSibling;
+      const hit = inTitle || line.textContent.toLowerCase().includes(wanted) || (!!heading?.matches("h2") && heading.textContent.toLowerCase().includes(wanted));
       if (hit) any = true;
       if (line.hidden && !line.dataset.unmatched) continue; // has no use at the moment
       line.hidden = !hit;

@@ -1,5 +1,18 @@
 # Reader Kit
 
+## 0.3.1 · 2026-12-25
+
+Works with Zotero 11 as well as with Zotero 10.
+
+- On the first start the panel asks once whether the papers in the library have been read. All of them can be marked, or only those that were opened in Zotero, with undo.
+- The settings mark many papers at once: the library or a collection with everything below it, with any status.
+- Every tab with a library has a filter of its own, and the panel follows the tab.
+- The sidebar is there in every window, also for a paper that was moved into a new one.
+- A query in the search field, like `by:smith`, and a filter of the panel narrow down the list together.
+- There is one cat for all windows. It comes along to the window you use.
+- Papers that are open in other windows can be attached to a question.
+- The panel comes in above the messages of Zotero at the top of the window, and leaves no empty corner beside them.
+
 ## 0.3.0 · 2026-12-24
 
 The library:

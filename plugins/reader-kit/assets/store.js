@@ -181,9 +181,11 @@ async function readKey(service) {
 // Encrypted with the keychain of the system, like Zotero's own keys. An empty key removes it.
 async function saveKey(service, key) {
   const old = await findLogin(service);
-  if (!key) return void (old && Services.logins.removeLogin(old));
+  // Zotero 11 has only the ones that take their time, Zotero 10 only the others.
+  const { logins } = Services;
+  if (!key) return void (old && (await (logins.removeLoginAsync ? logins.removeLoginAsync(old) : logins.removeLogin(old))));
   const LoginInfo = Components.Constructor("@mozilla.org/login-manager/loginInfo;1", Ci.nsILoginInfo, "init");
   const login = new LoginInfo(ORIGIN, null, REALM, service, await Zotero.OSKeyStore.encrypt(key), "", "");
-  if (old) Services.logins.modifyLogin(old, login);
-  else await Services.logins.addLoginAsync(login);
+  if (!old) await logins.addLoginAsync(login);
+  else await (logins.modifyLoginAsync ? logins.modifyLoginAsync(old, login) : logins.modifyLogin(old, login));
 }

@@ -13,6 +13,7 @@ const run = (action) => Promise.resolve().then(action).catch(report);
 
 let paper = null; // { id, title }
 let tab = "chat";
+let shownLibrary; // which of the tabs with a library, if Zotero has several
 let place = "reader"; // or "library"
 let kept = "paper"; // the tab to go back to when something is chosen in the library
 let unread = false; // the chats and notes of this paper are read when they are looked at
@@ -926,9 +927,11 @@ const events = {
     if (!isOn[tab]) showTab(TABS.find((name) => name !== "overview" && isOn[name]) || tab);
   },
   // Where the page is and how many papers are chosen there.
-  scene({ place: next, count }) {
+  scene({ place: next, count, library }) {
     const isOther = next !== place;
     place = next;
+    if (library !== shownLibrary) libraryPage.turnOver();
+    shownLibrary = library;
     const none = place === "library" && !count;
     tabButton("overview").hidden = place !== "library";
     $("tabs").hidden = none;
@@ -969,7 +972,7 @@ const events = {
   },
   show: ({ tab: name }) => {
     showTab(name);
-    if (name === "paper") return;
+    if (name === "paper" || name === "overview") return;
     // The column may still be on its way. Nothing is to be scrolled to it.
     (name === "chat" ? $("question") : editor).focus({ preventScroll: true });
   },

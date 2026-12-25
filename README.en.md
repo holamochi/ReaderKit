@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://zotero.guzilab.com">Website (Chinese)</a> ·
-  <a href="https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi">Download 0.3.0</a> ·
+  <a href="https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.1/reader-kit.xpi">Download 0.3.1</a> ·
   <a href="plugins/reader-kit/README.en.md">Guide</a> ·
   <a href="plugins/reader-kit/CHANGELOG.md">Changelog</a> ·
   <a href="https://github.com/holamochi/ReaderKit/issues">Issues</a> ·
@@ -39,11 +39,11 @@ Every part can be switched off. The [guide](plugins/reader-kit/README.en.md) has
 
 ## Installation
 
-1. [Download reader-kit.xpi](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.0/reader-kit.xpi). Keep the extension.
+1. [Download reader-kit.xpi](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.1/reader-kit.xpi). Keep the extension.
 2. In Zotero desktop, open **Tools → Plugins**, click the gear icon, then choose **Install Plugin From File…**.
 3. Select the file. Then open a PDF and click the translate button or the cat in the toolbar.
 
-Needs Zotero 10.0.11 or a later 10.0.x. Tested on macOS, not yet on Windows or Linux.
+Works with Zotero 11 and with Zotero 10 from 10.0.11 on. Tested on macOS, not yet on Windows or Linux.
 
 ## Privacy
 

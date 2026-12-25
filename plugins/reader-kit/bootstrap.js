@@ -250,10 +250,10 @@ async function startup({ rootURI, version }) {
   for (const name of features) defaults.setBoolPref(name, true);
   const load = (name) => {
     const target = {};
-    Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true });
+    Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true, allowUnsafeURL: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "marks", "firstpage", "library", "notefiles", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "marks", "firstpage", "views", "bulk", "library", "notefiles", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   assets.cat = load("assets/panel/cat.js");
   assets.motion = load("assets/panel/motion.js");
@@ -287,7 +287,9 @@ async function startup({ rootURI, version }) {
   });
   const papers = assets.paper.createPapers({ plan: cleanup.plan, segments, pageText: spacing.pageText, missingSpaces: spacing.missingSpaces });
   library = assets.library.createLibrary({
+    views: assets.views,
     marks: assets.marks,
+    bulk: assets.bulk,
     firstpage: assets.firstpage,
     store,
     get: config.get,
@@ -295,13 +297,14 @@ async function startup({ rootURI, version }) {
     papers,
     translate: assets.translate.createTextTranslator({ services, translators: assets.translators, store, config }),
     isOn,
-    changed: (win) => sidebar.libraryChanged(win),
+    changed: (view) => sidebar.libraryChanged(view),
     problem: (e) => guard("library", () => { throw e; }),
   });
   sidebar = assets.sidebar.createSidebar({
     rootURI,
     papers,
     library,
+    views: assets.views,
     choosePages: assets.paper.choosePages,
     pageList: assets.paper.pageList,
     services,
@@ -380,6 +383,7 @@ async function startup({ rootURI, version }) {
       sidebar.modelsChanged();
     },
     sidebarChanged: () => sidebar.refresh(),
+    bulk: library.bulk,
     libraryChanged: () => guard("library", () => (library.forget(), showColumns(), sidebar.refresh())),
     explain: (e, name) => assets.translate.explain(e, name),
     readSharedTerms: async () => translator.writeTerms(await store.readTerms("")),
@@ -423,6 +427,7 @@ async function startup({ rootURI, version }) {
     showColumns();
   });
   guard("chat", () => sidebar.startup());
+  sidebar.offerMarks().catch((e) => guard("library", () => { throw e; }));
   guard("pet", () => pet.refresh());
   updater.start().catch((e) => guard("updates", () => { throw e; }));
   for (const reader of Zotero.Reader._readers) track(reader);
@@ -432,6 +437,14 @@ function onMainWindowLoad({ window }) {
   window.MozXULElement.insertFTLIfNeeded(texts);
   guard("chat", () => sidebar?.addDock(window));
   guard("pet", () => pet?.add(window));
+}
+
+// Since Zotero 11: a tab with a library is ready or goes away.
+function onLibraryViewLoad({ window, libraryView }) {
+  guard("library", () => sidebar?.addView(window, libraryView));
+}
+function onLibraryViewUnload({ window, libraryView }) {
+  guard("library", () => sidebar?.removeView(window, libraryView));
 }
 
 function onMainWindowUnload({ window }) {

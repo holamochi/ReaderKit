@@ -626,6 +626,23 @@ h2 + .place {
 .hint p {
   margin: 0 0 8px;
 }
+.hint strong {
+  display: block;
+  margin-bottom: 3px;
+  font-weight: 600;
+}
+.hint small {
+  display: block;
+  margin-top: 8px;
+}
+/* The space above goes with it when it shrinks to nothing. */
+#past {
+  display: flow-root;
+}
+/* Room for the cat, which sits on the bar below. */
+#past .hint {
+  margin-bottom: 14px;
+}
 .acts {
   display: flex;
   flex-wrap: wrap;
