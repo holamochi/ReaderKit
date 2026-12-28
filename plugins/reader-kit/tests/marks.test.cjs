@@ -72,9 +72,8 @@ test("many papers are counted quickly", () => {
 
 test("the arrangement of the panel", () => {
   const prefs = {};
-  const Zotero = { locale: "en-US" };
   const source = fs.readFileSync(__dirname + "/../assets/library.js", "utf8").replace('"use strict";', "");
-  const make = new Function("Zotero", source + ";return createLibrary")(Zotero);
+  const make = new Function("say", source + ";return createLibrary")((zh, en) => en);
   const library = make({ marks: M, bulk: { createBulk: () => ({}) }, get: (name) => prefs[name], set: (name, value) => (prefs[name] = value) });
   const names = (list) => list.map((e) => e.id);
   const first = library.setup();

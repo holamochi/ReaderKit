@@ -13,6 +13,7 @@ const features = [
   "imageZoom",
   "wordSpacing",
   "translation",
+  "selection",
   "library",
   "chat",
   "notes",
@@ -23,14 +24,17 @@ const features = [
 const spacingPlugin = "reader-word-spacing@local"; // now part of Reader Kit
 const APP_SHUTDOWN = 2;
 const SETTINGS = "chrome://reader-kit/content/settings/window.html";
+const PANE = "reader-kit-pane";
 // Everything else that can be set. A reset clears these as well.
-const options = ["translateWith", "language", "translationSize", "sidebarWidth", "chatModel", "chatEffort", "chatScope", "chatLanguage", "chatDetail", "chatInstructions", "chatFollow", "chatDrawing", "petSize", "petCoat", "petPlays", "petTalks", "petSleep", "petPlace", "libraryPanel", "autoReading", "libraryColumns", "updateMode"];
-const texts = "reader-kit.ftl";
+const looks = ["translationSize", "translationLeading", "translationGap", "selectionSize", "selectionLeading", "selectionTracking", "selectionWidth", "selectionHeight", "selectionFont"];
+const options = [...looks, "uiLanguage", "translateWith", "language", "selectionStart", "selectionWith", "selectionComment", "sidebarWidth", "chatModel", "chatEffort", "chatScope", "chatLanguage", "chatDetail", "chatInstructions", "chatFollow", "chatDrawing", "petSize", "petCoat", "petPlays", "petTalks", "petSleep", "petPlace", "libraryPanel", "autoReading", "libraryColumns", "updateMode"];
 const readers = new Map();
 const views = new Map();
 const problems = new Map(); // feature -> its last error, for the settings page
 let assets = {}; // the scripts, loaded anew at every start
-let translator, library, sidebar, resume, pet, updater, config, AddonManager;
+let words = {}; // say() and uiLocale() of assets/words.js
+let shownIn = ""; // the language that is on the screen
+let translator, selection, library, sidebar, resume, pet, updater, config, AddonManager;
 let chromePages = null;
 let hasSpacingPlugin = false;
 let observers = [];
@@ -127,6 +131,46 @@ function onSettingsChange() {
   guard("pet", () => pet.refresh());
 }
 
+// Another language shows at once as well, wherever words of Reader Kit are.
+function onLanguageChange() {
+  if (words.uiLocale() === shownIn) return;
+  shownIn = words.uiLocale();
+  onSettingsChange();
+  guard("translation", () => translator.relabel());
+  guard("library", () => {
+    library.forget();
+    library.removeColumns();
+    showColumns();
+  });
+  sidebar.relabel().catch((e) => guard("chat", () => { throw e; }));
+  addPane();
+}
+
+// The page in the settings of Zotero. It gets its words when it is opened, but
+// its name when it is registered. That takes a moment, so one waits for the other.
+let pane = Promise.resolve();
+function addPane() {
+  pane = pane
+    .then(async () => {
+      if (!active) return;
+      if (Zotero.PreferencePanes.pluginPanes.some((p) => p.id === PANE)) Zotero.PreferencePanes.unregister(PANE);
+      await Zotero.PreferencePanes.register({ pluginID: id, id: PANE, label: words.say("阅读工具箱", "Reader Kit"), image: "assets/icon.svg", src: "assets/pane.xhtml" });
+    })
+    .catch((e) => guard("settings", () => { throw e; }));
+}
+function labelPane(pane) {
+  const { say } = words;
+  pane.querySelector("checkbox").setAttribute("label", say("启用阅读工具箱", "Use Reader Kit"));
+  pane.querySelector("button").setAttribute("label", say("打开 Reader Kit 设置…", "Open Reader Kit Settings…"));
+  pane.querySelector("p").textContent = say("翻译、对话、笔记、阅读、小猫和插件管理都在这个窗口里。也可以从阅读工具栏上小猫旁边的箭头打开。", "Translation, chat, notes, reading, the cat and all plugins are set up in this window. The arrow beside the cat in the reader toolbar opens it as well.");
+}
+
+// Sizes and spacing need no more than another style.
+function onLookChange() {
+  guard("translation", () => translator.restyle());
+  guard("selection", () => selection.restyle());
+}
+
 function showColumns() {
   if (isOn("library") && config.get("libraryColumns") !== false) library.addColumns();
   else library.removeColumns();
@@ -215,7 +259,10 @@ function addMissingButtons(reader) {
   addButtons({ reader, doc, append });
 }
 
-const onSelection = (event) => guard("chat", () => sidebar.onSelection(event));
+function onSelection(event) {
+  guard("selection", () => selection.onSelection(event));
+  guard("chat", () => sidebar.onSelection(event));
+}
 
 function onToolbar(event) {
   track(event.reader);
@@ -232,13 +279,13 @@ const settingsWindow = () => [...Services.wm.getEnumerator(null)].find((win) => 
 // The window with all settings, at one of its sections. A window that opens
 // inside the answer to a promise blocks Zotero for good, so it waits for a
 // turn of its own.
-function openSettings(section = "") {
+function openSettings(section = "", part = "") {
   const main = Zotero.getMainWindow();
   main.setTimeout(() => {
     const open = settingsWindow();
-    if (!open) return void main.openDialog(SETTINGS, "", "chrome,dialog=no,resizable,centerscreen,width=920,height=700", { section });
+    if (!open) return void main.openDialog(SETTINGS, "", "chrome,dialog=no,resizable,centerscreen,width=920,height=700", { section, part });
     open.focus();
-    if (section) open.wrappedJSObject.showSection(section);
+    if (section) open.wrappedJSObject.showSection(section, part);
   }, 0);
 }
 
@@ -249,11 +296,14 @@ async function startup({ rootURI, version }) {
   const defaults = Services.prefs.getDefaultBranch(branch);
   for (const name of features) defaults.setBoolPref(name, true);
   const load = (name) => {
-    const target = {};
+    const target = { ...words };
     Services.scriptloader.loadSubScriptWithOptions(rootURI + name, { target, ignoreCache: true, allowUnsafeURL: true });
     return target;
   };
-  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "paper", "marks", "firstpage", "views", "bulk", "library", "notefiles", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
+  words = {};
+  words = load("assets/words.js").createWords(() => Zotero.Prefs.get(branch + "uiLanguage", true));
+  shownIn = words.uiLocale();
+  const names = ["cleanup", "zoom", "spacing", "segments", "services", "local", "translators", "popup", "store", "config", "translate", "engines", "selection", "paper", "marks", "firstpage", "views", "bulk", "library", "notefiles", "sidebar", "plugins", "citations", "resume", "pet", "updates"];
   assets = Object.fromEntries(names.map((name) => [name, load(`assets/${name}.js`)]));
   assets.cat = load("assets/panel/cat.js");
   assets.motion = load("assets/panel/motion.js");
@@ -265,6 +315,7 @@ async function startup({ rootURI, version }) {
   hasSpacingPlugin = false;
   problems.clear();
   config = assets.config.createConfig({ branch, services, translators: assets.translators, store });
+  await config.keepWay().catch((e) => guard("translation", () => { throw e; }));
   translator = assets.translate.createTranslator({
     plan: cleanup.plan,
     updateLayout: cleanup.updateLayout,
@@ -279,13 +330,31 @@ async function startup({ rootURI, version }) {
     choices: config.listWays,
     choose: (id) => config.set("translateWith", id),
     readLanguage: config.readLanguage,
-    readSize: config.readSize,
+    readLook: config.readLook,
     openSettings,
     copy: (words) => Zotero.Utilities.Internal.copyTextToClipboard(words),
     notice: (...what) => pet?.notice(...what),
     problem: (e) => guard("translation", () => { throw e; }),
   });
   const papers = assets.paper.createPapers({ plan: cleanup.plan, segments, pageText: spacing.pageText, missingSpaces: spacing.missingSpaces });
+  const translateText = assets.translate.createTextTranslator({ services, translators: assets.translators, store, config });
+  selection = assets.selection.createSelection({
+    translate: translateText,
+    translators: assets.translators,
+    drawEngine: assets.engines.drawEngine,
+    popup: assets.popup,
+    papers,
+    services,
+    store,
+    config,
+    tidy: segments.tidy,
+    needsTranslation: segments.needsTranslation,
+    plainText: segments.plainText,
+    copy: (words) => Zotero.Utilities.Internal.copyTextToClipboard(words),
+    openSettings,
+    isOn,
+    problem: (e) => guard("selection", () => { throw e; }),
+  });
   library = assets.library.createLibrary({
     views: assets.views,
     marks: assets.marks,
@@ -295,7 +364,7 @@ async function startup({ rootURI, version }) {
     get: config.get,
     set: config.set,
     papers,
-    translate: assets.translate.createTextTranslator({ services, translators: assets.translators, store, config }),
+    translate: translateText,
     isOn,
     changed: (view) => sidebar.libraryChanged(view),
     problem: (e) => guard("library", () => { throw e; }),
@@ -357,6 +426,8 @@ async function startup({ rootURI, version }) {
   // For the settings window.
   Zotero.ReaderKit = {
     version,
+    ...words,
+    labelPane,
     config,
     problems,
     settings: [...features, ...options, "service", "services", "updateSkipped", "updatedNotes"],
@@ -395,26 +466,19 @@ async function startup({ rootURI, version }) {
     updates: updater,
     plugins: assets.plugins.createPluginManager({ AddonManager, isOn, icon: rootURI + "assets/plugins.svg" }),
   };
-  Zotero.PreferencePanes.register({
-    pluginID: id,
-    id: "reader-kit-pane",
-    label: Zotero.locale.startsWith("zh") ? "阅读工具箱" : "Reader Kit",
-    image: rootURI + "assets/icon.svg",
-    src: rootURI + "assets/pane.xhtml",
-  });
+  addPane();
   guard("plugins", () => {
-    for (const win of Zotero.getMainWindows()) win.MozXULElement.insertFTLIfNeeded(texts);
+    // Zotero makes the items anew whenever the menu opens.
+    const item = (zh, en, onCommand) => ({ menuType: "menuitem", onShowing: (event, { menuElem }) => menuElem.setAttribute("label", words.say(zh, en)), onCommand });
     Zotero.MenuManager.registerMenu({
       menuID: "reader-kit-tools",
       pluginID: id,
       target: "main/menubar/tools",
-      menus: [
-        { menuType: "menuitem", l10nID: "reader-kit-menu-settings", onCommand: () => openSettings() },
-        { menuType: "menuitem", l10nID: "reader-kit-menu-plugins", onCommand: () => openSettings("plugins") },
-      ],
+      menus: [item("Reader Kit 设置…", "Reader Kit Settings…", () => openSettings()), item("插件管理…", "Manage Plugins…", () => openSettings("plugins"))],
     });
   });
-  observers = [...features, "translationSize"].map((name) => Zotero.Prefs.registerObserver(branch + name, onSettingsChange, true));
+  const observe = (names, action) => names.map((name) => Zotero.Prefs.registerObserver(branch + name, action, true));
+  observers = [...observe(features, onSettingsChange), ...observe(looks, onLookChange), ...observe(["uiLanguage"], onLanguageChange)];
   Zotero.Reader.registerEventListener("renderToolbar", onToolbar, id);
   Zotero.Reader.registerEventListener("renderTextSelectionPopup", onSelection, id);
   AddonManager.addAddonListener(addonListener);
@@ -434,7 +498,6 @@ async function startup({ rootURI, version }) {
 }
 
 function onMainWindowLoad({ window }) {
-  window.MozXULElement.insertFTLIfNeeded(texts);
   guard("chat", () => sidebar?.addDock(window));
   guard("pet", () => pet?.add(window));
 }
@@ -466,17 +529,17 @@ function shutdown(data, reason) {
   readers.clear();
   for (const view of [...views.keys()]) release(view);
   guard("translation", () => translator.shutdown());
+  guard("selection", () => selection.shutdown());
   guard("chat", () => sidebar.shutdown());
   guard("library", () => library.stop());
   guard("pet", () => pet.shutdown());
   // The next version brings its own styles into papers that stay open. What is
-  // still fading out goes at once.
+  // still fading out goes at once, and so does what is in an open popup.
   for (const reader of Zotero.Reader._readers)
     guard("styles", () => {
       const win = reader._iframeWindow;
-      if (win && !Cu.isDeadWrapper(win)) for (const el of win.document.querySelectorAll('style[class^="reader-kit"],.reader-kit-pop,.reader-image-zoom')) el.remove();
+      if (win && !Cu.isDeadWrapper(win)) for (const el of win.document.querySelectorAll('style[class^="reader-kit"],.reader-kit-pop,.reader-image-zoom,.section:has(>.reader-kit-words,>.reader-kit-ask)')) el.remove();
     });
-  for (const win of Zotero.getMainWindows()) win.document.querySelector(`link[href="${texts}"]`)?.remove();
   guard("settings", () => settingsWindow()?.close());
   delete Zotero.ReaderKit;
   chromePages?.destruct();

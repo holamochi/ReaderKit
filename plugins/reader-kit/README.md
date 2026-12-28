@@ -1,8 +1,8 @@
 # <img src="assets/icon.svg" width="28" align="top" alt=""> Reader Kit · 阅读工具箱
 
-**在 Zotero 里读论文，装这一个就够：整理文献和阅读进度、逐段对照翻译、针对论文提问、边读边记笔记，并让阅读模式干净好读。**
+**在 Zotero 里读论文，装这一个就够：整理文献和阅读进度、逐段对照和划词翻译、针对论文提问、边读边记笔记，并让阅读模式干净好读。**
 
-[官网](https://zotero.guzilab.com) · [下载安装包](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.1/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [仓库首页](../../README.md)
+[官网](https://zotero.guzilab.com) · [下载安装包](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.4.0/reader-kit.xpi) · [更新记录](CHANGELOG.md) · [English](README.en.md) · [仓库首页](../../README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.zh-CN.webp">
@@ -13,7 +13,7 @@
 
 在 Zotero 桌面版的「工具 → 插件 → 齿轮 → 从文件安装插件…」里选择下载的 `.xpi`，打开 PDF 并切换到阅读模式即可。
 
-所有设置都在一个窗口里：点阅读工具栏上小猫旁边的箭头，选「设置…」，也可以从「工具 → Reader Kit 设置…」打开。每个功能都能单独开关，已打开的论文会立即更新，关闭后恢复原样。界面跟随 Zotero 的浅色或深色外观。插件不修改 PDF 和批注。只有翻译、对话和查第一单位会联网，而且要你点了按钮才会发送内容。
+所有设置都在一个窗口里：点阅读工具栏上小猫旁边的箭头，选「设置…」，也可以从「工具 → Reader Kit 设置…」打开。每个功能都能单独开关，已打开的论文会立即更新，关闭后恢复原样。界面跟随 Zotero 的浅色或深色外观，也跟随它的语言；想固定用中文或英文，在「总览」的「语言」里选，马上生效。译成哪种语言在同一处设置，和界面语言互不影响。插件不修改 PDF，也不改已有的批注。只有翻译、对话和查第一单位会联网。划词翻译在你选中文字后就会发送这段文字，可以改成点按钮后再发送，或者关掉；其他功能都要你点了按钮才会发送内容。
 
 ## 段落翻译
 
@@ -25,17 +25,34 @@
 
 | 方式 | 特点 |
 | --- | --- |
-| Google 翻译（默认） | 免费，不用密钥，一屏两三秒。需要能连上 Google |
+| 微软翻译（中文和英文界面默认） | 免费，不用密钥，国内可以直连，一屏一两秒 |
+| 火山翻译 | 免费，不用密钥，国内可以直连，比微软慢一些 |
+| Google 翻译（其他语言界面默认） | 免费，不用密钥，一屏两三秒。国内需要代理 |
 | Translate for Zotero | 装了这个插件时出现，直接沿用你在里面选好的服务和密钥。上下标会变成普通文字，术语表不生效 |
 | 大模型 | 更贴合上下文，术语更准，用下面设置的服务 |
 
-Google 翻译用的是网页版的公开接口，没有正式的使用保证，请求太多时可能被限流。插件会替它保护好引用、公式符号和网址，并纠正几个常见错误，例如把 Abstract 译成「抽象的」。
+前三种用的是各家网页或浏览器的公开接口，没有正式的使用保证，偶尔会出错或限流，换一种就行。插件会替它们保护好引用、公式符号和网址，并纠正几个常见错误，例如把 Abstract 译成「抽象的」。以前用 Google 翻译过的，升级后仍然用 Google。
 
 - **先整理再翻译**：送去翻译的是去掉行号、接好断句、补上空格的原文。参考文献和表格不翻译。
 - **保留引用和上下标**：译文里的引用可以点击，也可以悬停查看。
 - **术语表**：每行写一个「原文 = 译法」，可以只用于这一篇，也可以用于所有论文。保存后只重译受影响的段落。
 - **数字核对**：译文里找不到原文的某个数字时，段末会出现「123?」标记。换算过单位或数量级的不算。
+- **调整样子**：译文的字号、行距和与原文的距离，都在「设置 → 翻译 → 段落译文的样子」里调。
 - **不重复花钱**：译文保存在本机，再次打开论文时直接显示。
+
+## 划词翻译
+
+选中一个词或一段话，译文就出现在弹出的小窗里，不用点按钮。普通 PDF 视图、阅读模式和网页快照都能用，不用设置。
+
+- **单词和术语**：用微软或火山翻译时，会同时查有道词典，列出音标、释义和网络释义，例如 ablation study 译成「消融实验」。用 Google 翻译时列出读音和其他意思，用大模型时讲它在这篇论文里的意思。
+- **什么时候翻译**：默认选中就翻译，这段文字会发送给翻译服务。在「设置 → 翻译 → 划词翻译」里可以改成点按钮后再翻译。一次选中超过 3000 个字符时会先显示按钮，疑似审稿的论文会先问你。
+- **看得出是谁翻的**：小窗右下角有翻译服务的图标和名字，查单词时还会标出有道词典。点它会列出其他翻译方式，选一个就立即重新翻译，以后划词也用它，段落翻译不受影响。
+- **调整样子**：点小窗左下角的齿轮打开设置，可以改字体、字号、行距、字间距、宽度和最大高度，设置页里有实时示例。
+- **单独选翻译方式**：默认和段落翻译一样，也可以在小窗右下角或设置里给划词另选一个，例如段落用大模型，划词用更快、不花钱的微软翻译。
+- **高亮时附上译文**：默认关闭。打开后，看过译文再选颜色高亮，译文会写进这条高亮的批注，随 Zotero 同步。
+- **和 Translate for Zotero 一起用**：它的译文框出现在小窗里时，Reader Kit 会让开。想改用 Reader Kit，就关掉它的弹窗或停用它。
+
+术语表同样生效，译过的内容保存在本机。不需要这项功能时，关掉「翻译选中的文字」就行。
 
 ## 文献面板
 
@@ -150,7 +167,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 ## 数据与隐私
 
-- **发送什么**：翻译时发送标题、摘要和要翻译的段落。提问时发送输入框里的论文（标题、作者和正文）、你在这篇论文里的高亮和批注、选中的内容和你的问题。选中的文字在你点发送之前不会发出去。都只发给你选择的服务，翻译默认是 Google。
+- **发送什么**：翻译时发送标题、摘要和要翻译的段落或选中的文字（用微软、火山和 Google 翻译时只发送要翻译的文字）。提问时发送输入框里的论文（标题、作者和正文）、你在这篇论文里的高亮和批注、选中的内容和你的问题。划词翻译默认选中就发送这段文字，可以改成点「翻译」后再发送，或者关掉；提问时选中的文字在你点发送之前不会发出去。都只发给你选择的服务，翻译默认是微软（中文和英文界面）或 Google。用微软或火山划词查单词时，这个词还会发给有道词典。
 - **查第一单位**：点「查一下」时，把这篇论文的 DOI 发给 openalex.org。
 - **审稿论文**：带行号的论文通常有保密要求，第一次发送前会先问你。用本机的 Ollama 时内容不离开电脑，也不会询问。
 - **保存在哪里**：译文、术语表、对话和阅读位置保存在 Zotero 数据目录的 `reader-kit.sqlite`，不参与 Zotero 同步。笔记是普通的 Zotero 笔记。文献面板里的状态、评级和自建内容写在文献的「其他」字段里，会同步，导出 BibTeX 时也会出现在备注里。
@@ -159,7 +176,7 @@ Google 翻译用的是网页版的公开接口，没有正式的使用保证，�
 
 ## 使用边界
 
-- 支持桌面版 Zotero 11 和 Zotero 10（10.0.11 起），依赖阅读器内部接口。在 macOS 的 11.0 和 10.0.11 上实测，Windows 和 Linux 没有测试过。
+- 支持桌面版 Zotero 11 和 Zotero 10（10.0.11 起），依赖阅读器内部接口。0.4.0 在 macOS 的 11.0 上实测；它新增的部分在 10.0.11 上只核对过接口，没有实际运行，之前的功能在 0.3.1 时测过。Windows 和 Linux 没有测试过。
 - 阅读模式的功能只作用于 PDF。普通 PDF 视图、全文索引、左侧大纲和已经保存的批注文字不变，朗读仍可能读出行号。
 - 文献面板在回收站、重复条目和订阅里，以及选中笔记时会让开，露出 Zotero 自己的信息栏。
 - Zotero 10 里，侧边栏只出现在主窗口的标签页里，单独窗口中打开的论文没有。Zotero 11 的每个窗口都有。
@@ -189,11 +206,11 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | 部分 | 文件 |
 | --- | --- |
 | 阅读模式 | `cleanup.js`、`spacing.js`、`zoom.js`、`citations.js`、`resume.js` |
-| 翻译 | `segments.js` 取出干净的段落，`translate.js` 负责任务和显示，`translators.js` 是不用密钥的翻译方式 |
+| 翻译 | `segments.js` 取出干净的段落，`translate.js` 负责任务和显示，`selection.js` 是划词翻译，`translators.js` 是不用密钥的翻译方式，`engines.js` 画服务的图标 |
 | 服务 | `services.js` 在线接口，`local.js` 本机程序，`config.js` 设置，`store.js` 数据库和密钥 |
 | 文献面板 | `marks.js` 读写「其他」字段和计数，`bulk.js` 批量标记和撤销，`firstpage.js` 从 PDF 首页读标题和作者，`library.js` 连接 Zotero 的文库和列表，`panel/library.js` 画页面 |
 | 侧边栏 | `sidebar.js` 和 `paper.js` 在插件里运行，`panel/` 是没有特权的网页 |
-| 设置和管理 | `settings/` 是设置窗口，`plugins.js` 管理插件，`popup.js` 是工具栏的弹出菜单 |
+| 设置和管理 | `settings/` 是设置窗口，`words.js` 决定显示中文还是英文，`plugins.js` 管理插件，`popup.js` 是工具栏的弹出菜单 |
 | 更新 | `updates.js` 检查、验证和安装，签名用 [scripts/sign-update.mjs](../../scripts/sign-update.mjs) |
 | 小猫 | `pet.js` 决定做什么，`panel/cat.js` 和 `panel/cat.css` 画图和动画 |
 | 动效和外观 | `panel/motion.js` 是所有进出场动画，`panel/theme.css` 是共用的颜色、圆角和控件，规则写在文件开头 |
@@ -206,7 +223,8 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 - [Zusia](https://github.com/firekern/zusia)（MIT，Andrea Porcelli）：查找和启动本机程序、在主窗口停靠侧边栏的做法，以及对话页面的布局都参考了它。
 - [ArcMD](https://github.com/Ciao1019/ArcMD)（MIT）：小猫什么时候做什么，参考了它的小海狸。形象和代码是自己画、自己写的。
 - [KaTeX](https://katex.org)（MIT）：公式排版。[Marked](https://github.com/markedjs/marked)（MIT）：读取导入的 Markdown 文件。[Phosphor Icons](https://phosphoricons.com)（MIT）：侧边栏的图标。
+- Google、Microsoft 和火山引擎的标志属于各自的公司，这里只用来说明译文来自哪家服务。
 
 阅读状态的写法和 [Zotero Reading List](https://github.com/Dominic-DallOsto/zotero-reading-list)（GPL-3.0）一致，方便两边通用，这里没有它的代码。
 
-各自的许可证在 [assets/licenses/](assets/licenses/)。Translate for Zotero 只在你安装了它时通过它公开的接口调用，这里没有它的代码。翻译功能也没有使用 [Bilingual Reader](https://github.com/quillamio/bilingual-reader)（AGPL-3.0）的代码，在使用它的过程中，我们了解了段落对照翻译需要解决哪些问题。
+各自的许可证在 [assets/licenses/](assets/licenses/)。Translate for Zotero 只在你安装了它时通过它公开的接口调用，这里没有它的代码。划词翻译的使用流程参考了它，代码是自己写的。翻译功能也没有使用 [Bilingual Reader](https://github.com/quillamio/bilingual-reader)（AGPL-3.0）的代码，在使用它的过程中，我们了解了段落对照翻译需要解决哪些问题。

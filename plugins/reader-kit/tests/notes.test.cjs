@@ -7,7 +7,7 @@ const load = (sources, names, scope = {}) => new Function(...Object.keys(scope),
 
 const marked = require("../assets/panel/marked.min.js");
 const page = load(read("panel/markdown.js") + read("panel/note-md.js"), "readMarkdown,escapeMarkdown,escapeLines,splitFrontMatter", { marked, say: (zh) => zh });
-const files = load(read("notefiles.js"), "imageType,decodeText,encodePath", { Zotero: { locale: "zh-CN" } });
+const files = load(read("notefiles.js"), "imageType,decodeText,encodePath");
 const html = (text) => page.readMarkdown(text).trim();
 
 test("Markdown is read as it is meant", () => {

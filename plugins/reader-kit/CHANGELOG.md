@@ -1,5 +1,16 @@
 # Reader Kit
 
+## 0.4.0 · 2026-12-28
+
+- Translate what you select. The popup of a selection shows the translation, in PDFs, in Reading Mode and in snapshots. A single word comes with its other meanings, or with what it means in this paper. What you select is sent to the translation service at once. The settings can change that to a click or switch it off, and for a paper that looks like one under review you are asked first.
+- The font, the text size, the line height, the letter spacing, the width and the height of that popup can be changed, with an example in the settings. The gear in the popup leads there. The lower right corner says which service has made the translation. Click it to choose another one, which translates at once and from then on. Translated paragraphs have settings for their line height and their distance to the text, and a finer one for their size.
+- Translate without a key in mainland China: Microsoft Translator and Volcengine are new beside Google Translate, which cannot be reached there. Zotero in Simplified Chinese or English starts with Microsoft. If you have translated with Google so far, it stays with Google.
+- With Microsoft and Volcengine, words that are translated into Simplified Chinese come with their sound, their meanings and the usual translation of terms from the dictionary of Youdao.
+- The settings have a switch for translating selections, a service of its own for them, and an option that adds the translation to the highlight as its comment.
+- Choose the language of Reader Kit in the overview of the settings: that of Zotero, Chinese or English. Windows, panels, menus and columns change at once. The language that papers are translated into is there as well.
+- If Translate for Zotero shows its own translation in the popup, Reader Kit steps back.
+- Google Translate leaves LLM as it is in papers about language models. It used to become a master of laws in Chinese.
+
 ## 0.3.1 · 2026-12-25
 
 Works with Zotero 11 as well as with Zotero 10.

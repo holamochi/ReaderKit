@@ -63,6 +63,11 @@ async function saveTranslation(hash, language, engine, text) {
   await (await open()).queryAsync("REPLACE INTO translations VALUES (?,?,?,?,?)", [hash, language, engine, text, Date.now()]);
 }
 
+// Whether a service has translated anything on this computer.
+async function hasTranslationsBy(id) {
+  return !!(await (await open()).valueQueryAsync("SELECT 1 FROM translations WHERE engine LIKE ? LIMIT 1", [id + ":%"]));
+}
+
 async function countTranslations() {
   return (await (await open()).valueQueryAsync("SELECT COUNT(*) FROM translations")) || 0;
 }

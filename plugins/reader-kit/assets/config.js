@@ -1,5 +1,20 @@
 "use strict";
 // The chosen translation service. Everything but the key is in the preferences.
+
+// How translations look: [least, most, step, usual]. The first three are for
+// paragraphs, in percent of the text and in hundredths of its size. The others
+// are for the popup of a selection, in pixels, percent and hundredths.
+const LOOKS = {
+  translationSize: [70, 140, 2, 96],
+  translationLeading: [130, 240, 5, 175],
+  translationGap: [0, 100, 5, 25],
+  selectionSize: [11, 24, 1, 13],
+  selectionLeading: [120, 240, 5, 160],
+  selectionTracking: [0, 20, 1, 0],
+  selectionWidth: [240, 640, 20, 340],
+  selectionHeight: [120, 600, 20, 260],
+};
+
 function createConfig({ branch, services, translators, store }) {
   const get = (name) => Zotero.Prefs.get(branch + name, true);
   const set = (name, value) => Zotero.Prefs.set(branch + name, value, true);
@@ -40,18 +55,24 @@ function createConfig({ branch, services, translators, store }) {
 
   // How paragraphs are translated: a translator without a key, or "model" for
   // the service above. A service set up for chat does not change it by itself.
-  const readWay = () => get("translateWith") || "google";
+  const readWay = () => get("translateWith") || translators.defaultTranslator();
 
-  async function readTranslator() {
-    const way = readWay();
+  // Google was the first choice for everybody before Microsoft became that of
+  // Chinese users. Whoever has used it so far keeps it.
+  async function keepWay() {
+    if (get("translateWith") || translators.defaultTranslator() === "google") return;
+    if (await store.hasTranslationsBy("google")) set("translateWith", "google");
+  }
+
+  async function readTranslator(way) {
+    way ||= readWay();
     return way === "model" ? readService() : translators.describeTranslator(way);
   }
 
   // [{ id, name, on }] for menus.
-  function listWays() {
-    const way = readWay();
+  function listWays(way = readWay()) {
     const service = get("service") && describe(get("service"));
-    const model = Zotero.locale.startsWith("zh") ? "大模型" : "A language model";
+    const model = say("大模型", "A language model");
     const list = [...translators.listTranslators(), { id: "model", name: service ? `${model} (${[service.name, service.model].filter(Boolean).join(" · ")})` : model }];
     if (!list.some((w) => w.id === way)) list.push({ id: way, name: translators.describeTranslator(way).name });
     return list.map((w) => ({ ...w, on: w.id === way }));
@@ -64,8 +85,11 @@ function createConfig({ branch, services, translators, store }) {
     return Object.keys(services.LANGUAGES).find((l) => l !== "en" && (l === own || l === own.split("-")[0])) || "zh-CN";
   }
 
-  // Size of the translation compared with the text, in percent.
-  const readSize = () => Math.min(140, Math.max(70, get("translationSize") || 96)) / 100;
+  function readLook(name) {
+    const [least, most, , usual] = LOOKS[name];
+    const value = get(name);
+    return Number.isFinite(value) ? Math.min(most, Math.max(least, value)) : usual;
+  }
 
   // Loads the models and translates one sentence. Returns what was found.
   async function check(id) {
@@ -93,5 +117,5 @@ function createConfig({ branch, services, translators, store }) {
     return { models, other, model: service.model, answer, ms: Date.now() - start };
   }
 
-  return { get, set, describe, update, readService, readTranslator, listWays, readLanguage, readSize, check };
+  return { get, set, describe, update, readService, readTranslator, keepWay, listWays, readLanguage, readLook, LOOKS, check };
 }

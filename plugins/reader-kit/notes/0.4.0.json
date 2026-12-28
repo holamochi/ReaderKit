@@ -1,0 +1,20 @@
+{
+  "zh": [
+    "划词翻译：选中文字，小窗里就是译文，单词还有音标和释义",
+    "国内不用代理也能翻译：新增微软翻译和火山翻译，都不用密钥。以前用 Google 的不变",
+    "小窗右下角标出是谁翻的，点它就能换一种重新翻译",
+    "译文的字号、行距和间距可以调，设置里有示例",
+    "界面可以选中文或 English，马上生效",
+    "划词翻译会把选中的文字直接发给翻译服务，可以在设置里改成点按钮后再发送，或者关掉",
+    "如果是从 0.3.0 更新，又在用 Zotero 11，请重启一次 Zotero"
+  ],
+  "en": [
+    "Select text and the popup shows its translation. Words come with their other meanings",
+    "Microsoft Translator and Volcengine are new, both without a key. If you have used Google, it stays",
+    "The corner of the popup says who has translated. Click it to try another service",
+    "Text size, line height and spacing of translations can be changed, with an example in the settings",
+    "Choose Chinese or English for Reader Kit, whatever Zotero speaks",
+    "What you select is sent to the translation service at once. The settings can change that to a click or switch it off",
+    "If you update from 0.3.0 in Zotero 11, restart Zotero once"
+  ]
+}

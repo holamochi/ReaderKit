@@ -3,7 +3,6 @@
 var NOTE_LIMIT = 5e6; // bytes of a text
 var IMAGE_LIMIT = 40e6;
 
-const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
 // The kind of an image by its first bytes, "" for anything else.
 function imageType(bytes) {

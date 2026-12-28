@@ -135,12 +135,14 @@ function openPopup(anchor, button, fill, { keep = false } = {}) {
     panel.addEventListener("keydown", (e) => e.key === "Escape" || e.stopPropagation());
     fill(panel, close);
     doc.body.append(panel);
-    const { left, bottom } = anchor.getBoundingClientRect();
-    panel.style.top = bottom + 6 + "px";
+    const { left, top, bottom } = anchor.getBoundingClientRect();
+    // Above its button if there is no room below.
+    const isAbove = bottom + 12 + panel.offsetHeight > win.innerHeight && top - 12 - panel.offsetHeight > 0;
+    panel.style.top = (isAbove ? top - 6 - panel.offsetHeight : bottom + 6) + "px";
     panel.style.left = Math.max(6, Math.min(left, win.innerWidth - panel.offsetWidth - 6)) + "px";
     // It grows out of its button and goes back there.
     const { left: x, width } = button.getBoundingClientRect();
-    panel.style.transformOrigin = `${x + width / 2 - parseFloat(panel.style.left)}px 0`;
+    panel.style.transformOrigin = `${x + width / 2 - parseFloat(panel.style.left)}px ${isAbove ? "100%" : 0}`;
     motion.arrive(panel, "scale(0.92)", 260);
     windows = windowsAround(win);
     for (const w of windows) {

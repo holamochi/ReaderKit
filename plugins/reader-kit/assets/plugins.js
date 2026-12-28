@@ -2,7 +2,6 @@
 // All plugins of Zotero in one place: switch, update, remove, and what they do
 // to each other. Uses only what Zotero offers to every plugin.
 const OWN = "reader-kit@local";
-const word = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
 // Known plugins that do the same as a part of Reader Kit.
 // `feature` is the switch of that part, null if the plugin is simply replaced.
@@ -12,6 +11,7 @@ var OVERLAPS = [
   { id: "reader-hide-line-numbers@local", feature: null, text: ["已并入 Reader Kit，请移除，否则会重复处理。", "Now part of Reader Kit. Remove it, or papers are changed twice."] },
   { id: "reader-image-zoom@local", feature: null, text: ["已并入 Reader Kit，请移除，否则点图片会打开两次。", "Now part of Reader Kit. Remove it, or an image opens twice."] },
   { id: "bilingual-reader@zotero.local", feature: "translation", text: ["它和 Reader Kit 的段落翻译都会在原文下面插入译文，同时使用会出现两份。建议只留一个。", "It and the translation of Reader Kit both put text below the paragraphs, so you would see two translations. Keep one of them."] },
+  { id: "zoteropdftranslate@euclpts.com", feature: "selection", text: ["它和 Reader Kit 都会翻译选中的文字。它的译文框出现时，Reader Kit 会让开，不会显示两份。想用 Reader Kit 的，请在它的设置里关掉“启用阅读器选择弹窗”。", "Both translate what you select. Reader Kit steps back whenever the other one shows its translation, so you never see two. To use Reader Kit instead, switch off the popup in the settings of that plugin."] },
   { id: "zusia@firekern.github.io", feature: "chat", text: ["它和 Reader Kit 的侧边栏都停在阅读器旁边，同时打开会挤占正文。建议只留一个。", "It and the sidebar of Reader Kit both sit beside the reader and leave little room for the paper. Keep one of them."] },
   { id: "md-notes@wuok.dev", feature: "notes", text: ["它和 Reader Kit 都提供侧边栏笔记，但保存位置不同：它用 Markdown 文件，Reader Kit 用 Zotero 笔记。注意别把笔记分散在两处。", "Both offer notes beside the paper but store them differently: it uses Markdown files, Reader Kit uses Zotero notes. Take care not to spread your notes over both."] },
 ];
@@ -40,7 +40,7 @@ const shortError = (message) => (message.match(/^\[JavaScript \w+: "([^]*?)" \{f
 
 // What to tell the user about plugins that get in each other's way.
 function findOverlaps(active, isOn) {
-  return OVERLAPS.filter((o) => active.includes(o.id) && (!o.feature || isOn(o.feature))).map(({ id, feature, text }) => ({ id, feature, text: word(...text) }));
+  return OVERLAPS.filter((o) => active.includes(o.id) && (!o.feature || isOn(o.feature))).map(({ id, feature, text }) => ({ id, feature, text: say(...text) }));
 }
 
 function createPluginManager({ AddonManager, isOn, icon }) {
@@ -75,7 +75,7 @@ function createPluginManager({ AddonManager, isOn, icon }) {
       const active = plugins.filter((p) => p.active);
       const nameOf = (id) => plugins.find((p) => p.id === id)?.name || id;
       const places = Object.entries(PLACES)
-        .map(([type, name]) => [word(...name), [...new Set(Zotero.Reader._registeredListeners.filter((l) => l.type === type && l.pluginID).map((l) => nameOf(l.pluginID)))]])
+        .map(([type, name]) => [say(...name), [...new Set(Zotero.Reader._registeredListeners.filter((l) => l.type === type && l.pluginID).map((l) => nameOf(l.pluginID)))]])
         .filter(([, names]) => names.length > 1);
       return { plugins, overlaps: findOverlaps(active.map((p) => p.id), isOn).map((o) => ({ ...o, name: nameOf(o.id) })), places };
     },

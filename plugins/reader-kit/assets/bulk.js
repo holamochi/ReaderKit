@@ -1,7 +1,6 @@
 "use strict";
 // One status for many papers. A library is often older than this plugin, and
 // nobody wants to click through hundreds of papers that were read long ago.
-const sayBulk = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 const PART = 100; // papers that are saved together
 const FEW = 10; // unread papers that are quickly marked one by one
 
@@ -13,7 +12,6 @@ function choosePapers(papers, { which, status }) {
 
 // `library` gives what is known about the papers, see createLibrary().
 function createBulk({ library, get, set }) {
-  const say = sayBulk;
   let last = null; // { before: Map(id -> status), status, asked }, as long as it can be undone
   let isBusy = false;
 

@@ -7,13 +7,13 @@ const offClass = "reader-kit-translation-off";
 const toolsClass = "reader-kit-tools";
 // Outside #sdt-content the block stays invisible. Zotero copies a selection
 // across paragraphs out of there, so translations never end up in a highlight.
-const translateCss = (size) => `.${blockClass}{display:none}
-#sdt-content .${blockClass}{display:block;margin-block:-.45em 1.15em;padding-inline-start:.75em;border-inline-start:3px solid color-mix(in srgb,currentColor 22%,transparent);font-size:${size}em;font-weight:400;font-style:normal;line-height:1.75;text-align:start;opacity:.92;transition:opacity .3s}
+const translateCss = (look) => `.${blockClass}{display:none}
+#sdt-content .${blockClass}{display:block;margin-block:${(look("translationGap") - 70) / 100}em 1.15em;padding-inline-start:.75em;border-inline-start:3px solid color-mix(in srgb,currentColor 22%,transparent);font-size:${look("translationSize") / 100}em;font-weight:400;font-style:normal;line-height:${look("translationLeading") / 100};text-align:start;opacity:.92;transition:opacity .3s}
 #sdt-content .reader-line-number-join+.${blockClass},#sdt-content li .${blockClass}{margin-block-start:.35em}
 #sdt-content.${offClass} .${blockClass}{display:none}
 #sdt-content .${blockClass}.waiting{opacity:.5}
 #sdt-content .${blockClass}.failed{font-size:.85em;opacity:.75}
-#sdt-content .${blockClass}.folded{max-height:1.75em;overflow:hidden;opacity:.5;cursor:pointer}
+#sdt-content .${blockClass}.folded{max-height:${look("translationLeading") / 100}em;overflow:hidden;opacity:.5;cursor:pointer}
 .${blockClass} button{font:inherit;margin-inline-start:.6em;padding:0 .75em;border:.5px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:99px;background:none;color:inherit;cursor:pointer;transition:background-color .14s}
 .${blockClass} button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
 .${blockClass} button:active{background:color-mix(in srgb,currentColor 20%,transparent);transition-duration:0s}
@@ -24,10 +24,9 @@ const translateCss = (size) => `.${blockClass}{display:none}
 .${toolsClass} button:hover{background:color-mix(in srgb,currentColor 12%,transparent);opacity:1}
 .${toolsClass} button:active{background:color-mix(in srgb,currentColor 26%,transparent);transition-duration:0s}`;
 
-const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
-
 function explain({ kind, detail }, name, direct = false) {
   const why = {
+    setup: say("还没有设置大模型。", "No language model is set up yet."),
     address: say("服务地址不对。", "The address of the service is not valid."),
     insecure: say("这个地址没有加密，只有本机和内网可以用 http。", "This address is not encrypted. Only this computer and the local network may use http."),
     key: say(`${name} 不接受这个密钥。`, `${name} did not accept the key.`),
@@ -36,14 +35,16 @@ function explain({ kind, detail }, name, direct = false) {
     rate: say(`${name} 现在请求太多，请稍后再试。`, `${name} is receiving too many requests. Try again later.`),
     refused: say("服务拒绝翻译这一段。", "The service refused to translate this paragraph."),
     length: say("译文太长，被服务截断。", "The answer was cut off because it is too long."),
-    network: say(`连不上 ${name}。`, `${name} cannot be reached.`) + (direct ? say("请检查网络或代理，也可以在设置里换一种翻译方式。", " Check your network or proxy, or choose another way to translate in the settings.") : ""),
+    network: say(`连不上 ${name}。`, `${name} cannot be reached.`) + (direct ? say("请检查网络或代理，也可以换一种翻译方式。", " Check your network or proxy, or choose another way to translate.") : ""),
     server: say(`${name} 出错了。`, `${name} had an error.`),
     signin: say(`${name} 还没有登录，或登录已过期。`, `${name} is not signed in, or the sign-in has expired.`),
     missing: direct ? say(`${name} 没有安装或已停用。`, `${name} is not installed or switched off.`) : say(`这台电脑上找不到 ${name}。`, `${name} was not found on this computer.`),
     timeout: say(`${name} 太久没有回应。`, `${name} did not answer in time.`),
     empty: say("服务没有返回译文。", "The service returned no translation."),
   }[kind];
-  return (why || say("翻译失败。", "The translation failed.")) + (detail && kind !== "network" ? " " + detail : "");
+  // A Chinese name needs no space around it, "Google" does.
+  const words = (why || say("翻译失败。", "The translation failed.")).replace(/(?<=[\u4E00-\u9FFF]) (?=[\u4E00-\u9FFF])/g, "");
+  return words + (detail && kind !== "network" ? " " + detail : "");
 }
 
 const BATCH = { segments: 10, characters: 2600 };
@@ -51,34 +52,48 @@ const BATCH = { segments: 10, characters: 2600 };
 const TOOL_BATCH = { segments: 20, characters: 7000 };
 const wait = (ms) => Zotero.Promise.delay(ms);
 
-// Translates one text outside a paper, for example an abstract, with the service
-// that is chosen for paragraphs. What was translated once is kept.
+// Translates one text on its own, for example an abstract or a selection. What
+// was translated once is kept. `way` is another service than the one that is
+// chosen for paragraphs. With `own` what other services have translated earlier
+// does not count, and with `fresh` the service is asked again.
 function createTextTranslator({ services, translators, store, config }) {
-  return async (words, title = "") => {
-    const service = await config.readTranslator();
-    if (!service) throw new Error(explain({ kind: "key" }, say("大模型", "The language model")));
+  const failure = (e, name, direct) => Object.assign(new Error(explain(e, name, direct)), { kind: e.kind, direct });
+  return async (words, { title = "", abstract = "", terms = [], word = false, way, own = false, fresh = false, by, progress, job = {} } = {}) => {
+    const service = await config.readTranslator(way);
+    if (!service) throw failure({ kind: "setup" });
+    by?.(service);
     const language = config.readLanguage();
     const engine = [service.id, service.model, services.PROMPT].join(":");
-    const hash = await store.hashOf(words);
-    const known = (await store.findTranslations([hash], language, engine)).get(hash);
-    if (known) return known.text;
+    // An entry about a word is something else than its translation in a text.
+    const hash = await store.hashOf(word ? "word\n" + words : words);
+    const known = !fresh && (await store.findTranslations([hash], language, engine)).get(hash);
+    if (known && (!own || known.engine === engine)) return known.text;
     const segments = [{ id: "1", text: words, keep: [] }];
     let translation = "";
     const done = (id, text) => (translation = text);
     try {
-      if (service.direct) await translators.translateSegments(service, { language, segments, about: title }, done);
-      else await services.streamText(service, services.writePrompt(language, { title }, segments), services.segmentParser({ done }));
+      if (service.direct) {
+        const ask = () => translators.translateSegments(service, { language, segments, terms, word, about: `${title} ${abstract} ${words}` }, done, job);
+        // The free services fail now and then and work a moment later.
+        await ask().catch(async (e) => {
+          if (e.kind !== "server") throw e;
+          await wait(600);
+          await ask();
+        });
+      } else {
+        const prompt = word ? services.writeWordPrompt(language, { title, abstract, terms }, segments[0]) : services.writePrompt(language, { title, abstract, terms }, segments);
+        await services.streamText(service, prompt, services.segmentParser({ progress: (id, part) => progress?.(part), done }), job);
+      }
     } catch (e) {
-      if (!e.kind) throw e;
-      throw new Error(explain(e, service.name, service.direct));
+      throw e.kind ? failure(e, service.name, service.direct) : e;
     }
-    if (!translation) throw new Error(explain({ kind: "empty" }, service.name, service.direct));
+    if (!translation) throw failure({ kind: "empty" }, service.name, service.direct);
     await store.saveTranslation(hash, language, engine, translation);
     return translation;
   };
 }
 
-function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, translators, popup, store, readService, choices, choose, readLanguage, readSize, openSettings, copy, notice, problem }) {
+function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, services, translators, popup, store, readService, choices, choose, readLanguage, readLook, openSettings, copy, notice, problem }) {
   const sessions = new Map();
   const toolbars = new Map(); // reader -> the parts of its button
   const wanted = new WeakSet(); // readers that should start once Reading Mode is open
@@ -120,7 +135,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       const doc = this.root.ownerDocument;
       this.attached = true;
       this.style = doc.createElement("style");
-      this.style.textContent = translateCss(readSize());
+      this.style.textContent = translateCss(readLook);
       doc.head.append(this.style);
       this.window.addEventListener("scroll", this.onScroll);
       this.root.addEventListener("mouseover", this.onHover);
@@ -674,6 +689,7 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     const busy = !!session?.jobs.size;
     bar.button.classList.toggle("active", !!session?.shown);
     bar.count.textContent = busy ? `${done}/${all}` : "";
+    bar.more.title = say("翻译选项", "Translation options");
     bar.button.title = !session
       ? say("翻译（会打开阅读模式）", "Translate (opens Reading Mode)")
       : !session.shown
@@ -693,7 +709,6 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
     const count = make("span", "count");
     button.append(popup.lineIcon(doc, "M2.5 5h8M6.5 3v2M9 5c-.6 3-2.7 5.3-5.8 6.5M4.3 7.2c1 1.9 2.7 3.3 4.7 4M10.5 17l3.5-8.5L17.5 17M11.7 14.3h4.6"));
     more.append(popup.lineIcon(doc, "M7 8.5l3 3 3-3"));
-    more.title = say("翻译选项", "Translation options");
     button.addEventListener("click", () => run(() => press(reader)));
     more.addEventListener("click", () => run(() => showMenu(reader)));
     bar.append(button, count, more);
@@ -847,6 +862,16 @@ function createTranslator({ plan, updateLayout, pageText, missingSpaces, text, s
       sessions.delete(view);
       session?.close();
       if (session) refresh(session.reader);
+    },
+    // Another size or spacing shows at once in open papers.
+    restyle() {
+      for (const session of sessions.values()) if (session.isOpen) updateLayout(session.view, session.root, () => (session.style.textContent = translateCss(readLook)));
+    },
+    // The buttons in the toolbars, in another language. What is on the pages is
+    // drawn again by apply().
+    relabel() {
+      popup.closePopup();
+      for (const reader of [...toolbars.keys()]) refresh(reader);
     },
     // Stops the sessions of views that no longer show translations.
     prune() {

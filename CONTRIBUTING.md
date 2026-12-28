@@ -7,7 +7,6 @@ plugins/reader-kit/
   manifest.json             Zotero 插件 ID、版本、兼容范围和更新地址
   bootstrap.js              插件入口
   assets/                   运行时资源
-  locale/<语言>/            界面文案
   notes/<版本>.json         更新提示里给用户看的内容
   compatible.json           旧版本实际能用到哪一版 Zotero
   docs/                     使用说明中的截图
@@ -19,7 +18,7 @@ scripts/sign-update.mjs     给更新说明签名
 updates/                    公开的更新清单
 ```
 
-`plugins/reader-kit/` 这个路径和插件 ID `reader-kit@local` 不要改：已经安装的插件会链接到这里的使用说明和更新记录，也靠这个 ID 收到更新。打包脚本只收录插件入口、插件清单、根目录的许可证，以及 `assets/` 和 `locale/`。
+`plugins/reader-kit/` 这个路径和插件 ID `reader-kit@local` 不要改：已经安装的插件会链接到这里的使用说明和更新记录，也靠这个 ID 收到更新。打包脚本只收录插件入口、插件清单、根目录的许可证，以及 `assets/`。界面文字用 `say(中文, English)` 写在用到它的地方，显示哪种语言由 `assets/words.js` 决定。
 
 ## 本地检查
 

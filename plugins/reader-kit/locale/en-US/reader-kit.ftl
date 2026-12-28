@@ -1,9 +1,0 @@
-reader-kit-enabled =
-    .label = Use Reader Kit
-reader-kit-open =
-    .label = Open Reader Kit Settings…
-reader-kit-open-note = Translation, chat, notes, reading, the cat and all plugins are set up in this window. The arrow beside the cat in the reader toolbar opens it as well.
-reader-kit-menu-settings =
-    .label = Reader Kit Settings…
-reader-kit-menu-plugins =
-    .label = Manage Plugins…

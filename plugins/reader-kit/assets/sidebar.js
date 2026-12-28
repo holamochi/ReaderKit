@@ -7,7 +7,6 @@ const WIDTH = { min: 280, initial: 380, reader: 520 };
 const HTML = "http://www.w3.org/1999/xhtml";
 const HOST = "reader-kit";
 const resources = () => Services.io.getProtocolHandler("resource").QueryInterface(Ci.nsIResProtocolHandler);
-const say = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
 const dockCss = `#reader-kit-dock{position:relative;box-sizing:border-box;display:flex;flex:0 0 auto;min-height:0;border-inline-start:.5px solid light-dark(#0002,#fff3);background:light-dark(#fafafc,#272729)}
 #reader-kit-dock[hidden]{display:none}
@@ -84,7 +83,7 @@ function createSidebar({ rootURI, views, papers, library, choosePages, pageList,
     box.append(style, frame, edge);
     doc.getElementById("appcontent").after(box);
     // `shown` is what the reader wants, also while the column is still moving.
-    const dock = { win, box, frame, edge, view: null, joined: new Map(), reader: null, items: [], place: "", key: "", turn: 0, wanted: "", floor: 0, ready: null, shown: false, slide: null };
+    const dock = { win, box, frame, edge, view: null, joined: new Map(), reader: null, items: [], place: "", key: "", turn: 0, wanted: "", floor: 0, ready: null, language: "", question: "", shown: false, slide: null };
     box.hidden = true;
     docks.set(win, dock);
     dock.onResize = (e) => {
@@ -119,6 +118,8 @@ function createSidebar({ rootURI, views, papers, library, choosePages, pageList,
   }
 
   // ---- the library ----
+  const drawLibraryButton = (button) => button.setAttribute("tooltiptext", say("Reader Kit 文献面板", "Reader Kit library panel"));
+
   // A button above the library, and word of what is chosen there. Zotero has no
   // event for a change of the selection, so its own function tells about it.
   async function joinWindow(dock) {
@@ -127,7 +128,7 @@ function createSidebar({ rootURI, views, papers, library, choosePages, pageList,
     const button = doc.createXULElement("toolbarbutton");
     button.id = "reader-kit-button";
     button.className = "zotero-tb-button";
-    button.setAttribute("tooltiptext", say("Reader Kit 文献面板", "Reader Kit library panel"));
+    drawLibraryButton(button);
     button.setAttribute("aria-label", "Reader Kit");
     button.addEventListener("command", () => run(() => toggle(dock)));
     doc.getElementById("zotero-tabs-toolbar").prepend(button);
@@ -389,10 +390,14 @@ function createSidebar({ rootURI, views, papers, library, choosePages, pageList,
           page,
           { defineAs: "hostCall" },
         );
+        const question = page.document.getElementById("question");
+        question.value = dock.question;
+        question.dispatchEvent(new page.Event("input"));
         resolve();
       };
+      dock.language = say("zh", "en");
       frame.addEventListener("load", onLoad, true);
-      frame.setAttribute("src", `resource://${HOST}/panel/panel.html?lang=${say("zh", "en")}`);
+      frame.setAttribute("src", `resource://${HOST}/panel/panel.html?lang=${dock.language}`);
     });
     return dock.ready;
   }
@@ -766,7 +771,7 @@ function createSidebar({ rootURI, views, papers, library, choosePages, pageList,
     const saved = usual && `${usual.id}|${config.describe(usual.id).model}`;
     const chosen = [config.get("chatModel"), saved, usual?.models[0]?.value, values[0]].find((v) => values.includes(v)) || "";
     const code = config.readLanguage();
-    const language = new Intl.DisplayNames([Zotero.locale], { type: "language" }).of({ "zh-CN": "zh-Hans", "zh-TW": "zh-Hant" }[code] || code);
+    const language = new Intl.DisplayNames([uiLocale()], { type: "language" }).of({ "zh-CN": "zh-Hans", "zh-TW": "zh-Hant" }[code] || code);
     return { groups, chosen, effort: config.get("chatEffort") || "", scope: config.get("chatScope") === "near" ? "near" : "all", drawing: config.get("chatDrawing") === "on", language, coat: config.get("petCoat") || "" };
   }
 
@@ -1030,7 +1035,6 @@ function createSidebar({ rootURI, views, papers, library, choosePages, pageList,
     const more = make("button", "toolbar-button more");
     button.append(popup.lineIcon(doc, CAT));
     more.append(popup.lineIcon(doc, "M7 8.5l3 3 3-3"));
-    more.title = say("Reader Kit：设置和插件", "Reader Kit: settings and plugins");
     // Without anything in the column the cat still leads to the settings.
     button.addEventListener("click", () => run(() => (usesColumn() ? toggle({ reader }) : openSettings())));
     more.addEventListener("click", () => run(() => showMenu(reader, bar, more)));
@@ -1042,6 +1046,7 @@ function createSidebar({ rootURI, views, papers, library, choosePages, pageList,
 
   function drawButton(reader, button) {
     button.title = usesColumn() ? say("文献、对话和笔记", "Paper, chat and notes") : say("Reader Kit 设置", "Reader Kit settings");
+    button.nextSibling.title = say("Reader Kit：设置和插件", "Reader Kit: settings and plugins");
     button.classList.toggle("active", usesColumn() && isOpen());
     button.parentElement.style.display = isOn("enabled") ? "" : "none";
     button.classList.toggle("news", !!news);
@@ -1106,6 +1111,21 @@ function createSidebar({ rootURI, views, papers, library, choosePages, pageList,
     async saveNotes() {
       for (const dock of docks.values()) if (dock.key && !Cu.isDeadWrapper(dock.win)) send(dock, "save");
       await Zotero.Promise.delay(600);
+    },
+    // Another language. The page has it in its address and is loaded again, with
+    // the open tab and the question that is being written.
+    async relabel() {
+      for (const { button } of docks.values()) if (button) drawLibraryButton(button);
+      await this.saveNotes();
+      for (const dock of docks.values()) {
+        if (!dock.ready || dock.language === say("zh", "en") || Cu.isDeadWrapper(dock.win)) continue;
+        await dock.ready;
+        const page = dock.frame.contentDocument;
+        const tab = page.querySelector('#tabs [aria-pressed="true"]')?.dataset.tab;
+        Object.assign(dock, { ready: null, key: "", question: page.getElementById("question").value });
+        await sync(dock);
+        if (tab && tab !== "overview") send(dock, "show", { tab });
+      }
     },
     showNews(version) {
       news = version;

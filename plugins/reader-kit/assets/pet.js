@@ -7,7 +7,6 @@ const GRID = { width: 22, height: 20 }; // pixels of the picture
 var PET_DEFAULTS = { size: 3, coat: "orange", plays: true, talks: true, sleep: 100 };
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 const STILL_AFTER = 15000; // asleep for so long, it stops moving to save power
-const sayPet = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 
 const petCss = `#reader-kit-pet{position:fixed;z-index:50;width:calc(var(--px)*${GRID.width});height:calc(var(--px)*${GRID.height});pointer-events:none;user-select:none;-moz-user-select:none}
 #reader-kit-pet[hidden]{display:none}
@@ -155,7 +154,7 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
       const slept = pet.mood === "sleep";
       pet.activeAt = Date.now();
       if (!slept) return;
-      talk(pet, sayPet("唔…醒啦，继续读。", "Mm… awake again."), 1800);
+      talk(pet, say("唔…醒啦，继续读。", "Mm… awake again."), 1800);
       tick(pet);
     };
     for (const type of ["keydown", "pointerdown", "wheel"]) win.addEventListener(type, pet.onActivity, { capture: true, passive: true });
@@ -317,7 +316,7 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
     pet.activeAt = Date.now();
     pet.happyUntil = Date.now() + 1300;
     show(pet, "happy");
-    talk(pet, sayPet(...POKES[pokes++ % POKES.length]));
+    talk(pet, say(...POKES[pokes++ % POKES.length]));
     for (let i = 0; i < 3; i++) puff(pet, "heart", i);
     tick(pet);
   }
@@ -383,7 +382,7 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
   function goHome(pet) {
     set("petPlace", "");
     for (const p of pets.values()) place(p);
-    talk(pet, sayPet("回到角落啦。", "Back in my corner."), 1800);
+    talk(pet, say("回到角落啦。", "Back in my corner."), 1800);
     tick(pet);
   }
 
@@ -398,15 +397,15 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
       menu.append(entry);
     };
     if (offer) {
-      item(sayPet(`更新到 ${offer}…`, `Update to ${offer}…`), () => openSettings("general"));
+      item(say(`更新到 ${offer}…`, `Update to ${offer}…`), () => openSettings("general"));
       menu.append(doc.createXULElement("menuseparator"));
     }
-    item(sayPet("摸摸小猫", "Pet the cat"), () => poke(pet));
-    if (onPaper(pet) && isOn("chat")) item(sayPet("问问这篇论文", "Ask about this paper"), () => ask(pet.win));
-    if (readPlace()) item(sayPet("回到角落", "Back to the corner"), () => goHome(pet));
+    item(say("摸摸小猫", "Pet the cat"), () => poke(pet));
+    if (onPaper(pet) && isOn("chat")) item(say("问问这篇论文", "Ask about this paper"), () => ask(pet.win));
+    if (readPlace()) item(say("回到角落", "Back to the corner"), () => goHome(pet));
     menu.append(doc.createXULElement("menuseparator"));
-    item(sayPet("小猫设置…", "Settings of the cat…"), () => openSettings("pet"));
-    item(sayPet("隐藏小猫", "Hide the cat"), () => set("pet", false));
+    item(say("小猫设置…", "Settings of the cat…"), () => openSettings("pet"));
+    item(say("隐藏小猫", "Hide the cat"), () => set("pet", false));
     (doc.getElementById("mainPopupSet") || doc.documentElement).append(menu);
     menu.openPopupAtScreen(event.screenX, event.screenY, true);
   }
@@ -461,11 +460,11 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
           pet.activeAt = Date.now();
           tick(pet);
           if (what === "update") {
-            talk(pet, sayPet(`Reader Kit ${version} 来啦，点这里看看。`, `Reader Kit ${version} is here. Click to see what is new.`), 14000);
+            talk(pet, say(`Reader Kit ${version} 来啦，点这里看看。`, `Reader Kit ${version} is here. Click to see what is new.`), 14000);
             pet.bubble.classList.toggle("offer", pet.bubble.classList.contains("on"));
           } else {
             pet.joyUntil = Date.now() + 2400;
-            talk(pet, sayPet(`已经更新到 ${version} 啦！`, `Updated to ${version}!`), 5000);
+            talk(pet, say(`已经更新到 ${version} 啦！`, `Updated to ${version}!`), 5000);
             tick(pet);
           }
         });
@@ -485,11 +484,11 @@ function createPet({ rootURI, cat, motion, isOn, get, set, ask, openSettings, pr
           if (job) pet.act = "";
           if (what === "answered" || what === "translated") {
             pet.joyUntil = now + 2400;
-            talk(pet, what === "answered" ? sayPet("答好啦！", "Answered!") : sayPet("翻好啦！", "Translated!"));
+            talk(pet, what === "answered" ? say("答好啦！", "Answered!") : say("翻好啦！", "Translated!"));
             for (let i = 0; i < 7; i++) puff(pet, "paper", i);
           } else if (/failed$/.test(what)) {
             pet.worriedUntil = now + 3000;
-            talk(pet, sayPet("哎呀，好像卡住了…", "Oh no, something went wrong…"), 2600);
+            talk(pet, say("哎呀，好像卡住了…", "Oh no, something went wrong…"), 2600);
           }
           tick(pet);
         });

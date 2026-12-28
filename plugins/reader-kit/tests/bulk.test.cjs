@@ -15,14 +15,13 @@ function make(n, { failAt } = {}) {
   let saves = 0;
   const file = (id) => ({ isFileAttachment: () => true, attachmentLastRead: id % 6 === 0 ? 1700000000 : null, getAttachmentLastPageIndex: () => (id % 6 === 3 ? 0 : null) });
   const Zotero = {
-    locale: "zh-CN",
     Libraries: { userLibraryID: 1 },
     Collections: { get: (id) => (id === 7 ? { id, deleted: false } : false) },
     Items: { get: (x) => (Array.isArray(x) ? x.map(file) : { isRegularItem: () => true, getAttachments: () => [x] }) },
     Notifier: { Queue: class {}, commit: async (queue) => told.push(queue) },
     Promise: { delay: async () => {} },
   };
-  const context = vm.createContext({ Zotero });
+  const context = vm.createContext({ Zotero, say: (zh) => zh });
   vm.runInContext(fs.readFileSync(__dirname + "/../assets/bulk.js", "utf8"), context);
   const bulk = context.createBulk({
     get: (name) => prefs[name],

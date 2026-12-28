@@ -2,7 +2,6 @@
 // The library behind the panel: what is noted about the papers, how many there
 // are of each kind, the list of Zotero that follows a choice, and the changes to
 // papers. How the notes are written into an entry is in marks.js.
-const sayLibrary = (zh, en) => (Zotero.locale.startsWith("zh") ? zh : en);
 const PALETTE = ["blue", "green", "orange", "purple", "red", "yellow", "gray"];
 const STATUSES = {
   new: ["未读", "Unread", "gray"],
@@ -50,7 +49,6 @@ const VENUES = {
 const OPENALEX = "https://api.openalex.org/works/doi:";
 
 function createLibrary({ views, marks, bulk: { createBulk }, firstpage, store, get, set, papers, translate, isOn, changed, problem }) {
-  const say = sayLibrary;
   const index = new Map(); // library -> Map(id of an entry -> its values)
   const loading = new Map(); // library -> promise
   const states = new Map(); // view of the library -> { filters, table, rows, text, … }
@@ -460,7 +458,7 @@ function createLibrary({ views, marks, bulk: { createBulk }, firstpage, store, g
     }
     if (id === "affiliation") return fact(marks.readMarks(item.getField("extra")).affiliation?.value || "", undefined, { canFind: true });
     if (id === "collections") return { id, name, fixed: true, paths: item.getCollections().map((c) => Zotero.Collections.get(c)).filter((c) => c && !c.deleted).map((c) => ({ id: c.id, names: pathOf(c).map((p) => p.name) })) };
-    if (id === "dateAdded") return fact(Zotero.Date.sqlToDate(item.dateAdded, true).toLocaleDateString(Zotero.locale), undefined, { fixed: true });
+    if (id === "dateAdded") return fact(Zotero.Date.sqlToDate(item.dateAdded, true).toLocaleDateString(uiLocale()), undefined, { fixed: true });
     const field = id === "venue" ? venueField(item) : id;
     if (!field || !isValid(item, field)) return null;
     const text = item.getField(field, false, true);
@@ -840,9 +838,9 @@ function createLibrary({ views, marks, bulk: { createBulk }, firstpage, store, g
       "library.tags": (data) => allTags(data.ids),
       "library.translate": async (data) => {
         const item = Zotero.Items.get(data.id);
-        if (item.isRegularItem()) return translate(item.getField("abstractNote"), item.getDisplayTitle());
+        if (item.isRegularItem()) return translate(item.getField("abstractNote"), { title: item.getDisplayTitle() });
         const page = await firstPage(item);
-        return translate(page.abstract, page.title);
+        return translate(page.abstract, { title: page.title });
       },
       "library.firstpage": async (data) => {
         const file = Zotero.Items.get(data.id);

@@ -191,6 +191,7 @@ test("output of Claude Code and Codex", () => {
   assert.doesNotMatch(L.codexArguments("", [], { model: "", provider: "river" }).join(" "), /ignore-user-config/);
 });
 
+globalThis.say = (zh) => zh; // as bootstrap.js gives it to every script
 const D = new Function("Zotero", require("node:fs").readFileSync(__dirname + "/../assets/translators.js", "utf8") + ";return {protect,restore,knownHeading,listTranslators,describeTranslator}");
 
 test("citations, symbols and terms come back unchanged from a plain translator", () => {
@@ -217,9 +218,9 @@ test("citations keep their brackets, headings their meaning", () => {
 });
 
 test("a translator is offered when its plugin is there", () => {
-  assert.deepEqual(D({ locale: "en-US" }).listTranslators().map((t) => t.id), ["google"]);
+  assert.deepEqual(D({ locale: "de-DE" }).listTranslators().map((t) => t.id), ["google", "microsoft", "volcengine"]);
   const Zotero = { locale: "zh-CN", PDFTranslate: { api: { translate() {} } }, Prefs: { get: () => "deeplfree" } };
-  assert.deepEqual(D(Zotero).listTranslators().map((t) => t.id), ["google", "zotero-translate"]);
+  assert.deepEqual(D(Zotero).listTranslators().map((t) => t.id), ["microsoft", "volcengine", "google", "zotero-translate"]);
   assert.equal(D(Zotero).describeTranslator("zotero-translate").host, "Translate for Zotero (deeplfree)");
   assert.equal(D({ locale: "en-US", Prefs: { get: () => null } }).describeTranslator("zotero-translate").missing, true);
 });

@@ -2,8 +2,7 @@
 // at once. Lists are menus of our own, see ../panel/menu.js.
 const Kit = Zotero.ReaderKit;
 const BRANCH = "extensions.zotero.readerKit.";
-const zh = Zotero.locale.startsWith("zh");
-const say = (chinese, english) => (zh ? chinese : english);
+const { say, uiLocale } = Kit;
 const pref = {
   get: (name) => Zotero.Prefs.get(BRANCH + name, true),
   set: (name, value) => Zotero.Prefs.set(BRANCH + name, value, true),
@@ -41,7 +40,7 @@ function redraw(box, state, build) {
 }
 
 const card = (...rows) => make("div", { className: "card" }, ...rows.filter(Boolean));
-const title = (text) => make("h2", { textContent: text });
+const title = (text, id) => make("h2", { textContent: text, ...(id && { id }) });
 const note = (text) => make("p", { className: "note", textContent: text });
 
 function push(label, action, className = "") {
@@ -121,6 +120,21 @@ function segments(entries, read, choose) {
   updates.add(update);
   update();
   return box;
+}
+
+// change(value, isDone) runs while the slider moves and once more at the end.
+function range(label, [min, max, step], read, change, write) {
+  const slider = make("input", { type: "range", min, max, step });
+  slider.setAttribute("aria-label", label);
+  const amount = make("output");
+  const update = () => {
+    slider.value = read();
+    amount.textContent = write(read());
+  };
+  for (const type of ["input", "change"]) slider.addEventListener(type, () => (change(Number(slider.value), type === "change"), update()));
+  updates.add(update);
+  update();
+  return make("div", { className: "control" }, slider, amount);
 }
 
 // A question before something is lost.

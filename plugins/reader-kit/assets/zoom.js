@@ -159,7 +159,7 @@ function openImage(state, element) {
   overlay.append(style, shade, canvas);
   if (state.ask) {
     const button = doc.createElement("button");
-    button.textContent = Zotero.locale.startsWith("zh") ? "问 AI" : "Ask AI";
+    button.textContent = say("问 AI", "Ask AI");
     button.addEventListener("pointerdown", (event) => event.stopPropagation());
     button.addEventListener("click", () => {
       const url = toDataURL(doc, canvas);

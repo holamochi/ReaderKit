@@ -1,8 +1,8 @@
 # <img src="assets/icon.svg" width="28" align="top" alt=""> Reader Kit
 
-**One plugin for reading papers in Zotero: an overview of what you have read, translations below each paragraph, questions about the paper, notes while you read, and a Reading Mode that is clean and easy to read.**
+**One plugin for reading papers in Zotero: an overview of what you have read, translations below each paragraph and of what you select, questions about the paper, notes while you read, and a Reading Mode that is clean and easy to read.**
 
-[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.3.1/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
+[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.4.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.webp">
@@ -13,7 +13,7 @@
 
 In Zotero desktop choose **Tools → Plugins → gear icon → Install Plugin From File…** and select the downloaded `.xpi`. Then open a PDF and switch to Reading Mode.
 
-All settings are in one window. Click the arrow beside the cat in the reader toolbar and choose **Settings…**, or use **Tools → Reader Kit Settings…**. Every feature has its own switch. Open papers update at once, and switching one off restores the page. Everything follows the light or dark look of Zotero. The plugin does not change the PDF or your annotations. Only translation, chat and looking up an institution go online, and only after you clicked.
+All settings are in one window. Click the arrow beside the cat in the reader toolbar and choose **Settings…**, or use **Tools → Reader Kit Settings…**. Every feature has its own switch. Open papers update at once, and switching one off restores the page. Everything follows the light or dark look of Zotero, and its language. To have it always in Chinese or English, choose one under **Language** in the overview, which changes it at once. The language that papers are translated into is set in the same place and does not depend on it. The plugin does not change the PDF or the annotations you have. Only translation, chat and looking up an institution go online. What you select is sent to be translated at once, which you can change to a click or switch off. Everything else is sent only after you clicked.
 
 ## Translation
 
@@ -25,17 +25,34 @@ Translation works without any setup. The small arrow lets you change the way at 
 
 | Translate with | What to expect |
 | --- | --- |
-| Google Translate (default) | Free, no key, a screen in two or three seconds. Needs a connection to Google |
+| Microsoft Translator (default if Zotero is in English or Simplified Chinese) | Free, no key, a screen in one or two seconds. Works in mainland China |
+| Google Translate (default in other languages) | Free, no key, a screen in two or three seconds. Cannot be reached from mainland China |
+| Volcengine Translate | Free, no key. Works in mainland China, a little slower |
 | Translate for Zotero | Offered if you have this plugin. Uses the service and key you chose there. Superscripts become plain text and the glossary has no effect |
 | A language model | Knows the context and gets more terms right. Uses the service you set up below |
 
-Google Translate is used through the public interface of its web page, which comes without any guarantee and may limit how much you send. The plugin protects citations, symbols and addresses from it and corrects a few usual mistakes.
+The first three are used through public interfaces made for web pages and browsers. These come without any guarantee and may fail or limit how much you send, so switch to another one if that happens. If you have translated with Google so far, it stays with Google. The plugin protects citations, symbols and addresses from them and corrects a few usual mistakes.
 
 - **Clean text first.** What is sent has no line numbers, whole paragraphs and its spaces back. References and tables are not translated.
 - **Citations and superscripts stay.** Citations in a translation can be clicked and show their reference on hover.
 - **Glossary.** Write one “term = translation” per line, for this paper or for all. Only paragraphs with a changed term are translated again.
 - **Numbers are checked.** If a number of the original is missing, “123?” appears at the end of the paragraph. Other units and orders of magnitude are fine.
+- **Its look.** The text size, the line height and the distance to the text are under **Settings → Translation → Look of the paragraphs**.
 - **Paid for once.** Translations stay on your computer and are shown again when you reopen the paper.
+
+## Selected text
+
+Select a word or a passage and the popup shows its translation, without a click. This works in the normal PDF view, in Reading Mode and in snapshots, without any setup.
+
+- **Single words.** Google Translate adds how the word is spoken and its other meanings. With Microsoft and Volcengine the dictionary of Youdao does that for translations into Simplified Chinese. A language model says what the word means in this paper.
+- **At once or on a click.** What you select is sent to the service at once. Under **Settings → Translation → Selected text** you can choose a button instead. More than 3000 characters wait for a click as well, and for a paper that looks like one under review you are asked first.
+- **Who has translated it.** The lower right corner has the mark and the name of the service, and names Youdao for the meanings of a word. Click it for a list of the other services. The one you choose translates at once and from then on. Paragraphs keep their own.
+- **Its look.** Click the gear in the popup to open the settings and change the font, the text size, the line height, the letter spacing, the width and the greatest height. The settings show an example that follows the sliders.
+- **A service of its own.** It is the one for paragraphs unless you choose another, for example a language model for paragraphs and one of the free services, which are faster, for selections.
+- **Add it to the highlight.** Off at first. If you highlight the text after translating it, the translation becomes the comment of the highlight and is synced by Zotero.
+- **Together with Translate for Zotero.** Reader Kit steps back whenever the other plugin shows its box in the popup. To use Reader Kit instead, switch that popup off or disable the plugin.
+
+The glossary applies here too, and translations stay on your computer. If you do not need any of this, switch off **Translate what you select**.
 
 ## The library panel
 
@@ -150,7 +167,7 @@ When there is a new version the cat says so and a red dot appears on the cat in 
 
 ## Data and privacy
 
-- **What is sent.** Translation sends the title, the abstract and the paragraphs to translate. Chat sends the attached papers (title, authors and text), your highlights and comments in the open one, what you selected and your question. A selection is not sent before you click Send. Both go only to the service you chose, which is Google for translation at first.
+- **What is sent.** Translation sends the title, the abstract and the paragraphs or the selection to translate. Google, Microsoft and Volcengine only get the text to translate. Chat sends the attached papers (title, authors and text), your highlights and comments in the open one, what you selected and your question. A selection is sent to be translated at once, unless you choose a click for that or switch it off. Chat does not send it before you click Send. Both go only to the service you chose. For translation that is Microsoft at first if Zotero is in English or Simplified Chinese, and Google in other languages. A word you look up with Microsoft or Volcengine also goes to the dictionary of Youdao if it is translated into Simplified Chinese.
 - **Papers under review.** Papers with line numbers are usually confidential, so you are asked before their text is sent for the first time. With Ollama on your computer nothing leaves it, and you are not asked.
 - **Institutions.** **Look up** sends the DOI of the paper to openalex.org.
 - **Where it is kept.** Translations, glossaries, chats and reading places are in `reader-kit.sqlite` in the Zotero data directory, which is not part of Zotero sync. Notes are ordinary Zotero notes. What you set in the library panel is in the field Extra of the entries, is synced, and appears in the note of a BibTeX export.
@@ -159,7 +176,7 @@ When there is a new version the cat says so and a red dot appears on the cat in 
 
 ## Limits
 
-- Zotero desktop 11, and 10 from 10.0.11 on. It relies on internal reader interfaces. Tested on macOS with 11.0 and 10.0.11, not on Windows or Linux.
+- Zotero desktop 11, and 10 from 10.0.11 on. It relies on internal reader interfaces. 0.4.0 was tested on macOS with 11.0. For 10.0.11 only the interfaces that its new parts use were compared; everything else was tested there with 0.3.1. Not tested on Windows or Linux.
 - The Reading Mode features work in PDF files only. The normal PDF view, the full-text index, the outline in the sidebar and the text of saved annotations stay as they are. Read Aloud may still read line numbers.
 - The library panel steps aside in the trash, in duplicates and in feeds, and when a note is selected, so that Zotero's own pane can be used.
 - In Zotero 10 the sidebar is available in tabs of the main window, not for papers in a window of their own. In Zotero 11 every window has it.
@@ -189,11 +206,11 @@ python3 plugins/reader-kit/tests/make-example.py dist/inline.pdf inline
 | Part | Files |
 | --- | --- |
 | Reading Mode | `cleanup.js`, `spacing.js`, `zoom.js`, `citations.js`, `resume.js` |
-| Translation | `segments.js` makes clean paragraphs, `translate.js` runs and shows the translation, `translators.js` holds the ways that need no key |
+| Translation | `segments.js` makes clean paragraphs, `translate.js` runs and shows the translation, `selection.js` translates what is selected, `translators.js` holds the ways that need no key, `engines.js` draws the marks of the services |
 | Services | `services.js` for online services, `local.js` for programs, `config.js` for the setup, `store.js` for the database and keys |
 | Library panel | `marks.js` reads and writes the field Extra and counts, `bulk.js` marks many papers and takes it back, `firstpage.js` reads title and authors from the first page of a PDF, `library.js` connects the library and the list of Zotero, `panel/library.js` draws the pages |
 | Sidebar | `sidebar.js` and `paper.js` run in the plugin, `panel/` is a web page without any rights |
-| Settings and manager | `settings/` is the settings window, `plugins.js` manages plugins, `popup.js` shows the menus of the toolbar |
+| Settings and manager | `settings/` is the settings window, `words.js` decides between Chinese and English, `plugins.js` manages plugins, `popup.js` shows the menus of the toolbar |
 | Updates | `updates.js` looks for, checks and installs them, [scripts/sign-update.mjs](../../scripts/sign-update.mjs) signs them |
 | The cat | `pet.js` decides what it does, `panel/cat.js` and `panel/cat.css` draw and move it |
 | Motion and looks | `panel/motion.js` brings things in and out, `panel/theme.css` has the shared colours, corners and controls. Their rules are at the top of the files |
@@ -206,5 +223,6 @@ The example generator knows `inline` (every line numbered), `every5` (every fift
 - [Zusia](https://github.com/firekern/zusia) by Andrea Porcelli (MIT): how to find and start programs on this computer, how to dock a column in the main window, and the layout of the chat.
 - [ArcMD](https://github.com/Ciao1019/ArcMD) (MIT): when the cat does what follows its beaver. Pictures and code are our own.
 - [KaTeX](https://katex.org) (MIT): formulas. [Marked](https://github.com/markedjs/marked) (MIT): reads imported Markdown files. [Phosphor Icons](https://phosphoricons.com) (MIT): icons of the sidebar.
+- The marks of Google, Microsoft and Volcengine belong to these companies. They only say which service has made a translation.
 
-Their licences are in [assets/licenses/](assets/licenses/). Translate for Zotero is only called through its public interface if you have it, none of its code is here. The translation contains no code of [Bilingual Reader](https://github.com/quillamio/bilingual-reader) (AGPL-3.0). Using it taught us which problems a translation between paragraphs has to solve.
+Their licences are in [assets/licenses/](assets/licenses/). Translate for Zotero is only called through its public interface if you have it, none of its code is here. How a selection is translated was inspired by it, the code is our own. The translation contains no code of [Bilingual Reader](https://github.com/quillamio/bilingual-reader) (AGPL-3.0). Using it taught us which problems a translation between paragraphs has to solve.

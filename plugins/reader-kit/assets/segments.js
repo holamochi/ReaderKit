@@ -53,12 +53,13 @@ function cleanText({ raw, cuts, marks }, gaps = [], tags = false) {
   return open ? text + `</${open[2]}>` : text;
 }
 
-const tidy = (s) =>
-  s
+function tidy(s) {
+  return s
     .replace(/[\uFB00-\uFB06]/g, (c) => c.normalize("NFKC"))
     .replace(/\u00AD/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
 
 const REFERENCES = /^[\d.\s]*(references?|bibliography|works cited|literature( cited)?|参考文献)$/i;
 

@@ -72,6 +72,8 @@ function generalSection() {
   return [
     card(hello),
     updatesCard(),
+    title(say("语言", "Language"), "language"),
+    languageCard(),
     title(say("总开关", "Main switch")),
     card(toggle("enabled", say("启用阅读工具箱", "Use Reader Kit"), say("关闭后，已打开的论文立即恢复原样。不会改动 PDF、批注和文献数据。", "Switching it off restores open papers at once. PDFs, annotations and your library are never changed."), { needs: ["always"] })),
     title(say("现在的状态", "Right now")),
@@ -81,6 +83,20 @@ function generalSection() {
     card(row(say("恢复默认设置", "Reset settings"), say("只恢复开关和选项，不删除任何内容。", "Only switches and options, nothing is deleted."), reset, { needs: ["always"] })),
   ];
 }
+
+// The languages into which papers can be translated.
+function targetPicker() {
+  const names = new Intl.DisplayNames([uiLocale()], { type: "language" });
+  const languages = () => Kit.languages.map((l) => [l, names.of({ "zh-CN": "zh-Hans", "zh-TW": "zh-Hant" }[l] || l)]);
+  return picker(languages, () => Kit.config.readLanguage(), (l) => pref.set("language", l));
+}
+
+// Each language by its own name, so that everybody finds the way back.
+const languageCard = () =>
+  card(
+    row(say("界面语言", "Interface"), say("按钮、菜单和提示用的语言，马上生效。", "For buttons, menus and messages. It changes at once."), segments([["", say("跟随 Zotero", "Like Zotero")], ["zh", "简体中文"], ["en", "English"]], () => pref.get("uiLanguage") || "", (v) => pref.set("uiLanguage", v)), { needs: ["always"] }),
+    row(say("把论文译成", "Translate papers into"), say("段落翻译和划词翻译都用它，不受界面语言影响。", "For paragraphs and selected text, whatever the interface is in."), targetPicker(), { needs: ["always"] }),
+  );
 
 // The version, and what to do about a new one.
 function updatesCard() {
@@ -95,7 +111,7 @@ function updatesCard() {
     install: say("安装没有成功，现在的版本不受影响。", "The installation failed. Your present version is not affected."),
   };
   const newsOf = (notes) => {
-    const lines = notes?.[zh ? "zh" : "en"];
+    const lines = notes?.[say("zh", "en")];
     return Array.isArray(lines) && lines.length ? make("ul", {}, ...lines.map((line) => make("li", { textContent: String(line) }))) : "";
   };
   const heading = (words) => make("div", {}, make("strong", { textContent: words }));
@@ -174,6 +190,8 @@ function cheer(cat) {
 function translationSection() {
   const { config } = Kit;
   const about = {
+    microsoft: say("免费，不用密钥，国内可以直连。段落会发送到 edge.microsoft.com，这是 Edge 浏览器翻译网页用的接口。划词查单词时，还会向有道词典（dict.youdao.com）查读音和释义。", "Free, no key. The paragraphs go to edge.microsoft.com, which the Edge browser uses to translate pages. If you translate into Simplified Chinese, single words you select are also looked up at dict.youdao.com."),
+    volcengine: say("免费，不用密钥，国内可以直连。段落会发送到 translate.volcengine.com，这是火山翻译浏览器插件用的接口。划词查单词时，还会向有道词典（dict.youdao.com）查读音和释义。", "Free, no key. The paragraphs go to translate.volcengine.com, which the browser extension of Volcengine uses. If you translate into Simplified Chinese, single words you select are also looked up at dict.youdao.com."),
     google: say("免费，不用密钥。段落会发送到 translate.googleapis.com，需要能连上 Google。这是网页版的公开接口，偶尔可能被限流。", "Free, no key. The paragraphs go to translate.googleapis.com. This is the public interface of the web page, which may limit how much you send."),
     "zotero-translate": say("沿用你在 Translate for Zotero 里选好的服务和密钥，Reader Kit 不读取密钥。上下标会变成普通文字，术语表不生效。", "Uses the service and key you chose in Translate for Zotero. Reader Kit does not read the key. Superscripts become plain text and the glossary has no effect."),
     model: say("更贴合上下文，术语也更准。用“大模型”里设置的服务。", "Knows the context and gets more terms right. Uses the service from “Language model”."),
@@ -184,12 +202,39 @@ function translationSection() {
   updates.add(showHint);
   showHint();
 
-  const names = new Intl.DisplayNames([Zotero.locale], { type: "language" });
-  const languages = () => Kit.languages.map((l) => [l, names.of({ "zh-CN": "zh-Hans", "zh-TW": "zh-Hant" }[l] || l)]);
-  const translated = make("span", { textContent: say("译文会以这个大小显示在原文下面。", "Translations appear below the text in this size.") });
-  const showSize = () => (translated.style.fontSize = config.readSize() * 15 + "px");
-  updates.add(showSize);
-  showSize();
+  // The examples follow a slider while it moves. Papers change when it is let go.
+  const drafts = {};
+  const look = (name) => drafts[name] ?? config.readLook(name);
+  const slider = (name, label, write) =>
+    range(label, config.LOOKS[name], () => look(name), (value, isDone) => {
+      drafts[name] = value;
+      if (isDone || value === config.readLook(name)) delete drafts[name];
+      if (isDone) pref.set(name, value);
+      showLooks();
+    }, write);
+  const percent = (value) => value + "%";
+  const pixels = (value) => say(`${value} 像素`, `${value} px`);
+  const times = (value) => (value / 100).toFixed(2);
+  const usual = (names) =>
+    push(say("恢复默认", "Reset"), () => {
+      for (const name of names) pref.set(name, config.LOOKS[name]?.[3] ?? "");
+      refresh();
+    });
+
+  const translated = make("span");
+  const words = make("div");
+  const more = make("small");
+  const popup = make("div", { className: "popup" }, words, more);
+  const showLooks = () => {
+    const isChinese = config.readLanguage().startsWith("zh");
+    translated.textContent = isChinese ? "译文会以这个样子显示在原文下面。拖动滑杆，就能看到字号、行距和间距的变化，松开后，已经打开的论文也会跟着变。" : "Translations look like this below the text. Move the sliders to see another size, line height and distance. Open papers follow when you let go.";
+    words.textContent = isChinese ? "选中文字后，译文会以这个样子显示在小窗里。拖动下面的滑杆，就能看到字号、行距和宽度的变化。" : "The translation of a selection looks like this in the popup. Move the sliders below to see another size, line height and width.";
+    more.textContent = isChinese ? "单词的音标和其他意思用小一点的字。" : "Other meanings of a word are a little smaller.";
+    Object.assign(translated.style, { fontSize: look("translationSize") / 100 + "em", lineHeight: look("translationLeading") / 100, marginTop: (look("translationGap") + 5) / 100 + "em" });
+    Object.assign(popup.style, { width: look("selectionWidth") + "px", maxHeight: look("selectionHeight") + "px", fontFamily: pref.get("selectionFont") === "serif" ? "inherit" : "system-ui", fontSize: look("selectionSize") + "px", lineHeight: look("selectionLeading") / 100, letterSpacing: look("selectionTracking") / 100 + "em" });
+  };
+  updates.add(showLooks);
+  showLooks();
 
   const terms = make("textarea", { rows: 6, spellcheck: false, placeholder: "attention head = 注意力头\nresidual stream = 残差流" });
   run(async () => (terms.value = await Kit.readSharedTerms()));
@@ -211,21 +256,44 @@ function translationSection() {
     toast(say("已清除。", "Cleared."));
   });
   const on = { needs: ["translation"] };
+  const selecting = { needs: ["selection"] };
+  const selectionWays = () => [["", say("和段落翻译一样", "The same as for paragraphs")], ...config.listWays(pref.get("selectionWith") || undefined).map((w) => [w.id, w.name, about[w.id]])];
   return [
     card(toggle("translation", say("段落翻译", "Translate paragraphs"), say("在阅读工具栏显示翻译按钮，译文出现在每段原文下面。点按钮前不会发送任何内容。", "Shows the translate button in the reader. Translations appear below each paragraph. Nothing is sent before you click."))),
     title(say("怎么翻译", "How")),
     card(
       row(say("翻译方式", "Translate with"), "", picker(ways, () => ways().find(([id]) => config.listWays().find((w) => w.on).id === id)[0], (id) => pref.set("translateWith", id)), { ...on, wide: true }),
-      row(say("译成", "Translate into"), "", picker(languages, () => config.readLanguage(), (l) => pref.set("language", l)), on),
+      row(say("译成", "Translate into"), "", targetPicker()),
     ),
     hint,
-    title(say("显示", "Display")),
+    title(say("段落译文的样子", "Look of the paragraphs")),
     card(
-      row(say("译文字号", "Text size"), "", segments([[84, say("小", "Small")], [96, say("标准", "Normal")], [108, say("大", "Large")], [122, say("特大", "Very large")]], () => pref.get("translationSize") || 96, (v) => pref.set("translationSize", Number(v))), on),
-      make("p", { className: "sample" }, "The translation follows the paragraph.", translated),
+      make("div", { className: "sample" }, "The translation follows the paragraph.", translated),
+      row(say("字号", "Text size"), say("和原文相比。", "Compared with the text."), slider("translationSize", say("段落译文字号", "Text size of paragraphs"), percent), on),
+      row(say("行距", "Line height"), "", slider("translationLeading", say("段落译文行距", "Line height of paragraphs"), times), on),
+      row(say("和原文的距离", "Distance to the text"), "", slider("translationGap", say("和原文的距离", "Distance to the text"), percent), on),
+      row(say("恢复这几项", "Back to the usual look"), "", usual(["translationSize", "translationLeading", "translationGap"]), on),
+    ),
+    title(say("划词翻译", "Selected text"), "selected"),
+    card(
+      toggle("selection", say("翻译选中的文字", "Translate what you select"), say("选中文字，弹出的小窗里就是译文，PDF、电子书和网页快照都能用。单词会列出其他意思，或者讲它在这篇里的意思。", "Select text and the popup shows its translation, in PDFs, books and snapshots. A single word comes with its other meanings, or with what it means in this paper.")),
+      row(say("什么时候翻译", "When"), say("选中就翻译时，每次选中的文字都会发送给翻译服务。审稿论文会先问你。", "With “At once”, everything you select is sent to the service. For a paper under review you are asked first."), segments([["auto", say("选中就翻译", "At once")], ["click", say("点按钮后", "On a click")]], () => pref.get("selectionStart") || "auto", (v) => pref.set("selectionStart", v)), selecting),
+      row(say("翻译方式", "Translate with"), say("段落用大模型时，这里可以单独选一个更快、不花钱的。", "If a language model translates your paragraphs, choose a faster one without costs here."), picker(selectionWays, () => pref.get("selectionWith") || "", (id) => pref.set("selectionWith", id)), { ...selecting, wide: true }),
+      toggle("selectionComment", say("高亮时附上译文", "Add it to the highlight"), say("看过译文再选颜色高亮，译文会写进这条高亮的批注，跟着 Zotero 同步。", "If you highlight the text after translating it, the translation becomes the comment of the highlight and is synced by Zotero."), selecting),
+    ),
+    title(say("划词小窗的样子", "Look of the popup"), "look"),
+    card(
+      make("div", { className: "sample" }, popup),
+      row(say("字体", "Font"), "", segments([["", say("和界面一样", "Like Zotero")], ["serif", say("宋体", "Serif")]], () => pref.get("selectionFont") || "", (v) => pref.set("selectionFont", v)), selecting),
+      row(say("字号", "Text size"), "", slider("selectionSize", say("小窗字号", "Text size of the popup"), pixels), selecting),
+      row(say("行距", "Line height"), "", slider("selectionLeading", say("小窗行距", "Line height of the popup"), times), selecting),
+      row(say("字间距", "Letter spacing"), "", slider("selectionTracking", say("字间距", "Letter spacing"), percent), selecting),
+      row(say("小窗宽度", "Width"), say("译文很短时会窄一些。", "Narrower for a short translation."), slider("selectionWidth", say("小窗宽度", "Width"), pixels), selecting),
+      row(say("译文最多多高", "Greatest height"), say("超出的部分可以滚动，最多占窗口的一半。", "Longer ones scroll. Never more than half of the window."), slider("selectionHeight", say("译文最多多高", "Greatest height"), pixels), selecting),
+      row(say("恢复这几项", "Back to the usual look"), "", usual(["selectionFont", "selectionSize", "selectionLeading", "selectionTracking", "selectionWidth", "selectionHeight"]), selecting),
     ),
     title(say("术语表（所有论文）", "Glossary for all papers")),
-    card(row(say("每行一个，写成“原文 = 译法”", "One per line, as “term = translation”"), say("只用于某一篇的术语，在那篇论文的翻译按钮旁边添加。", "Terms for a single paper are added next to its translate button."), terms, { ...on, tall: true })),
+    card(row(say("每行一个，写成“原文 = 译法”", "One per line, as “term = translation”"), say("只用于某一篇的术语，在那篇论文的翻译按钮旁边添加。", "Terms for a single paper are added next to its translate button."), terms, { tall: true })),
     title(say("本机保存", "On this computer")),
     card(row(say("已保存的译文", "Stored translations"), say("再次打开论文时直接显示，不用重新翻译。", "Shown again when you reopen a paper."), make("div", { className: "control" }, count, clear), { needs: ["always"] })),
   ];

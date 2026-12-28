@@ -1,20 +1,20 @@
 // The settings window of Reader Kit: sections on the left, their settings on the
 // right, and a search over all of them.
 const SECTIONS = [
-  ["general", "home", say("总览", "Overview"), generalSection],
-  ["translation", "translate", say("翻译", "Translation"), translationSection],
-  ["model", "brain", say("大模型", "Language model"), modelSection],
-  ["library", "shelf", say("文献面板", "Library panel"), librarySection],
-  ["chat", "chat", say("对话和笔记", "Chat and notes"), chatSection],
-  ["reading", "book", say("阅读", "Reading"), readingSection],
-  ["pet", "cat", say("小猫", "Cat"), petSection],
-  ["plugins", "plugins", say("插件", "Plugins"), pluginsSection],
+  ["general", "home", ["总览", "Overview"], generalSection],
+  ["translation", "translate", ["翻译", "Translation"], translationSection],
+  ["model", "brain", ["大模型", "Language model"], modelSection],
+  ["library", "shelf", ["文献面板", "Library panel"], librarySection],
+  ["chat", "chat", ["对话和笔记", "Chat and notes"], chatSection],
+  ["reading", "book", ["阅读", "Reading"], readingSection],
+  ["pet", "cat", ["小猫", "Cat"], petSection],
+  ["plugins", "plugins", ["插件", "Plugins"], pluginsSection],
 ];
 const content = document.querySelector("main");
 const list = document.querySelector("nav");
 const search = document.querySelector("#find input");
 
-function showSection(id) {
+function showSection(id, part = "") {
   const old = Array.from(content.children).findIndex((section) => !section.hidden);
   const wasSearching = content.classList.contains("searching");
   search.value = "";
@@ -30,9 +30,11 @@ function showSection(id) {
     }
   }
   content.scrollTop = 0;
+  if (part) document.getElementById(part)?.scrollIntoView();
   const now = SECTIONS.findIndex(([name]) => name === id);
-  document.title = say(`${SECTIONS[now][2]} · Reader Kit 设置`, `${SECTIONS[now][2]} · Reader Kit Settings`);
-  if (old === now && !wasSearching) return;
+  const name = say(...SECTIONS[now][2]);
+  document.title = say(`${name} · Reader Kit 设置`, `${name} · Reader Kit Settings`);
+  if (part || (old === now && !wasSearching)) return;
   // A section further down in the list comes from below, one further up from above.
   arrive(content.children[now], old < 0 || wasSearching ? "none" : `translateY(${now > old ? 12 : -12}px)`);
 }
@@ -72,34 +74,55 @@ function find(words) {
   }
 }
 
-document.documentElement.lang = say("zh-CN", "en");
-{
+const writtenIn = () => say("zh-CN", "en");
+function draw() {
+  document.documentElement.lang = writtenIn();
+  updates.clear();
   const cat = drawCat(["read"]);
   cat.addEventListener("click", () => cheer(cat));
-  $("brand").append(cat, make("div", {}, make("strong", { textContent: say("阅读工具箱", "Reader Kit") }), make("small", { textContent: Kit.version })));
-  $("find").prepend(icon("search"));
+  $("brand").replaceChildren(cat, make("div", {}, make("strong", { textContent: say("阅读工具箱", "Reader Kit") }), make("small", { textContent: Kit.version })));
   search.placeholder = say("搜索设置", "Search settings");
-  search.addEventListener("input", () => find(search.value));
-}
-for (const [id, sign, name, build] of SECTIONS) {
-  const button = make("button", { type: "button" }, icon(sign), make("span", { textContent: name }));
-  button.dataset.section = id;
-  button.addEventListener("click", () => showSection(id));
-  list.append(button);
-  const section = make("section", {}, make("h1", { textContent: name }));
-  section.dataset.section = id;
-  content.append(section);
-  try {
-    section.append(...build());
-  } catch (e) {
-    // One section that fails leaves the others alone.
-    Zotero.logError(e);
-    section.append(note(String(e.message || e)));
+  list.replaceChildren();
+  content.replaceChildren();
+  for (const [id, sign, names, build] of SECTIONS) {
+    const name = say(...names);
+    const button = make("button", { type: "button" }, icon(sign), make("span", { textContent: name }));
+    button.dataset.section = id;
+    button.addEventListener("click", () => showSection(id));
+    list.append(button);
+    const section = make("section", {}, make("h1", { textContent: name }));
+    section.dataset.section = id;
+    content.append(section);
+    try {
+      section.append(...build());
+    } catch (e) {
+      // One section that fails leaves the others alone.
+      Zotero.logError(e);
+      section.append(note(String(e.message || e)));
+    }
   }
 }
-showSection(window.arguments?.[0]?.wrappedJSObject?.section || window.arguments?.[0]?.section);
 
-const watching = Kit.settings.map((name) => Zotero.Prefs.registerObserver(BRANCH + name, refresh, true));
+// Another language: everything is written anew, at the same place.
+function changeLanguage() {
+  if (document.documentElement.lang === writtenIn()) return;
+  const { section } = list.querySelector('[aria-current="true"]').dataset;
+  const [top, hadFocus] = [content.scrollTop, !!document.activeElement?.closest(".segments")];
+  draw();
+  showSection(section);
+  content.scrollTop = top;
+  if (hadFocus) document.querySelector('#language + .card [aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
+$("find").prepend(icon("search"));
+search.addEventListener("input", () => find(search.value));
+draw();
+{
+  const { section, part } = window.arguments?.[0]?.wrappedJSObject || window.arguments?.[0] || {};
+  showSection(section, part);
+}
+
+const watching = Kit.settings.map((name) => Zotero.Prefs.registerObserver(BRANCH + name, name === "uiLanguage" ? changeLanguage : refresh, true));
 Kit.updates.watch(refresh);
 window.addEventListener("unload", () => {
   watching.forEach((id) => Zotero.Prefs.unregisterObserver(id));

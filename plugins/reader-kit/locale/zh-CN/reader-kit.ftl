@@ -1,9 +1,0 @@
-reader-kit-enabled =
-    .label = 启用阅读工具箱
-reader-kit-open =
-    .label = 打开 Reader Kit 设置…
-reader-kit-open-note = 翻译、对话、笔记、阅读、小猫和插件管理都在这个窗口里。也可以从阅读工具栏上小猫旁边的箭头打开。
-reader-kit-menu-settings =
-    .label = Reader Kit 设置…
-reader-kit-menu-plugins =
-    .label = 插件管理…
