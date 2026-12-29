@@ -14,9 +14,9 @@
           }
         },
         {
-          "version": "0.4.0",
-          "update_link": "https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.4.0/reader-kit.xpi",
-          "update_hash": "sha256:ddb7934ccc1a00e6df6fa4e742b90cb2c0ad44fe8f1477822c725f03195a10ac",
+          "version": "0.4.1",
+          "update_link": "https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.4.1/reader-kit.xpi",
+          "update_hash": "sha256:b74ae8637b5f40c621c6e2021045566f993cea79abc8e930bb9a7090b55cf78d",
           "applications": {
             "zotero": {
               "strict_min_version": "10.0.11",
