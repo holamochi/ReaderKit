@@ -2,7 +2,7 @@
 
 **One plugin for reading papers in Zotero: an overview of what you have read, translations below each paragraph and of what you select, questions about the paper, notes while you read, and a Reading Mode that is clean and easy to read.**
 
-[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.4.0/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
+[Website (Chinese)](https://zotero.guzilab.com) · [Download](https://github.com/holamochi/ReaderKit/releases/download/reader-kit-v0.4.1/reader-kit.xpi) · [Changelog](CHANGELOG.md) · [中文](README.md) · [Repository](../../README.en.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.webp">
@@ -96,15 +96,18 @@ For a program the settings show its version, its path and whether it is signed i
 
 Open it with the cat in the reader toolbar. Drag its edge to change the width. It has pages for the paper, chat and notes, and so has the panel in the library.
 
+**Zoom.** Click in the sidebar and press `⌘ +` or `⌘ −` to make it larger or smaller, and `⌘ 0` for the normal size. On Windows and Linux it is `Ctrl`. After a click in the paper the same keys change the paper. It goes from 70% to 200%, and the settings have a slider as well. For a large size the sidebar gets wider by itself. The panel in the library keeps the width of Zotero's item pane and gets as large as fits.
+
 **Chat.** The paper you open is attached by itself, with its whole text. Answers name the pages, and a click takes you there.
 
 - **Select and ask.** A passage you select in the paper appears in the question box. Just type. To take several passages, click **Ask AI** in the popup to pin each one.
 - **Attachments.** Click the name of the paper to send only the pages nearby. The paper clip adds other papers, to compare them, or images, which you can also paste. **Ask AI** on an enlarged image attaches that image.
 - **Model and thinking** are chosen below the question. The models of Codex are read from the program itself, with your usual one first.
+- **Thinking** is shown before the answer. It closes when the answer begins, and a click opens it again. How much there is depends on the model: DeepSeek and others like it show all of it, Claude a summary, Codex only short points and sometimes nothing. The options can hide it.
 - **Drawing.** Answers may include a sketch where it helps. It goes into your note with the answer.
 - **The gear** sets the language and length of the answers and wishes that go with every question, and shows which services are ready.
 
-Below each answer you see the model, the pages and the time it took. A paper can have several chats, all stored on your computer. **History** opens them.
+Below each answer you see the model, the pages and the time it took. A long question with much thinking can take several minutes. The chat shows how long it has been thinking. You can stop it, or read another paper meanwhile. A paper can have several chats, all stored on your computer. **History** opens them.
 
 **Notes.** Type `# `, `- `, `1. ` or `> ` to format a line and `$formula$` for a formula. Select text for a toolbar, type `/` at the start of a line for more, or paste an image. Select text in the paper and click **Add to note** to quote it with its page, which leads back to the place. Notes are Zotero notes below the paper, so they are synced and found by search.
 
@@ -176,7 +179,7 @@ When there is a new version the cat says so and a red dot appears on the cat in 
 
 ## Limits
 
-- Zotero desktop 11, and 10 from 10.0.11 on. It relies on internal reader interfaces. 0.4.0 was tested on macOS with 11.0. For 10.0.11 only the interfaces that its new parts use were compared; everything else was tested there with 0.3.1. Not tested on Windows or Linux.
+- Zotero desktop 11, and 10 from 10.0.11 on. It relies on internal reader interfaces. 0.4.1 was tested on macOS with 11.0. On 10.0.11, everything up to 0.3.1 was tested. For the new parts of 0.4.0 only the interfaces were compared there, and those of 0.4.1 have not been checked. Not tested on Windows or Linux.
 - The Reading Mode features work in PDF files only. The normal PDF view, the full-text index, the outline in the sidebar and the text of saved annotations stay as they are. Read Aloud may still read line numbers.
 - The library panel steps aside in the trash, in duplicates and in feeds, and when a note is selected, so that Zotero's own pane can be used.
 - In Zotero 10 the sidebar is available in tabs of the main window, not for papers in a window of their own. In Zotero 11 every window has it.

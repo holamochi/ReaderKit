@@ -24,7 +24,8 @@ const translateCss = (look) => `.${blockClass}{display:none}
 .${toolsClass} button:hover{background:color-mix(in srgb,currentColor 12%,transparent);opacity:1}
 .${toolsClass} button:active{background:color-mix(in srgb,currentColor 26%,transparent);transition-duration:0s}`;
 
-function explain({ kind, detail }, name, direct = false) {
+// `asked` if it was a question in the chat, not a translation.
+function explain({ kind, detail }, name, direct = false, asked = false) {
   const why = {
     setup: say("还没有设置大模型。", "No language model is set up yet."),
     address: say("服务地址不对。", "The address of the service is not valid."),
@@ -33,17 +34,17 @@ function explain({ kind, detail }, name, direct = false) {
     credit: say(`${name} 的余额或额度不够。`, `${name} reports no remaining credit.`),
     model: say("找不到这个模型。", "This model was not found."),
     rate: say(`${name} 现在请求太多，请稍后再试。`, `${name} is receiving too many requests. Try again later.`),
-    refused: say("服务拒绝翻译这一段。", "The service refused to translate this paragraph."),
-    length: say("译文太长，被服务截断。", "The answer was cut off because it is too long."),
+    refused: asked ? say("服务拒绝回答这个问题。", "The service refused to answer this.") : say("服务拒绝翻译这一段。", "The service refused to translate this paragraph."),
+    length: say(asked ? "回答太长，被服务截断。" : "译文太长，被服务截断。", "The answer was cut off because it is too long."),
     network: say(`连不上 ${name}。`, `${name} cannot be reached.`) + (direct ? say("请检查网络或代理，也可以换一种翻译方式。", " Check your network or proxy, or choose another way to translate.") : ""),
     server: say(`${name} 出错了。`, `${name} had an error.`),
     signin: say(`${name} 还没有登录，或登录已过期。`, `${name} is not signed in, or the sign-in has expired.`),
     missing: direct ? say(`${name} 没有安装或已停用。`, `${name} is not installed or switched off.`) : say(`这台电脑上找不到 ${name}。`, `${name} was not found on this computer.`),
     timeout: say(`${name} 太久没有回应。`, `${name} did not answer in time.`),
-    empty: say("服务没有返回译文。", "The service returned no translation."),
+    empty: asked ? say("服务没有返回回答。", "The service returned no answer.") : say("服务没有返回译文。", "The service returned no translation."),
   }[kind];
   // A Chinese name needs no space around it, "Google" does.
-  const words = (why || say("翻译失败。", "The translation failed.")).replace(/(?<=[\u4E00-\u9FFF]) (?=[\u4E00-\u9FFF])/g, "");
+  const words = (why || (asked ? say("没有得到回答。", "There is no answer.") : say("翻译失败。", "The translation failed."))).replace(/(?<=[\u4E00-\u9FFF]) (?=[\u4E00-\u9FFF])/g, "");
   return words + (detail && kind !== "network" ? " " + detail : "");
 }
 

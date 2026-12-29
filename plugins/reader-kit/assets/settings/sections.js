@@ -592,6 +592,7 @@ function chatSection() {
   updates.add(() => document.activeElement !== wishes && (wishes.value = pref.get("chatInstructions") || ""));
   const on = { needs: ["chat"] };
   const width = () => pref.get("sidebarWidth") || 380;
+  const keys = Zotero.isMac ? "⌘" : "Ctrl";
   return [
     title(say("侧边栏", "Sidebar")),
     card(
@@ -601,6 +602,7 @@ function chatSection() {
         pref.set("sidebarWidth", Number(v));
         Kit.sidebarChanged();
       })),
+      row(say("缩放", "Zoom"), say(`在侧边栏里点一下，再按 ${keys} 加 + 或 − 也能调，加 0 恢复。`, `Or click in the sidebar and press ${keys} with + or −. With 0 it goes back to normal.`), range(say("缩放", "Zoom"), Kit.config.LOOKS.sidebarZoom, () => Kit.config.readLook("sidebarZoom"), (value) => pref.set("sidebarZoom", value), (value) => value + "%")),
     ),
     title(say("回答方式", "Answers")),
     card(
@@ -610,6 +612,7 @@ function chatSection() {
         pref.set("chatDrawing", v);
         Kit.modelsChanged();
       }), on),
+      row(say("思考过程", "Thinking"), say("回答之前，显示模型在想什么。有的模型只给出要点，有的不提供。", "Shows what the model thinks before it answers. Some models only give the main points, some nothing."), segments([["", say("显示", "Show")], ["off", say("不显示", "Hide")]], read("chatThoughts"), write("chatThoughts")), on),
       row(say("选中文字自动带入", "Take selected text"), say("在论文里选中一段，它会出现在输入框里。点发送前不会发出去。", "A passage you select appears in the question box. It is not sent before you click Send."), segments([["", say("开", "On")], ["off", say("关", "Off")]], read("chatFollow"), write("chatFollow")), on),
       row(say("额外要求", "Other wishes"), say("每次提问都会带上。", "Sent with every question."), wishes, { ...on, tall: true }),
     ),

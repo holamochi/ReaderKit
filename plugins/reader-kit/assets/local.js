@@ -100,8 +100,10 @@ async function findTool(id, env) {
 }
 
 // The start script of Codex is killed as a direct child of Zotero on macOS, but
-// not as a child of a shell. The shell passes a stop on to it.
-const GUARD = 'exec 3<&0; "$0" "$@" <&3 & pid=$!; trap "kill $pid" TERM INT; wait $pid; code=$?; trap - TERM INT; wait $pid 2>/dev/null; exit $code';
+// not as a child of a shell. The shell passes a stop on to it and to what it has
+// started. It must leave the file 3 alone: when that closes, Zotero 11 takes the
+// program for ended and kills it.
+const GUARD = 'exec 9<&0; "$0" "$@" <&9 & pid=$!; trap "pkill -P $pid; kill $pid" TERM INT; wait $pid; code=$?; trap - TERM INT; wait $pid 2>/dev/null; exit $code';
 
 // What to start for a file: a program itself, a script with its interpreter.
 async function interpreterOf(path, env) {
@@ -118,7 +120,9 @@ async function interpreterOf(path, env) {
 }
 
 // Runs a command and returns { stdout, stderr, exitCode }. `job` gets a cancel function.
-async function runCommand(path, args, env, { input = "", onLine, job = {}, limit = 0 } = {}) {
+// `limit` says how many ms it may be silent. With `talk` its input stays open:
+// talk(write) returns what to do with a line, and write(null) ends the input.
+async function runCommand(path, args, env, { input = "", onLine, talk, job = {}, limit = () => 0 } = {}) {
   let [command, ...before] = await interpreterOf(path, env);
   args = [...before, ...args];
   if (before.length && !Zotero.isWin) {
@@ -129,39 +133,46 @@ async function runCommand(path, args, env, { input = "", onLine, job = {}, limit
   const child = { ...env, PATH: PathUtils.parent(path) + (Zotero.isWin ? ";" : ":") + env.PATH };
   const proc = await Subprocess.call({ command, arguments: args, environment: child, workdir: PathUtils.tempDir, stderr: "pipe" });
   let stopped = "";
-  const stop = (why) => {
+  let giveUp;
+  const ended = new Promise((_, reject) => (giveUp = reject));
+  // Whatever it leaves behind may keep its output open. Nobody waits for that.
+  const stop = async (why) => {
     stopped ||= why;
-    proc.kill(500);
+    await proc.kill(500);
+    giveUp(new ToolError(stopped));
   };
   job.cancel = () => stop("cancelled");
   let timer;
   const alive = () => {
     clearTimeout(timer);
-    if (limit) timer = setTimeout(() => stop("timeout"), limit);
+    if (limit()) timer = setTimeout(() => stop("timeout"), limit());
   };
   alive();
   const read = async (pipe, onText) => {
     let all = "";
     for (let text = await pipe.readString(); text; text = await pipe.readString()) {
       all += text;
-      alive();
       onText?.(text);
+      alive();
     }
     return all;
   };
+  // A tool that ends early closes the pipe. Its exit code says more than that error.
+  const write = (text) => (text === null ? proc.stdin.close() : proc.stdin.write(text)).catch(() => {});
+  if (talk) onLine = talk(write);
   let rest = "";
   const lines = (text) => {
     const list = (rest + text).split("\n");
     rest = list.pop();
     for (const line of list) onLine?.(line);
   };
-  const write = async () => {
-    if (input) await proc.stdin.write(input);
-    await proc.stdin.close();
+  const writeInput = async () => {
+    if (input) await write(input);
+    await write(null);
   };
   try {
-    // A tool that ends early closes the pipe. Its exit code says more than that error.
-    const [stdout, stderr] = await Promise.all([read(proc.stdout, onLine && lines), read(proc.stderr), write().catch(() => {})]);
+    const all = Promise.all([read(proc.stdout, onLine && lines), read(proc.stderr), !talk && writeInput()]);
+    const [stdout, stderr] = await Promise.race([all, ended]);
     if (rest) onLine?.(rest);
     const { exitCode } = await proc.wait();
     if (stopped) throw new ToolError(stopped);
@@ -176,7 +187,7 @@ async function toolModels(id) {
   if (id === "claude") return CLAUDE_MODELS;
   const env = await environment();
   const path = await findTool(id, env);
-  const { stdout } = await runCommand(path, ["debug", "models"], env, { limit: 10000 });
+  const { stdout } = await runCommand(path, ["debug", "models"], env, { limit: () => 10000 });
   const { model } = await codexSettings(env);
   return readCodexModels(stdout, model);
 }
@@ -216,7 +227,7 @@ function forgetTools() {
 async function inspectTool(id) {
   const env = await environment();
   const path = await findTool(id, env);
-  const run = (args) => runCommand(path, args, env, { limit: 15000 }).catch(() => ({ stdout: "", stderr: "", exitCode: 1 }));
+  const run = (args) => runCommand(path, args, env, { limit: () => 15000 }).catch(() => ({ stdout: "", stderr: "", exitCode: 1 }));
   const [version, status] = await Promise.all([run(["--version"]), run(id === "claude" ? ["auth", "status"] : ["login", "status"])]);
   let signedIn = null; // unknown
   if (id === "claude") {
@@ -227,18 +238,20 @@ async function inspectTool(id) {
   return { path, version: version.stdout.match(/\d+(?:\.\d+)+/)?.[0] || "", signedIn };
 }
 
+const ALONE = "Follow the instructions at the beginning of the message. Answer directly. You have no tools.";
+
 // Everything about the paper goes in through standard input. Arguments can be
 // seen by other users of the computer, and their length is limited.
-function claudeArguments(model, effort) {
+function claudeArguments(model, effort, thoughts) {
   return [
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
     // No tools, servers or saved sessions: the text of a paper must not start anything.
     "--tools=", "--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands",
     // The user's settings stay, because the proxy or another provider can be in there.
-    "--setting-sources=user", "--settings", JSON.stringify({ disableAllHooks: true }),
+    "--setting-sources=user", "--settings", JSON.stringify({ disableAllHooks: true, showThinkingSummaries: !!thoughts }),
     ...(model ? ["--model", model] : []),
     ...(effort ? ["--effort", effort] : []),
-    "--system-prompt", "Follow the instructions at the beginning of the message. Answer directly. You have no tools.",
+    "--system-prompt", ALONE,
   ];
 }
 
@@ -252,14 +265,82 @@ function claudeInput(text, images) {
 // text of a paper could ask it to. Without these parts every such call fails.
 const CODEX_OFF = ["shell_tool", "unified_exec", "code_mode_host", "apps", "plugins", "browser_use", "browser_use_external", "computer_use", "multi_agent", "image_generation", "hooks", "tool_suggest"];
 
+const CODEX_SWITCHES = [...CODEX_OFF.flatMap((name) => ["--disable", name]), "-c", 'web_search="disabled"'];
+
+// Codex as a server on standard input and output. Only so does it tell its answer
+// and its thoughts while they come: `codex exec` says nothing before all is written.
+const CODEX_SERVER = ["app-server", ...CODEX_SWITCHES, "-c", "notify=[]"];
+
+// One question to that server. Returns what a line of it means: { text }, { thought },
+// { info }, { error } or { ended }, and { old } if this Codex cannot be asked in this way.
+function codexTalk({ model, effort, words, files, thoughts }, write) {
+  const send = (message) => write(JSON.stringify(message) + "\n");
+  const end = (found) => (write(null), { ...found, ended: true });
+  const asides = new Set(); // messages that only say what it is doing
+  const told = new Set();
+  const latest = {};
+  // Another message or another thought begins a new paragraph.
+  const piece = (kind, id, text) => {
+    const isNext = latest[kind] && latest[kind] !== id;
+    latest[kind] = id;
+    return text ? { [kind]: (isNext ? "\n\n" : "") + text } : {};
+  };
+  let thread = "";
+  send({ id: 1, method: "initialize", params: { clientInfo: { name: "reader_kit", title: "Reader Kit", version: "1" }, capabilities: { experimentalApi: true, requestAttestation: false } } });
+  send({ method: "initialized" });
+  send({ id: 2, method: "account/read", params: {} });
+  return (line) => {
+    let e;
+    try {
+      e = JSON.parse(line);
+    } catch (x) {
+      return {};
+    }
+    const { id, method, params = {}, result, error } = e;
+    if (method && id !== undefined) {
+      // It asks for a permission or a tool. There are none.
+      send({ id, error: { code: -32601, message: "Not available" } });
+      return {};
+    }
+    if (error) return end(id === 4 ? { error: String(error.message || "error") } : { old: true });
+    if (id === 2) {
+      // It would try for minutes.
+      if (result.requiresOpenaiAuth && !result.account) return end({ error: "Not logged in" });
+      // Without the user's tools and instructions: the text of a paper must not start anything.
+      send({ id: 3, method: "thread/start", params: { ...(model && { model }), cwd: PathUtils.tempDir, approvalPolicy: "never", sandbox: "read-only", ephemeral: true, isolatedDynamicTools: true, dynamicTools: [], environments: [], baseInstructions: ALONE, developerInstructions: "" } });
+    }
+    if (id === 3) {
+      // An older one does not know the word for that, and says nothing about it.
+      if (result.isolatedDynamicTools !== true) return end({ old: true });
+      thread = result.thread.id;
+      send({ id: 4, method: "turn/start", params: { threadId: thread, effort: effort || "low", summary: thoughts ? "auto" : "none", input: [{ type: "text", text: words, text_elements: [] }, ...files.map((path) => ({ type: "localImage", path }))] } });
+      return { asked: true, info: { model: result.model } };
+    }
+    const { item, itemId, delta } = params;
+    if (method === "item/started" && item.type === "agentMessage" && item.phase === "commentary") asides.add(item.id);
+    if (method === "item/agentMessage/delta") {
+      told.add(itemId);
+      return piece(asides.has(itemId) ? "thought" : "text", itemId, delta);
+    }
+    if (method === "item/completed" && item.type === "agentMessage" && !told.has(item.id)) return piece(item.phase === "commentary" ? "thought" : "text", item.id, item.text);
+    if (method === "item/reasoning/summaryTextDelta") return piece("thought", itemId + "/" + params.summaryIndex, delta);
+    if (method === "item/reasoning/textDelta") return piece("thought", itemId + "/text", delta);
+    if (method === "thread/tokenUsage/updated") return { info: { input: params.tokenUsage.total.inputTokens, output: params.tokenUsage.total.outputTokens } };
+    if (method === "error" && !params.willRetry) return { error: String(params.error.message || "error") };
+    if (method === "turn/completed") return end(params.turn.status === "completed" ? {} : { error: String(params.turn.error?.message || params.turn.status) });
+    return {};
+  };
+}
+
+// For a Codex that is too old for that.
 function codexArguments(model, images, { model: usual, provider }, effort) {
   return [
     "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
     // The user's settings bring servers with tools of their own. They are only
     // needed when they name another provider.
     ...(provider ? ["-c", "notify=[]"] : ["--ignore-user-config", "--ignore-rules"]),
-    ...CODEX_OFF.flatMap((name) => ["--disable", name]),
-    "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", `model_reasoning_effort="${effort || "low"}"`,
+    ...CODEX_SWITCHES,
+    "-c", 'approval_policy="never"', "-c", `model_reasoning_effort="${effort || "low"}"`,
     ...(model || usual ? ["-m", model || usual] : []),
     ...images.map((path) => "--image=" + path),
     "-",
@@ -274,7 +355,7 @@ function readCodexSettings(toml) {
   return { model: read("model"), provider: provider === "openai" ? "" : provider };
 }
 
-// The text in one line of output, or an error message of the tool.
+// The text or the thoughts in one line of output, or an error message of the tool.
 function readToolLine(id, line) {
   let e;
   try {
@@ -285,6 +366,7 @@ function readToolLine(id, line) {
   if (id === "claude") {
     const delta = e?.type === "stream_event" && e.event?.type === "content_block_delta" && e.event.delta;
     if (delta?.type === "text_delta") return { text: delta.text };
+    if (delta?.type === "thinking_delta") return { thought: delta.thinking };
     if (e?.type === "result" && e.is_error) return { error: String(e.result || (e.errors || []).join(" ") || "error") };
     if (e?.type === "stream_event" && e.event?.delta?.stop_reason === "refusal") return { error: "refusal" };
     if (e?.type === "system" && e.model) return { info: { model: e.model } };
@@ -311,7 +393,12 @@ function toolProblem(message) {
   return "other";
 }
 
+// The path of every Codex that has turned out to be too old for its server.
+const oldCodex = new Set();
+
 // Sends a prompt and reports the answer as it arrives. `images` are data URLs.
+// `job.onThought` gets what the tool tells about its thinking. A question with much
+// of it can take many minutes. The tool gives up by itself without a network.
 async function askTool({ tool: id, model, effort }, { system, user, images = [] }, onText, job = {}) {
   const env = await environment();
   const path = await findTool(id, env);
@@ -325,18 +412,42 @@ async function askTool({ tool: id, model, effort }, { system, user, images = [] 
     }
     let error = "";
     let answered = false;
-    const onLine = (line) => {
-      const found = readToolLine(id, line);
+    let asked = false;
+    let ended = false;
+    const hear = (found) => {
+      if (found.asked) asked = true;
+      if (found.ended) ended = true;
+      if (found.old) oldCodex.add(path);
       if (found.error) error = found.error;
       if (found.info) job.info = { ...job.info, ...found.info };
+      if (found.thought) job.onThought?.(found.thought);
       if (!found.text) return;
       answered = true;
       onText(found.text);
     };
-    const args = id === "claude" ? claudeArguments(model, effort) : codexArguments(model, files, await codexSettings(env), effort);
+    const patience = job.patient ? 1800000 : 180000;
     const words = system + "\n\nAnswer directly. Do not run commands and do not read files.\n\n---\n\n" + user;
-    const input = id === "claude" ? claudeInput(words, images) : words;
-    const { stderr, exitCode } = await runCommand(path, args, env, { input, onLine, job, limit: 180000 });
+    const run = (args, input) => runCommand(path, args, env, { input, onLine: (line) => hear(readToolLine(id, line)), job, limit: () => patience });
+    let end;
+    if (id === "claude") end = await run(claudeArguments(model, effort, job.onThought), claudeInput(words, images));
+    else {
+      if (!oldCodex.has(path)) {
+        const question = { model, effort, words, files, thoughts: !!job.onThought };
+        const talk = (write) => {
+          const read = codexTalk(question, write);
+          return (line) => hear(read(line));
+        };
+        // Starting and ending take no time, only the answer does.
+        const limit = () => (ended ? 3000 : asked ? patience : 20000);
+        end = await runCommand(path, CODEX_SERVER, env, { talk, job, limit }).catch((e) => {
+          if (e.kind === "cancelled" || (asked && !ended)) throw e;
+          return { stderr: "", exitCode: 0 };
+        });
+        if (!asked && !error) oldCodex.add(path);
+      }
+      if (oldCodex.has(path)) end = await run(codexArguments(model, files, await codexSettings(env), effort), words);
+    }
+    const { stderr, exitCode } = end;
     if (error || (exitCode !== 0 && !answered)) {
       const message = (error || stderr.trim().split("\n").at(-1) || "exit code " + exitCode).slice(0, 240);
       throw new ToolError(toolProblem(message), message);

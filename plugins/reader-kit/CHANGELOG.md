@@ -1,5 +1,14 @@
 # Reader Kit
 
+## 0.4.1 · 2026-12-29
+
+- Make the sidebar larger or smaller with the keys that do this for a paper: ⌘ with +, − and 0 on a Mac, Ctrl elsewhere. They work for the side you clicked last, the paper or the sidebar. The settings have a slider for it.
+- See what the model thinks before it answers. The thoughts close when the answer begins, and a click opens them again. DeepSeek and others like it show all of them, Claude a summary, Codex only short points and sometimes nothing. The options of the chat can hide them.
+- The answer of Codex appears while it is written, no longer all at once at the end. Paragraphs that Codex translates come one by one as well. An older Codex that cannot do this works as before.
+- A long question with much thinking gets its answer. Codex was stopped after three minutes of silence. Now a program on your computer may be silent for half an hour, and an online service for ten minutes. While you wait, the chat shows for how long, and **Stop** ends it at any time.
+- Claude Code and Codex also start in Zotero 11 when they are installed as a script. They were ended right away.
+- The last lines of a chat stay in sight while a question of several lines is typed.
+
 ## 0.4.0 · 2026-12-28
 
 - Translate what you select. The popup of a selection shows the translation, in PDFs, in Reading Mode and in snapshots. A single word comes with its other meanings, or with what it means in this paper. What you select is sent to the translation service at once. The settings can change that to a click or switch it off, and for a paper that looks like one under review you are asked first.

@@ -27,7 +27,7 @@ const SETTINGS = "chrome://reader-kit/content/settings/window.html";
 const PANE = "reader-kit-pane";
 // Everything else that can be set. A reset clears these as well.
 const looks = ["translationSize", "translationLeading", "translationGap", "selectionSize", "selectionLeading", "selectionTracking", "selectionWidth", "selectionHeight", "selectionFont"];
-const options = [...looks, "uiLanguage", "translateWith", "language", "selectionStart", "selectionWith", "selectionComment", "sidebarWidth", "chatModel", "chatEffort", "chatScope", "chatLanguage", "chatDetail", "chatInstructions", "chatFollow", "chatDrawing", "petSize", "petCoat", "petPlays", "petTalks", "petSleep", "petPlace", "libraryPanel", "autoReading", "libraryColumns", "updateMode"];
+const options = [...looks, "uiLanguage", "translateWith", "language", "selectionStart", "selectionWith", "selectionComment", "sidebarWidth", "sidebarZoom", "chatModel", "chatEffort", "chatScope", "chatLanguage", "chatDetail", "chatInstructions", "chatFollow", "chatDrawing", "chatThoughts", "petSize", "petCoat", "petPlays", "petTalks", "petSleep", "petPlace", "libraryPanel", "autoReading", "libraryColumns", "updateMode"];
 const readers = new Map();
 const views = new Map();
 const problems = new Map(); // feature -> its last error, for the settings page
@@ -478,7 +478,7 @@ async function startup({ rootURI, version }) {
     });
   });
   const observe = (names, action) => names.map((name) => Zotero.Prefs.registerObserver(branch + name, action, true));
-  observers = [...observe(features, onSettingsChange), ...observe(looks, onLookChange), ...observe(["uiLanguage"], onLanguageChange)];
+  observers = [...observe(features, onSettingsChange), ...observe(looks, onLookChange), ...observe(["sidebarZoom"], () => guard("chat", () => sidebar.rezoom())), ...observe(["uiLanguage"], onLanguageChange)];
   Zotero.Reader.registerEventListener("renderToolbar", onToolbar, id);
   Zotero.Reader.registerEventListener("renderTextSelectionPopup", onSelection, id);
   AddonManager.addAddonListener(addonListener);

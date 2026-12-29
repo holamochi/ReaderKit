@@ -1,9 +1,10 @@
 "use strict";
 // The chosen translation service. Everything but the key is in the preferences.
 
-// How translations look: [least, most, step, usual]. The first three are for
-// paragraphs, in percent of the text and in hundredths of its size. The others
-// are for the popup of a selection, in pixels, percent and hundredths.
+// How things look: [least, most, step, usual]. The first three are for translated
+// paragraphs, in percent of the text and in hundredths of its size. Then come
+// those for the popup of a selection, in pixels, percent and hundredths. The last
+// one is the size of everything in the sidebar, in percent.
 const LOOKS = {
   translationSize: [70, 140, 2, 96],
   translationLeading: [130, 240, 5, 175],
@@ -13,6 +14,7 @@ const LOOKS = {
   selectionTracking: [0, 20, 1, 0],
   selectionWidth: [240, 640, 20, 340],
   selectionHeight: [120, 600, 20, 260],
+  sidebarZoom: [70, 200, 10, 100],
 };
 
 function createConfig({ branch, services, translators, store }) {

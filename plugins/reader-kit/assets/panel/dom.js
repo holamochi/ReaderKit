@@ -6,6 +6,15 @@ const make = (name, props = {}, ...children) => {
   return el;
 };
 
+// What a key asks for: 1 for larger, -1 for smaller, 0 for the usual size, null
+// for anything else. The same keys as for a paper in Zotero, on any keyboard.
+function zoomStep({ key, code, metaKey, ctrlKey, altKey }, isMac) {
+  if (altKey || !(isMac ? metaKey && !ctrlKey : ctrlKey && !metaKey)) return null;
+  if (key === "=" || key === "+" || code === "NumpadAdd") return 1;
+  if (key === "-" || code === "NumpadSubtract") return -1;
+  return key === "0" || code === "Digit0" || code === "Numpad0" ? 0 : null;
+}
+
 // A button with a picture, a label and, for menus, an arrow.
 function dress(button, name, label = "", { title = label, arrow = false } = {}) {
   button.replaceChildren(...(name ? [icon(name)] : []), ...(label ? [make("span", { textContent: label })] : []));

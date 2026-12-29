@@ -73,6 +73,29 @@ function tellFloor() {
 const footWatch = new ResizeObserver(() => tellFloor());
 for (const id of ["prompts", "composer", "chat"]) footWatch.observe($(id));
 
+// Cmd or Ctrl with +, - and 0 change the size of the page, as they do for a
+// paper. The reader sees by how much.
+let zoomShown = 0;
+document.addEventListener(
+  "keydown",
+  (e) => {
+    const step = zoomStep(e, /^Mac/.test(navigator.platform));
+    if (step === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const wasAtEnd = isAtEnd();
+    run(async () => {
+      $("zoom").textContent = `${await call("zoom", { step })}%`;
+      resize();
+      if (wasAtEnd) goToEnd();
+      reveal($("zoom"), true, "scale(0.94)");
+      clearTimeout(zoomShown);
+      zoomShown = setTimeout(() => reveal($("zoom"), false, "scale(0.94)"), 1100);
+    });
+  },
+  true,
+);
+
 // The tabs lie side by side, and come and go that way.
 function showTab(name) {
   const part = name === "overview" || name === "paper" ? "library" : name;
@@ -149,7 +172,7 @@ $("place").addEventListener("click", () =>
 // ---- chat ----
 let chat = null; // { id, messages: [{ role, text, quotes, images, meta }] }
 let chats = []; // [{ id, title, changed }]
-let answering = null; // { element, text }
+let answering = null; // { element, body, box, text, thoughts, chat, since }
 let attached = []; // quotes { text, page }, images { image } and papers { id, title, characters }
 let selected = null; // the text that is selected in the paper right now
 dress($("history"), "history", say("历史", "History"));
@@ -161,7 +184,7 @@ async function loadChats(id) {
 }
 
 async function openChat(id) {
-  const { messages, running } = id ? await call("chat.open", { id }) : { messages: [], running: null };
+  const { messages, running, thoughts, since } = id ? await call("chat.open", { id }) : { messages: [], running: null };
   chat = { id, messages };
   answering = null;
   showNotice("");
@@ -169,7 +192,7 @@ async function openChat(id) {
   drawLog();
   arrive($("log"));
   // An answer goes on while another paper is on screen.
-  if (running !== null) waitForAnswer(running);
+  if (running !== null) waitForAnswer(running, since, thoughts);
 }
 
 $("history").addEventListener("click", () =>
@@ -193,14 +216,45 @@ $("history").addEventListener("click", () =>
   }),
 );
 
-function waitForAnswer(text = "") {
-  answering = { element: make("div", { className: "message running" }, make("div", { className: "body answer" }), drawCat(["read"])), text, chat: chat.id };
-  if (text) answering.element.firstChild.innerHTML = renderAnswer(text);
-  answering.element.lastChild.classList.add("quick");
+// What the model tells about its thinking, to be opened and closed.
+function drawThoughts({ text, seconds }) {
+  const head = make("summary", {}, icon("down"), make("span", { textContent: thoughtWords(seconds) }));
+  const el = make("details", { className: "thoughts" }, head, make("div", { className: "answer" }));
+  el.lastChild.innerHTML = renderAnswer(text);
+  return el;
+}
+
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+const thoughtWords = (seconds) => (seconds === undefined ? say("思考过程", "Thinking") : say(`思考过程 · ${clock(seconds)}`, `Thinking · ${clock(seconds)}`));
+
+function waitForAnswer(text = "", since = Date.now(), thoughts = { text: "" }) {
+  const cat = drawCat(["read"]);
+  cat.classList.add("quick");
+  const wait = make("span", { className: "wait" });
+  const body = make("div", { className: "body answer" });
+  const mine = (answering = { element: make("div", { className: "message running" }, body, cat, wait), body, text, thoughts, chat: chat.id, since });
+  drawAnswering();
+  // Some services say nothing until all is written. The time shows that they are
+  // still at it.
+  const count = () => {
+    if (answering !== mine) return clearInterval(counting);
+    const wasAtEnd = isAtEnd();
+    wait.textContent = mine.text ? "" : waitWords(Math.floor((Date.now() - since) / 1000));
+    if (wasAtEnd) goToEnd();
+  };
+  const counting = setInterval(count, 1000);
+  count();
   $("log").append(answering.element);
   arrive(answering.element, "translateY(10px)");
-  $("log").scrollTop = $("log").scrollHeight;
+  goToEnd();
   setBusy(true);
+}
+
+function waitWords(seconds) {
+  if (seconds < 5) return "";
+  const time = clock(seconds);
+  if (seconds < 60) return say(`正在思考 ${time}`, `Thinking for ${time}`);
+  return say(`正在思考 ${time}。可以先看别的，回答好了会留在这里。`, `Thinking for ${time}. You can read on, the answer will be here.`);
 }
 
 function drawLog() {
@@ -223,8 +277,7 @@ function drawLog() {
         make("p", { textContent: say("回答会标出页码，点一下就能跳过去。在论文里选中一段，它会自动出现在下面的输入框里。", "Answers name the pages, and a click takes you there. Select a passage in the paper and it appears below, ready to ask about.") }),
       ),
     );
-  }
-  log.scrollTop = log.scrollHeight;
+  } else goToEnd();
 }
 
 // Ready-made questions, about the passage if one is chosen.
@@ -268,6 +321,7 @@ function drawMessage(message, index) {
   const body = make("div", { className: "body answer" });
   if (message.failed) body.textContent = message.text;
   else body.innerHTML = renderAnswer(message.text);
+  if (message.thoughts) el.append(drawThoughts(message.thoughts));
   el.append(body);
   if (message.meta) el.append(drawMeta(message.meta));
   const tools = make("div", { className: "tools" });
@@ -527,30 +581,75 @@ async function answerAgain() {
   if (last) await ask({ text: last.text, quotes: last.quotes, images: last.images }, { again: true });
 }
 
+// Whoever is reading the last lines goes on seeing them.
+const isAtEnd = () => $("log").scrollTop + $("log").clientHeight > $("log").scrollHeight - 60;
+const goToEnd = () => ($("log").scrollTop = $("log").scrollHeight);
+
+// A long answer takes longer to draw, so it is drawn less often: Zotero has other
+// things to do in the meantime.
 let drawingLater = false;
+let pause = 80;
 function onDelta({ chat: id, text }) {
   if (!answering || answering.chat !== id) return;
+  if (!answering.text) answering.thoughts.seconds = Math.round((Date.now() - answering.since) / 1000);
   answering.text += text;
+  drawSoon();
+}
+function onThought({ chat: id, text }) {
+  if (!answering || answering.chat !== id) return;
+  answering.thoughts.text += text;
+  drawSoon();
+}
+function drawSoon() {
   if (drawingLater) return;
   drawingLater = true;
   setTimeout(() => {
     drawingLater = false;
     if (!answering) return;
-    const log = $("log");
-    const atEnd = log.scrollTop + log.clientHeight > log.scrollHeight - 60;
-    const body = answering.element.firstChild;
-    body.innerHTML = renderAnswer(answering.text);
-    if (atEnd) log.scrollTop = log.scrollHeight;
-  }, 80);
+    const start = performance.now();
+    const atEnd = isAtEnd();
+    drawAnswering();
+    if (atEnd) goToEnd();
+    pause = Math.min(1000, Math.max(80, 6 * (performance.now() - start)));
+  }, pause);
 }
 
-function onDone({ chat: id, text, meta, failed, problem }) {
+// The thoughts are open while there is nothing else to read, and close when the
+// answer begins. Whoever has clicked them has decided otherwise.
+function drawAnswering() {
+  const { body, text, thoughts } = answering;
+  if (thoughts.text.trim()) {
+    if (!answering.box) {
+      const box = (answering.box = drawThoughts(thoughts));
+      box.open = true;
+      box.firstChild.addEventListener("click", () => (box.dataset.chosen = "yes"));
+      body.before(box);
+    }
+    const { box, drawn } = answering;
+    const words = box.lastChild;
+    const atEnd = words.scrollTop + words.clientHeight > words.scrollHeight - 30;
+    if (drawn !== thoughts.text) words.innerHTML = renderAnswer(thoughts.text);
+    answering.drawn = thoughts.text;
+    if (atEnd) words.scrollTop = words.scrollHeight;
+    if (text && !box.classList.contains("over")) {
+      box.classList.add("over");
+      box.querySelector("summary span").textContent = thoughtWords(thoughts.seconds);
+      if (!box.dataset.chosen) box.open = false;
+    }
+  }
+  if (text) body.innerHTML = renderAnswer(text);
+}
+
+function onDone({ chat: id, text, thoughts, meta, failed, problem }) {
   if (!answering || answering.chat !== id) return;
+  const { box } = answering;
   answering = null;
   setBusy(false);
-  if (text) chat.messages.push({ role: "assistant", text, meta });
+  if (text) chat.messages.push({ role: "assistant", text, thoughts, meta });
   if (failed) chat.messages.push({ role: "assistant", text: failed, failed: true });
   drawLog();
+  const last = Array.from($("log").querySelectorAll(".thoughts")).at(-1);
+  if (text && thoughts && last) last.open = !!box?.open;
   for (const el of $("log").lastChild.querySelectorAll(".meta, .tools")) arrive(el);
   if (problem === "settings") showNotice(failed, [[say("打开设置", "Open Settings"), () => call("settings", { section: "model" })]]);
 }
@@ -679,6 +778,7 @@ async function showOptions() {
     make("h2", { textContent: say("回答方式", "Answers") }),
     choice(say("语言", "Language"), "chatLanguage", [["", say("跟随提问", "As asked")], ["zh-CN", "中文"], ["en", "English"]]),
     choice(say("详细程度", "Length"), "chatDetail", [["short", say("简短", "Short")], ["", say("适中", "Normal")], ["long", say("详细", "Detailed")]]),
+    choice(say("思考过程", "Thinking"), "chatThoughts", [["", say("显示", "Show")], ["off", say("不显示", "Hide")]]),
     choice(say("选中文字自动带入", "Take selected text"), "chatFollow", [["", say("开", "On")], ["off", say("关", "Off")]]),
     make("p", { textContent: say("额外要求（每次提问都会带上）", "Other wishes, sent with every question") }),
     wishes,
@@ -711,11 +811,22 @@ $("question").placeholder = say("问这篇论文…", "Ask about this paper…")
 $("question").title = say("回车发送，Shift+回车换行", "Enter sends, Shift+Enter breaks the line");
 const resize = () => {
   const box = $("question");
+  // The chat gets the height back for a moment and would be scrolled up.
+  const wasAtEnd = isAtEnd();
   box.style.height = "auto";
   box.style.height = box.scrollHeight + "px";
+  if (wasAtEnd) goToEnd();
   checkSend();
 };
 $("question").addEventListener("input", resize);
+// Its lines break elsewhere in a wider column or at another size.
+let questionWidth = 0;
+new ResizeObserver(() => {
+  const { clientWidth } = $("question");
+  if (!clientWidth || clientWidth === questionWidth) return;
+  questionWidth = clientWidth;
+  resize();
+}).observe($("question"));
 $("question").addEventListener("keydown", (e) => {
   // Enter also confirms the choice of an input method.
   if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
@@ -1021,6 +1132,7 @@ const events = {
     else showNoteName();
   },
   "chat.delta": onDelta,
+  "chat.thought": onThought,
   "chat.done": onDone,
 };
 window.receive = (type, data) => run(() => events[type](JSON.parse(data)));

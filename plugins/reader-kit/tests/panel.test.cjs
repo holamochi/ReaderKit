@@ -39,6 +39,16 @@ test("an answer cannot bring its own HTML", () => {
   assert.ok(!/<img|<script|javascript:alert\(1\)"|"onclick/.test(out), out);
 });
 
+test("the keys for a larger and a smaller page are those of the reader", () => {
+  const zoomStep = new Function(read("dom.js") + ";return zoomStep")();
+  const mac = (key, code, more) => zoomStep({ key, code, metaKey: true, ...more }, true);
+  assert.deepEqual([mac("=", "Equal"), mac("+", "Equal"), mac("+", "NumpadAdd"), mac("-", "Minus"), mac("-", "NumpadSubtract"), mac("0", "Digit0")], [1, 1, 1, -1, -1, 0]);
+  // A German keyboard has + and - elsewhere, a French one needs Shift for 0.
+  assert.deepEqual([mac("+", "BracketRight"), mac("-", "Slash"), mac("à", "Digit0"), mac("ß", "Minus")], [1, -1, 0, null]);
+  assert.deepEqual([mac("b", "KeyB"), mac("=", "Equal", { metaKey: false }), mac("=", "Equal", { altKey: true }), mac("=", "Equal", { metaKey: false, ctrlKey: true })], [null, null, null, null]);
+  assert.deepEqual([zoomStep({ key: "=", code: "Equal", ctrlKey: true }, false), zoomStep({ key: "=", code: "Equal", metaKey: true }, false)], [1, null]);
+});
+
 const P = new Function(fs.readFileSync(__dirname + "/../assets/paper.js", "utf8") + ";return {choosePages,pageList,tableText}")();
 
 test("the pages that fit are chosen around the current one", () => {

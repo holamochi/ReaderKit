@@ -1,0 +1,16 @@
+{
+  "zh": [
+    "Codex 的回答会逐字出现，不用等它全部写完",
+    "回答之前能看到模型的思考过程，开始回答后自动收起。能看到多少由模型决定，Codex 只有简短要点，有时没有。可以在设置里关掉",
+    "修复：思考时间长的问题，Codex 超过 3 分钟就被中断、得不到回答",
+    "侧边栏可以放大缩小：在里面点一下，按 ⌘ 加 + 或 −，加 0 恢复。Windows 和 Linux 用 Ctrl",
+    "修复：用脚本方式安装的 Codex 和 Claude Code 在 Zotero 11 里无法启动"
+  ],
+  "en": [
+    "The answer of Codex appears while it is written, not all at once at the end",
+    "See what the model thinks before it answers. How much there is depends on the model: Codex only gives short points, sometimes none. The settings can hide it",
+    "Fixed: Codex was stopped after three minutes, so a long question got no answer",
+    "Make the sidebar larger or smaller: click in it and press ⌘ with + or −, and with 0 for the normal size. On Windows and Linux it is Ctrl",
+    "Fixed: Codex and Claude Code did not start in Zotero 11 when installed as a script"
+  ]
+}

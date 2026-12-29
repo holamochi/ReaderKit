@@ -56,6 +56,14 @@ main {
 header .tool {
   flex: none;
 }
+/* Where even that is too much, for a large page in a narrow column. */
+header {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+header nav button {
+  white-space: nowrap;
+}
 /* What has a picture gives up its words first. In the library there is one tab more. */
 @container head (max-width: 390px) {
   #history span {
@@ -96,6 +104,24 @@ header .tool {
   #tabs button:not([data-tab="overview"]) {
     padding-inline: 5px;
   }
+}
+
+/* How large the page is now, for a moment after it has changed. */
+#zoom {
+  position: fixed;
+  z-index: 20;
+  inset: 52px 0 auto;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 5px 14px;
+  border-radius: var(--capsule);
+  background: var(--material);
+  box-shadow: var(--float);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  pointer-events: none;
+  backdrop-filter: blur(28px) saturate(1.7);
+  animation: none;
 }
 
 /* ---- the paper ---- */
@@ -259,6 +285,50 @@ header .tool {
 .message.running .pixel-cat {
   width: 44px;
   height: 40px;
+  vertical-align: middle;
+}
+.thoughts {
+  margin-bottom: 8px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.thoughts summary {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: fit-content;
+  list-style: none;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.thoughts summary svg {
+  width: 13px;
+  height: 13px;
+  transform: rotate(-90deg);
+  transition: transform 0.15s;
+}
+.thoughts[open] summary svg {
+  transform: none;
+}
+.thoughts .answer {
+  margin-top: 5px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line);
+  font-size: 12px;
+}
+.message.running .thoughts:not(.over) .answer {
+  max-height: 180px;
+  padding-inline-end: 14px;
+  overflow-y: auto;
+}
+.message .wait {
+  display: inline-block;
+  max-width: calc(100% - 56px);
+  margin-inline-start: 10px;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
 }
 
 .welcome h1 {

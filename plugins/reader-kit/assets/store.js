@@ -145,15 +145,15 @@ async function createChat(paper, title) {
   });
 }
 
-// [{ role, text, quotes, images, meta }], the oldest first.
+// [{ role, text, quotes, images, thoughts, meta }], the oldest first.
 async function readMessages(chat) {
   const rows = await (await open()).queryAsync("SELECT role, text, extra FROM messages WHERE chat=? ORDER BY id", [chat]);
   return Array.from(rows || [], ({ role, text, extra }) => ({ role, text, ...JSON.parse(extra || "{}") }));
 }
 
-async function addMessage(chat, { role, text, quotes = [], images = [], meta = null }) {
+async function addMessage(chat, { role, text, quotes = [], images = [], thoughts = null, meta = null }) {
   const connection = await open();
-  const extra = quotes.length || images.length || meta ? JSON.stringify({ quotes, images, ...(meta && { meta }) }) : "";
+  const extra = quotes.length || images.length || meta ? JSON.stringify({ quotes, images, ...(thoughts && { thoughts }), ...(meta && { meta }) }) : "";
   await connection.queryAsync("INSERT INTO messages (chat, role, text, extra) VALUES (?,?,?,?)", [chat, role, text, extra]);
   await connection.queryAsync("UPDATE chats SET changed=? WHERE id=?", [Date.now(), chat]);
 }

@@ -65,6 +65,54 @@ function sseParser(onData) {
   };
 }
 
+// Claude thinks by itself since version 5, and shows a summary of it on request.
+// The older ones would only begin to think, and to cost more, if they were asked.
+const SHOWS_THOUGHTS = /^claude-[a-z]+-([5-9]|\d\d)(-|$)/;
+
+// What a model tells about its thinking in one event of either format.
+function readThought(data) {
+  if (data === "[DONE]") return "";
+  const e = JSON.parse(data);
+  if (e.type === "content_block_delta") return e.delta?.type === "thinking_delta" ? e.delta.thinking : "";
+  const delta = e.choices?.[0]?.delta;
+  const thought = delta?.reasoning_content || delta?.reasoning;
+  return typeof thought === "string" ? thought : "";
+}
+
+// Some models on one's own computer begin their answer with <think>…</think>.
+function thoughtSplitter(onText, onThought) {
+  const [open, close] = ["<think>", "</think>"];
+  let state = "start"; // then "thoughts", then "answer"
+  let rest = "";
+  return (text) => {
+    if (state === "answer") return onText(text);
+    rest += text;
+    if (state === "start") {
+      const begin = rest.trimStart();
+      if (open.startsWith(begin.slice(0, open.length)) && begin.length < open.length) return;
+      if (!begin.startsWith(open)) {
+        state = "answer";
+        return onText(rest);
+      }
+      state = "thoughts";
+      rest = begin.slice(open.length);
+    }
+    const end = rest.indexOf(close);
+    if (end >= 0) {
+      state = "answer";
+      if (end) onThought?.(rest.slice(0, end));
+      const answer = rest.slice(end + close.length).trimStart();
+      if (answer) onText(answer);
+      return;
+    }
+    // Hold back what may be the start of the closing tag.
+    let safe = rest.length;
+    for (let n = 1; n < close.length; n++) if (rest.endsWith(close.slice(0, n))) safe = rest.length - n;
+    if (safe) onThought?.(rest.slice(0, safe));
+    rest = rest.slice(safe);
+  };
+}
+
 // The text in one event of either format. Throws if the service gave up.
 function readDelta(data) {
   if (data === "[DONE]") return "";
@@ -189,7 +237,9 @@ function withImages(text, images, claude) {
 }
 
 // Sends one prompt and reports the text of the answer as it arrives.
-// `images` are data URLs.
+// `images` are data URLs. With `job.patient` a service may think for long without
+// a word: someone is waiting who sees the time and can stop it. `job.onThought`
+// gets what the model tells about its thinking, if it does.
 async function streamText(service, { system, user, images = [], history = [] }, onText, job = {}) {
   if (service.tool) {
     const before = history.map((m) => (m.role === "user" ? "Question: " : "Your answer: ") + m.text).join("\n\n");
@@ -217,14 +267,18 @@ async function streamText(service, { system, user, images = [], history = [] }, 
   // Only when it was chosen, because not every model knows it.
   if (service.effort && claude) body.output_config = { effort: service.effort };
   else if (service.effort) body.reasoning_effort = service.effort;
+  if (claude && job.onThought && SHOWS_THOUGHTS.test(service.model)) body.thinking = { type: "adaptive", display: "summarized" };
   const options = { method: "POST", headers: headersOf(service, service.key), body: JSON.stringify(body) };
   return request(base + (claude ? "/v1/messages" : "/chat/completions"), options, job, async (response, alive) => {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
+    const tell = claude ? onText : thoughtSplitter(onText, job.onThought);
     const push = sseParser((data) => {
       job.info = { ...job.info, ...readInfo(data) };
+      const thought = readThought(data);
+      if (thought) job.onThought?.(thought);
       const text = readDelta(data);
-      if (text) onText(text);
+      if (text) tell(text);
     });
     for (;;) {
       const { done, value } = await reader.read();
@@ -232,7 +286,7 @@ async function streamText(service, { system, user, images = [], history = [] }, 
       alive();
       push(decoder.decode(value, { stream: true }));
     }
-  });
+  }, job.patient ? 600000 : 90000);
 }
 
 // Models that cannot hold a conversation, by name.
